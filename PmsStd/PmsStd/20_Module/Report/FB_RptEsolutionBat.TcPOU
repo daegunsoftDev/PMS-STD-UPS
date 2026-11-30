@@ -113,7 +113,9 @@ IF NOT _bCalculated OR i_stState.nSampleSeq <> _nLastSeq OR q_bValid <> _bLastVa
 	_bDischarging := FALSE;
 	_nBatWarn1 := 0;
 	_nBatWarn2 := 0;
-	FOR _nIndex := 1 TO 5 DO _anBatFault[_nIndex] := 0; END_FOR
+	FOR _nIndex := 1 TO 5 DO
+		_anBatFault[_nIndex] := 0;
+	END_FOR
 	FOR _nRack := 1 TO GVL_PARAM.RACKS_PER_BMS DO
 		q_astRack[_nRack] := _stRackEmpty;
 		q_astRack[_nRack].DeviceIndex := (i_nDeviceIndex - 1) * UINT_TO_UDINT(GVL_PARAM.RACKS_PER_BMS) + UINT_TO_UDINT(_nRack);	// 전체 랙 순번 1부터
@@ -202,7 +204,9 @@ IF NOT _bCalculated OR i_stState.nSampleSeq <> _nLastSeq OR q_bValid <> _bLastVa
 			q_astRack[_nRack].DcCurrent := F_UpsSignedWord(i_stRaw.awRackAnalog[_nAnalog + 1]) * 0.1;
 			q_astRack[_nRack].Soc := WORD_TO_REAL(i_stRaw.awRackAnalog[_nAnalog + 2]) * 0.1;
 			q_astRack[_nRack].Soh := WORD_TO_REAL(i_stRaw.awRackAnalog[_nAnalog + 3]);
-			IF q_astRack[_nRack].Status.7 THEN _nOnlineRacks := _nOnlineRacks + 1; END_IF
+			IF q_astRack[_nRack].Status.7 THEN
+				_nOnlineRacks := _nOnlineRacks + 1;
+			END_IF
 			_bInitializing := _bInitializing OR NOT _wOperation.0;
 			_bCharging := _bCharging OR _wOperation.1;
 			_bDischarging := _bDischarging OR _wOperation.2;

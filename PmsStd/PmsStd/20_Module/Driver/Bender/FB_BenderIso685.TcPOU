@@ -56,10 +56,14 @@ END_VAR
 		_nTest		:= SHR(_awBuf[2], 8);											// @MAP HR 4115 상위 바이트 시험 상태
 		_afAi[8]	:= WORD_TO_REAL(_nAlarm);
 		_bStatusOk	:= TRUE;
-	1:	_afAi[2]	:= F_WordsToReal(i_wHigh := _awBuf[0], i_wLow := _awBuf[1]);	// @MAP HR 4273 F32 계통 연결
-	2:	_afAi[3]	:= F_WordsToReal(i_wHigh := _awBuf[0], i_wLow := _awBuf[1]);	// @MAP HR 4289 F32 접지 연결
-	3:	_afAi[4]	:= F_WordsToReal(i_wHigh := _awBuf[0], i_wLow := _awBuf[1]);	// @MAP HR 4305 F32 장치 오류
-	4:	_afAi[5]	:= F_WordsToReal(i_wHigh := _awBuf[0], i_wLow := _awBuf[1]);	// @MAP HR 4385 F32 대칭 절연 저하
+	1:	// @MAP HR 4273 F32 계통 연결
+		_afAi[2]	:= F_WordsToReal(i_wHigh := _awBuf[0], i_wLow := _awBuf[1]);
+	2:	// @MAP HR 4289 F32 접지 연결
+		_afAi[3]	:= F_WordsToReal(i_wHigh := _awBuf[0], i_wLow := _awBuf[1]);
+	3:	// @MAP HR 4305 F32 장치 오류
+		_afAi[4]	:= F_WordsToReal(i_wHigh := _awBuf[0], i_wLow := _awBuf[1]);
+	4:	// @MAP HR 4385 F32 대칭 절연 저하
+		_afAi[5]	:= F_WordsToReal(i_wHigh := _awBuf[0], i_wLow := _awBuf[1]);
 	5:
 		_afAi[6]	:= UDINT_TO_REAL(SHL(WORD_TO_UDINT(_awBuf[0]), 16) OR WORD_TO_UDINT(_awBuf[1]));	// @MAP HR 12499 U32 응답값 1
 		_afAi[7]	:= UDINT_TO_REAL(SHL(WORD_TO_UDINT(_awBuf[2]), 16) OR WORD_TO_UDINT(_awBuf[3]));	// @MAP HR 12501 U32 응답값 2
@@ -86,7 +90,11 @@ ELSE
 			A_MapBlock();
 			M_MarkAlive();
 		END_IF
-		IF _nBlock >= 5 THEN _nBlock := 0; ELSE _nBlock := _nBlock + 1; END_IF
+		IF _nBlock >= 5 THEN
+			_nBlock := 0;
+		ELSE
+			_nBlock := _nBlock + 1;
+		END_IF
 		_bReading := FALSE;
 	END_IF
 END_IF
@@ -103,9 +111,12 @@ END_VAR
       <Implementation>
         <ST><![CDATA[IF Comm AND _bStatusOk THEN
 	CASE i_nPoint OF
-		1: M_GetBit := _nAlarm = ALARM_WARNING;
-		2: M_GetBit := _nAlarm = ALARM_FAULT;
-		3: M_GetBit := _nTest <> 0;
+		1:
+			M_GetBit := _nAlarm = ALARM_WARNING;
+		2:
+			M_GetBit := _nAlarm = ALARM_FAULT;
+		3:
+			M_GetBit := _nTest <> 0;
 	END_CASE
 END_IF
 ]]></ST>

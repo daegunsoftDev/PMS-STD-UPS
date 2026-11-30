@@ -43,22 +43,40 @@ VAR
 	_bStartWrite : BOOL;
 END_VAR]]></Declaration><Implementation><ST><![CDATA[q_bDone := FALSE;
 q_bError := FALSE;
-_bStartInput := FALSE; _bStartHolding := FALSE; _bStartWrite := FALSE; _bStartMulti := FALSE;
+_bStartInput := FALSE;
+_bStartHolding := FALSE;
+_bStartWrite := FALSE;
+_bStartMulti := FALSE;
 _rtExecute(CLK := i_bExecute);
 IF _rtExecute.Q AND NOT q_bBusy THEN
 	q_nErrorId := 0;
 	IF i_sIpAddr = '' OR i_nPort = 0 OR i_nQuantity = 0 OR i_nQuantity > 125 THEN
-		q_bDone := TRUE; q_bError := TRUE; q_nErrorId := 16#F001;
+		q_bDone := TRUE;
+		q_bError := TRUE;
+		q_nErrorId := 16#F001;
 	ELSIF (i_nFunction = 6 AND (NOT GVL_PARAM.UPS_CONTROL_ENABLED OR NOT i_bWritePermit OR i_nQuantity <> 1))
 		OR (i_nFunction = 16 AND (NOT GVL_PARAM.UPS_CONTROL_ENABLED OR NOT i_bWritePermit OR i_nQuantity > 3)) THEN
-		q_bDone := TRUE; q_bError := TRUE; q_nErrorId := 16#F002;
+		q_bDone := TRUE;
+		q_bError := TRUE;
+		q_nErrorId := 16#F002;
 	ELSIF i_nFunction <> 3 AND i_nFunction <> 4 AND i_nFunction <> 6 AND i_nFunction <> 16 THEN
-		q_bDone := TRUE; q_bError := TRUE; q_nErrorId := 16#F003;
+		q_bDone := TRUE;
+		q_bError := TRUE;
+		q_nErrorId := 16#F003;
 	ELSE
-		_sIpAddr:=i_sIpAddr; _nPort:=i_nPort; _nUnitId:=i_nUnitId;
-		_tTimeout:=i_tTimeout; _nAddress:=i_nAddress; _wValue:=i_wValue; _awValues:=i_awValues;
-		_nFunction := i_nFunction; _nQuantity := i_nQuantity; q_bBusy := TRUE;
-		_bStartInput := _nFunction = 4; _bStartHolding := _nFunction = 3; _bStartWrite := _nFunction = 6;
+		_sIpAddr:=i_sIpAddr;
+		_nPort:=i_nPort;
+		_nUnitId:=i_nUnitId;
+		_tTimeout:=i_tTimeout;
+		_nAddress:=i_nAddress;
+		_wValue:=i_wValue;
+		_awValues:=i_awValues;
+		_nFunction := i_nFunction;
+		_nQuantity := i_nQuantity;
+		q_bBusy := TRUE;
+		_bStartInput := _nFunction = 4;
+		_bStartHolding := _nFunction = 3;
+		_bStartWrite := _nFunction = 6;
 		_bStartMulti := _nFunction = 16;
 	END_IF
 END_IF
@@ -72,17 +90,37 @@ _fbMulti(sIPAddr:=_sIpAddr,nTCPPort:=_nPort,nUnitID:=_nUnitId,nQuantity:=_nQuant
 	cbLength:=WORD_TO_UDINT(_nQuantity)*2,pSrcAddr:=ADR(_awValues),tTimeout:=_tTimeout,bExecute:=_bStartMulti);
 IF q_bBusy THEN
 	CASE _nFunction OF
-		4: IF NOT _fbInput.bBusy AND NOT _bStartInput THEN
-				q_bDone := TRUE; q_bError := _fbInput.bError OR (_fbInput.cbRead <> WORD_TO_UDINT(_nQuantity)*2);
-				q_nErrorId := _fbInput.nErrId; q_bBusy := FALSE; END_IF
-		3: IF NOT _fbHolding.bBusy AND NOT _bStartHolding THEN
-				q_bDone := TRUE; q_bError := _fbHolding.bError OR (_fbHolding.cbRead <> WORD_TO_UDINT(_nQuantity)*2);
-				q_nErrorId := _fbHolding.nErrId; q_bBusy := FALSE; END_IF
-		6: IF NOT _fbSingle.bBusy AND NOT _bStartWrite THEN
-				q_bDone := TRUE; q_bError := _fbSingle.bError; q_nErrorId := _fbSingle.nErrId; q_bBusy := FALSE; END_IF
-		16: IF NOT _fbMulti.bBusy AND NOT _bStartMulti THEN
-				q_bDone := TRUE; q_bError := _fbMulti.bError; q_nErrorId := _fbMulti.nErrId; q_bBusy := FALSE; END_IF
+		4:
+			IF NOT _fbInput.bBusy AND NOT _bStartInput THEN
+				q_bDone := TRUE;
+				q_bError := _fbInput.bError OR (_fbInput.cbRead <> WORD_TO_UDINT(_nQuantity)*2);
+				q_nErrorId := _fbInput.nErrId;
+				q_bBusy := FALSE;
+			END_IF
+		3:
+			IF NOT _fbHolding.bBusy AND NOT _bStartHolding THEN
+				q_bDone := TRUE;
+				q_bError := _fbHolding.bError OR (_fbHolding.cbRead <> WORD_TO_UDINT(_nQuantity)*2);
+				q_nErrorId := _fbHolding.nErrId;
+				q_bBusy := FALSE;
+			END_IF
+		6:
+			IF NOT _fbSingle.bBusy AND NOT _bStartWrite THEN
+				q_bDone := TRUE;
+				q_bError := _fbSingle.bError;
+				q_nErrorId := _fbSingle.nErrId;
+				q_bBusy := FALSE;
+			END_IF
+		16:
+			IF NOT _fbMulti.bBusy AND NOT _bStartMulti THEN
+				q_bDone := TRUE;
+				q_bError := _fbMulti.bError;
+				q_nErrorId := _fbMulti.nErrId;
+				q_bBusy := FALSE;
+			END_IF
 	END_CASE
-	IF q_bDone AND q_bError AND q_nErrorId = 0 THEN q_nErrorId := 16#F004; END_IF
+	IF q_bDone AND q_bError AND q_nErrorId = 0 THEN
+		q_nErrorId := 16#F004;
+	END_IF
 END_IF]]></ST></Implementation></POU>
 </TcPlcObject>

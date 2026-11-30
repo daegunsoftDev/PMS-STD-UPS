@@ -24,6 +24,6 @@ STRUCT
 	TempCompBaseVoltage25C : ST_CommonConfig_REAL; // H62 25℃ 기준 전압
 	BatterySeriesCellCount : ST_CommonConfig_UDINT; // H63 직렬 셀 수
 	SlopeVoltagePerCell : ST_CommonConfig_DINT; // H64 셀당 온도 기울기. DINT_FIELD: 부호 있는 정수 mV/℃
-	TempCompAppliedChargeVoltage : ST_CommonConfig_REAL; // H65 적용 전압. 역할 미확정
+	TempCompAppliedChargeVoltage : ST_CommonConfig_REAL; // H65 온도보상 적용 충전전압 (0.1 V). 받으면 한 번 씀, echo는 UPS 값 (명세 CF-UPS-01)
 END_STRUCT
 END_TYPE]]></Declaration></DUT></TcPlcObject>

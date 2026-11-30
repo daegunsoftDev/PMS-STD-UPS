@@ -63,29 +63,59 @@ END_VAR
 q_bUpsCommFault := NOT i_bUpsValid;
 IF i_bUpsValid THEN
 	_nUpsCause := 0;
-	IF i_stUps.bSpd THEN _nUpsCause := _nUpsCause OR 16#0001; END_IF
-	IF i_stUps.bWarnOther THEN _nUpsCause := _nUpsCause OR 16#0002; END_IF
-	IF i_stUps.bBmsMinor THEN _nUpsCause := _nUpsCause OR 16#0004; END_IF
-	IF i_stUps.bBmsMajor THEN _nUpsCause := _nUpsCause OR 16#0008; END_IF
-	IF i_stUps.bInputFault THEN _nUpsCause := _nUpsCause OR 16#0010; END_IF
-	IF i_stUps.bOutputFault THEN _nUpsCause := _nUpsCause OR 16#0020; END_IF
-	IF i_stUps.bInverterFault THEN _nUpsCause := _nUpsCause OR 16#0040; END_IF
-	IF i_stUps.bRcd1 THEN _nUpsCause := _nUpsCause OR 16#0080; END_IF
-	IF i_stUps.bBbcFault THEN _nUpsCause := _nUpsCause OR 16#0100; END_IF
-	IF i_stUps.bRcd2 THEN _nUpsCause := _nUpsCause OR 16#0200; END_IF
-	IF i_stUps.bFire THEN _nUpsCause := _nUpsCause OR 16#0800; END_IF
-	IF i_stUps.bEmergencyStop THEN _nUpsCause := _nUpsCause OR 16#1000; END_IF
+	IF i_stUps.bSpd THEN
+		_nUpsCause := _nUpsCause OR 16#0001;
+	END_IF
+	IF i_stUps.bWarnOther THEN
+		_nUpsCause := _nUpsCause OR 16#0002;
+	END_IF
+	IF i_stUps.bBmsMinor THEN
+		_nUpsCause := _nUpsCause OR 16#0004;
+	END_IF
+	IF i_stUps.bBmsMajor THEN
+		_nUpsCause := _nUpsCause OR 16#0008;
+	END_IF
+	IF i_stUps.bInputFault THEN
+		_nUpsCause := _nUpsCause OR 16#0010;
+	END_IF
+	IF i_stUps.bOutputFault THEN
+		_nUpsCause := _nUpsCause OR 16#0020;
+	END_IF
+	IF i_stUps.bInverterFault THEN
+		_nUpsCause := _nUpsCause OR 16#0040;
+	END_IF
+	IF i_stUps.bRcd1 THEN
+		_nUpsCause := _nUpsCause OR 16#0080;
+	END_IF
+	IF i_stUps.bBbcFault THEN
+		_nUpsCause := _nUpsCause OR 16#0100;
+	END_IF
+	IF i_stUps.bRcd2 THEN
+		_nUpsCause := _nUpsCause OR 16#0200;
+	END_IF
+	IF i_stUps.bFire THEN
+		_nUpsCause := _nUpsCause OR 16#0800;
+	END_IF
+	IF i_stUps.bEmergencyStop THEN
+		_nUpsCause := _nUpsCause OR 16#1000;
+	END_IF
 	// 대응 원인 (SQ-05): 단계 원인에서 b4를 맵 동작 기준으로 다시 정하고 b13을 더함 (출력·BBC 중고장은 UPS가 기다린 뒤 띄우므로 바로)
 	_nUpsResp := _nUpsCause AND NOT UDINT#16#00000010;
-	IF i_stUps.bInputFaultRun THEN _nUpsResp := _nUpsResp OR 16#0010; END_IF	// '기동 안 됨' 2개는 명령 없음
-	IF i_stUps.bMbsFail THEN _nUpsResp := _nUpsResp OR RESP_MBS; END_IF
+	IF i_stUps.bInputFaultRun THEN	// '기동 안 됨' 2개는 명령 없음
+		_nUpsResp := _nUpsResp OR 16#0010;
+	END_IF
+	IF i_stUps.bMbsFail THEN
+		_nUpsResp := _nUpsResp OR RESP_MBS;
+	END_IF
 END_IF
 
 // 2) BAT 원인
 q_bBatCommFault := NOT i_bBatValid;
 IF i_bBatValid THEN
 	_nBatCause := 0;
-	IF i_bBmsLevel3 THEN _nBatCause := _nBatCause OR 16#0400; END_IF	// BMS Level 3 (System Lock)
+	IF i_bBmsLevel3 THEN	// BMS Level 3 (System Lock)
+		_nBatCause := _nBatCause OR 16#0400;
+	END_IF
 END_IF
 
 // 이중화 대기 중: 원인을 비움 (명세 RED-02)

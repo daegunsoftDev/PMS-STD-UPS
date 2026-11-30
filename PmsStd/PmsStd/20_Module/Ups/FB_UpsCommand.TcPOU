@@ -122,41 +122,81 @@ END_IF
 _tonRequest(IN := _nPending <> 0, PT := i_tRequestTimeout);
 IF _nPending <> 0 THEN
 	CASE _nPending OF	// 번호 n → 맵 주소 99+n (E_UpsCommand 값 = 주소)
-		1:	_eCmd := E_UpsCommand.Reset;
-		2:	_eCmd := E_UpsCommand.BuzzerStop;
-		3:	_eCmd := E_UpsCommand.RectifierOn;
-		4:	_eCmd := E_UpsCommand.RectifierOff;
-		5:	_eCmd := E_UpsCommand.InverterOn;
-		6:	_eCmd := E_UpsCommand.InverterOff;
-		7:	_eCmd := E_UpsCommand.BbcOn;
-		8:	_eCmd := E_UpsCommand.BbcOff;
-		9:	_eCmd := E_UpsCommand.ToInverter;
-		10:	_eCmd := E_UpsCommand.ToBypass;
-		11:	_eCmd := E_UpsCommand.FloatCharge;
-		12:	_eCmd := E_UpsCommand.EqualCharge;
-		13:	_eCmd := E_UpsCommand.AutoOn;
-		14:	_eCmd := E_UpsCommand.AutoOff;
-		15:	_eCmd := E_UpsCommand.EmergencyDischarge;
-		16:	_eCmd := E_UpsCommand.PeriodicDischarge;
-		17:	_eCmd := E_UpsCommand.PulseDischarge;
-		18:	_eCmd := E_UpsCommand.CancelDischarge;
-		19:	_eCmd := E_UpsCommand.TrickleOn;
-		20:	_eCmd := E_UpsCommand.TrickleOff;
-		21:	_eCmd := E_UpsCommand.TemperatureOn;
-		22:	_eCmd := E_UpsCommand.TemperatureOff;
-		23:	_eCmd := E_UpsCommand.EcoOn;
-		24:	_eCmd := E_UpsCommand.EcoOff;
-		25:	_eCmd := E_UpsCommand.PrltOn;
-		26:	_eCmd := E_UpsCommand.PrltOff;
+		1:
+			_eCmd := E_UpsCommand.Reset;
+		2:
+			_eCmd := E_UpsCommand.BuzzerStop;
+		3:
+			_eCmd := E_UpsCommand.RectifierOn;
+		4:
+			_eCmd := E_UpsCommand.RectifierOff;
+		5:
+			_eCmd := E_UpsCommand.InverterOn;
+		6:
+			_eCmd := E_UpsCommand.InverterOff;
+		7:
+			_eCmd := E_UpsCommand.BbcOn;
+		8:
+			_eCmd := E_UpsCommand.BbcOff;
+		9:
+			_eCmd := E_UpsCommand.ToInverter;
+		10:
+			_eCmd := E_UpsCommand.ToBypass;
+		11:
+			_eCmd := E_UpsCommand.FloatCharge;
+		12:
+			_eCmd := E_UpsCommand.EqualCharge;
+		13:
+			_eCmd := E_UpsCommand.AutoOn;
+		14:
+			_eCmd := E_UpsCommand.AutoOff;
+		15:
+			_eCmd := E_UpsCommand.EmergencyDischarge;
+		16:
+			_eCmd := E_UpsCommand.PeriodicDischarge;
+		17:
+			_eCmd := E_UpsCommand.PulseDischarge;
+		18:
+			_eCmd := E_UpsCommand.CancelDischarge;
+		19:
+			_eCmd := E_UpsCommand.TrickleOn;
+		20:
+			_eCmd := E_UpsCommand.TrickleOff;
+		21:
+			_eCmd := E_UpsCommand.TemperatureOn;
+		22:
+			_eCmd := E_UpsCommand.TemperatureOff;
+		23:
+			_eCmd := E_UpsCommand.EcoOn;
+		24:
+			_eCmd := E_UpsCommand.EcoOff;
+		25:
+			_eCmd := E_UpsCommand.PrltOn;
+		26:
+			_eCmd := E_UpsCommand.PrltOff;
 	END_CASE
 	IF i_ipUps.M_RequestCommand(_eCmd) THEN
 		_bAccepted := TRUE;
 		q_eLastResult := E_UpsResult.Accepted;
 		CASE _nPending OF
-			19:	iq_stDesired.bTrickleOn := TRUE;	q_bDesiredChanged := TRUE;
-			20:	iq_stDesired.bTrickleOn := FALSE;	q_bDesiredChanged := TRUE;
-			21:	iq_stDesired.bTempCompOn := TRUE;	q_bDesiredChanged := TRUE;	q_bEnableMismatch := FALSE;	_nFail := 0;	_bRestoreSent := FALSE;
-			22:	iq_stDesired.bTempCompOn := FALSE;	q_bDesiredChanged := TRUE;	q_bEnableMismatch := FALSE;	_nFail := 0;	_bRestoreSent := FALSE;
+			19:
+				iq_stDesired.bTrickleOn := TRUE;
+				q_bDesiredChanged := TRUE;
+			20:
+				iq_stDesired.bTrickleOn := FALSE;
+				q_bDesiredChanged := TRUE;
+			21:
+				iq_stDesired.bTempCompOn := TRUE;
+				q_bDesiredChanged := TRUE;
+				q_bEnableMismatch := FALSE;
+				_nFail := 0;
+				_bRestoreSent := FALSE;
+			22:
+				iq_stDesired.bTempCompOn := FALSE;
+				q_bDesiredChanged := TRUE;
+				q_bEnableMismatch := FALSE;
+				_nFail := 0;
+				_bRestoreSent := FALSE;
 		END_CASE
 		_nPending := 0;
 		_tonRequest(IN := FALSE);

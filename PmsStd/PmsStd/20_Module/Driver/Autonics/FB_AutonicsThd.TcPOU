@@ -51,7 +51,11 @@ END_VAR
 _bReadDue := M_IsReadTime();
 IF NOT _bReading THEN
 	IF i_bEnable AND _bReadDue THEN
-		IF _nUnit >= _nCount THEN _nUnit := 1; ELSE _nUnit := _nUnit + 1; END_IF
+		IF _nUnit >= _nCount THEN
+			_nUnit := 1;
+		ELSE
+			_nUnit := _nUnit + 1;
+		END_IF
 		_fbRtu.ReadInputRegs(UnitID := UINT_TO_BYTE(_nUnit), Quantity := 2, MBAddr := 0,
 			cbLength := SIZEOF(_awRaw), pMemoryAddr := ADR(_awRaw), Timeout := i_tTimeout, Execute := TRUE);
 		_bReading := TRUE;

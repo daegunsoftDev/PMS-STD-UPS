@@ -1,8 +1,12 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
 <POU Name="F_DecodeSebangUps" Id="{855fd95c-86f5-4cb2-8137-59cedb64a62b}"><Declaration><![CDATA[FUNCTION F_DecodeSebangUps : ST_UpsState
-VAR_INPUT i_stRaw : ST_UpsRaw; END_VAR
-VAR n : UINT; END_VAR]]></Declaration><Implementation><ST><![CDATA[// UPS Metering Data 주소 순서
+VAR_INPUT
+	i_stRaw : ST_UpsRaw;
+END_VAR
+VAR
+	n : UINT;
+END_VAR]]></Declaration><Implementation><ST><![CDATA[// UPS Metering Data 주소 순서
 F_DecodeSebangUps.fInputVoltageRV := WORD_TO_REAL(i_stRaw.awInput[0])*0.1; // 0. 입력 선간 전압 R (V)
 F_DecodeSebangUps.fInputVoltageSV := WORD_TO_REAL(i_stRaw.awInput[1])*0.1; // 1. 입력 선간 전압 S (V)
 F_DecodeSebangUps.fInputVoltageTV := WORD_TO_REAL(i_stRaw.awInput[2])*0.1; // 2. 입력 선간 전압 T (V)
@@ -68,7 +72,9 @@ F_DecodeSebangUps.bTemperatureEnabled := i_stRaw.awInput[51].2;
 F_DecodeSebangUps.bBmsMinor := i_stRaw.awInput[51].10;
 F_DecodeSebangUps.bBmsMajor := i_stRaw.awInput[51].11;
 F_DecodeSebangUps.bEmergencyStop := i_stRaw.awInput[50].0;
-FOR n:=0 TO 7 DO F_DecodeSebangUps.awAlarmStatus[n]:=i_stRaw.awInput[n+44]; END_FOR
+FOR n:=0 TO 7 DO
+	F_DecodeSebangUps.awAlarmStatus[n]:=i_stRaw.awInput[n+44];
+END_FOR
 F_DecodeSebangUps.wOpCode := i_stRaw.awParam[11]; // H11 OP-CODE (b3 Batt CB Trip, 명세 RD-UPS-01)
 // 사고·고장 판정용. 세방 맵 v3.2 Alarm Flag 중고장(주황)·경고장(노랑) 칸 = 보고 FB_RptSebangUps의 FAULT_MASK·WARN_MASK와 같은 칸
 F_DecodeSebangUps.bInputFault := (i_stRaw.awInput[44] AND 16#F8FF) <> 0 OR (i_stRaw.awInput[45] AND 16#667C) <> 0; // I44·I45 중고장

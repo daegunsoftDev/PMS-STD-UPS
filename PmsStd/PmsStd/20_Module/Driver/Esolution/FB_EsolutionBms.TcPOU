@@ -102,8 +102,10 @@ END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[M_CheckSet:="";
 IF i_bEnable THEN
-	IF i_sIpAddr='' OR i_nPort=0 THEN M_CheckSet:="TCP endpoint missing";
-	ELSIF i_tReadPeriod<=T#0MS OR i_tTimeout<=T#0MS OR i_tCommTimeout<=i_tReadPeriod THEN M_CheckSet:="Invalid timing";
+	IF i_sIpAddr='' OR i_nPort=0 THEN
+		M_CheckSet:="TCP endpoint missing";
+	ELSIF i_tReadPeriod<=T#0MS OR i_tTimeout<=T#0MS OR i_tCommTimeout<=i_tReadPeriod THEN
+		M_CheckSet:="Invalid timing";
 	END_IF
 END_IF
 IF i_nRackCount<1 OR i_nRackCount>10 OR i_nModuleCount<1 OR i_nModuleCount>17 THEN
@@ -115,18 +117,26 @@ END_IF]]></ST>
       <Declaration><![CDATA[METHOD M_Cycle]]></Declaration>
       <Implementation>
         <ST><![CDATA[_bReadDue := M_IsReadTime();
-IF _bReadDue THEN _bCycle:=TRUE; END_IF // 기본 한 바퀴 시작 (명세 DV-04 : 주기 = 한 바퀴)
+IF _bReadDue THEN	// 기본 한 바퀴 시작 (명세 DV-04 : 주기 = 한 바퀴)
+	_bCycle:=TRUE;
+END_IF
 _tonDetailRead(IN:=i_bReadDetails AND NOT _tonDetailRead.Q, PT:=i_tDetailPeriod);
-IF _tonDetailRead.Q THEN _bDetailReq:=TRUE; END_IF
+IF _tonDetailRead.Q THEN
+	_bDetailReq:=TRUE;
+END_IF
 IF NOT i_bEnable THEN
 	_bDiscardResponse:=_bDiscardResponse OR _fbJob.q_bBusy;
 	_bLaunch:=FALSE;
 END_IF
 IF NOT i_bEnable OR NOT i_bWritePermit OR NOT GVL_PARAM.UPS_CONTROL_ENABLED THEN
 	_bPendingWrite := FALSE;
-	_bSeqWait1 := FALSE; _bSeqStep2 := FALSE; _bSeqQueued := FALSE;	// 일괄 닫기·열기 순서도 버림
+	_bSeqWait1 := FALSE;	// 일괄 닫기·열기 순서도 버림
+	_bSeqStep2 := FALSE;
+	_bSeqQueued := FALSE;
 	// A queued but not yet started FC06 must not survive a gate transition.
-	IF _bLaunch AND _bCurrentWrite THEN _bLaunch := FALSE; END_IF
+	IF _bLaunch AND _bCurrentWrite THEN
+		_bLaunch := FALSE;
+	END_IF
 END_IF
 _fbJob(i_sIpAddr:=i_sIpAddr,i_nPort:=i_nPort,i_nUnitId:=i_nUnitId,i_tTimeout:=i_tTimeout,
 	i_bExecute:=_bLaunch,i_bWritePermit:=i_bWritePermit AND i_bEnable,
@@ -134,7 +144,9 @@ _fbJob(i_sIpAddr:=i_sIpAddr,i_nPort:=i_nPort,i_nUnitId:=i_nUnitId,i_tTimeout:=i_
 _bLaunch := FALSE;
 IF _fbJob.q_bDone THEN
 	q_nTransportError := _fbJob.q_nErrorId;
-	IF _bCurrentWrite THEN M_MarkWriteResult(NOT _fbJob.q_bError); END_IF
+	IF _bCurrentWrite THEN
+		M_MarkWriteResult(NOT _fbJob.q_bError);
+	END_IF
 END_IF
 // 일괄 닫기·열기 2단계 (명세 WR-BAT-01): 1단계 쓰기 응답이 정상이면 2단계를 넣음. 1단계가 실패하면 2단계는 하지 않음
 IF _fbJob.q_bDone AND _bCurrentWrite AND _bSeqWait1 AND _nAddress = _nSeqAddr1 THEN
@@ -151,52 +163,95 @@ IF _bSeqStep2 THEN
 END_IF
 
 IF i_nRackCount<1 OR i_nRackCount>10 OR i_nModuleCount<1 OR i_nModuleCount>17 THEN
-	_bLaunch:=FALSE; _bPendingWrite:=FALSE;
-	q_stState.bComm:=FALSE; q_stState.bValid:=FALSE; _stBat.bComm:=FALSE;
+	_bLaunch:=FALSE;
+	_bPendingWrite:=FALSE;
+	q_stState.bComm:=FALSE;
+	q_stState.bValid:=FALSE;
+	_stBat.bComm:=FALSE;
 	RETURN;
 END_IF
 IF _nLastRackCount<>i_nRackCount THEN
-	_nLastRackCount:=i_nRackCount; _nDetailRack:=1; _nDetailOffset:=0;
-	FOR _nRack:=1 TO 10 DO q_stState.abDetailValid[_nRack]:=FALSE; END_FOR
+	_nLastRackCount:=i_nRackCount;
+	_nDetailRack:=1;
+	_nDetailOffset:=0;
+	FOR _nRack:=1 TO 10 DO
+		q_stState.abDetailValid[_nRack]:=FALSE;
+	END_FOR
 END_IF
 _bHeartbeatChanged:=FALSE;
-FOR _nRack:=1 TO 10 DO _abDetailUpdated[_nRack]:=FALSE; END_FOR
+FOR _nRack:=1 TO 10 DO
+	_abDetailUpdated[_nRack]:=FALSE;
+END_FOR
 IF _fbJob.q_bDone AND _bDiscardResponse THEN
-	_bDiscardResponse:=FALSE; _nPoll:=0; _bCycle:=FALSE; _bDetailReq:=FALSE;
+	_bDiscardResponse:=FALSE;
+	_nPoll:=0;
+	_bCycle:=FALSE;
+	_bDetailReq:=FALSE;
 ELSIF _fbJob.q_bDone AND NOT _bCurrentWrite THEN
 	IF _fbJob.q_bError THEN
 		IF _nPoll=3 THEN // 랙 상세 조각 오류: 그 랙은 버리고 다음 랙으로 (같은 랙에 머물러 60 s 뒤 다른 랙 상세까지 모두 무효가 되던 결함)
-			_nDetailOffset:=0; _bDetailReq:=FALSE;
-			IF _nDetailRack>=i_nRackCount THEN _nDetailRack:=1; ELSE _nDetailRack:=_nDetailRack+1; END_IF
-		ELSE _bCycle:=FALSE; END_IF // 기본 한 바퀴는 다음 차례에 다시
+			_nDetailOffset:=0;
+			_bDetailReq:=FALSE;
+			IF _nDetailRack>=i_nRackCount THEN
+				_nDetailRack:=1;
+			ELSE
+				_nDetailRack:=_nDetailRack+1;
+			END_IF
+		ELSE	// 기본 한 바퀴는 다음 차례에 다시
+			_bCycle:=FALSE;
+		END_IF
 		_nPoll:=0;
 	ELSE
 		CASE _nPoll OF
-			0: FOR _nCopy:=0 TO 26 DO _stWork.awSystem[_nCopy]:=_fbJob.q_awData[_nCopy]; END_FOR
-			1: FOR _nCopy:=0 TO 39 DO _stWork.awRackAnalog[_nCopy]:=_fbJob.q_awData[_nCopy]; END_FOR
+			0:
+				FOR _nCopy:=0 TO 26 DO
+					_stWork.awSystem[_nCopy]:=_fbJob.q_awData[_nCopy];
+				END_FOR
+			1:
+				FOR _nCopy:=0 TO 39 DO
+					_stWork.awRackAnalog[_nCopy]:=_fbJob.q_awData[_nCopy];
+				END_FOR
 			2:
-				FOR _nCopy:=0 TO 89 DO _stWork.awRackStatus[_nCopy]:=_fbJob.q_awData[_nCopy]; END_FOR
+				FOR _nCopy:=0 TO 89 DO
+					_stWork.awRackStatus[_nCopy]:=_fbJob.q_awData[_nCopy];
+				END_FOR
 				q_stRaw.awSystem:=_stWork.awSystem;
 				q_stRaw.awRackAnalog:=_stWork.awRackAnalog;
 				q_stRaw.awRackStatus:=_stWork.awRackStatus;
 				_bHeartbeatChanged:=_nSampleSeq=0 OR _wHeartbeat<>q_stRaw.awSystem[0];
-				_wHeartbeat:=q_stRaw.awSystem[0]; _nSampleSeq:=F_UpsNextSeq(_nSampleSeq); M_MarkAlive();
+				_wHeartbeat:=q_stRaw.awSystem[0];
+				_nSampleSeq:=F_UpsNextSeq(_nSampleSeq);
+				M_MarkAlive();
 			3:
 				FOR _nCopy:=0 TO _nDetailChunk-1 DO
 					_stWork.aawDetail[_nDetailRack,_nDetailOffset+_nCopy]:=_fbJob.q_awData[_nCopy];
 				END_FOR
 				IF _nDetailOffset+_nDetailChunk=406 THEN
-					FOR _nCopy:=0 TO 405 DO q_stRaw.aawDetail[_nDetailRack,_nCopy]:=_stWork.aawDetail[_nDetailRack,_nCopy]; END_FOR
+					FOR _nCopy:=0 TO 405 DO
+						q_stRaw.aawDetail[_nDetailRack,_nCopy]:=_stWork.aawDetail[_nDetailRack,_nCopy];
+					END_FOR
 					q_stState.anDetailSeq[_nDetailRack]:=F_UpsNextSeq(q_stState.anDetailSeq[_nDetailRack]);
 					_abDetailUpdated[_nDetailRack]:=TRUE;
 					q_stState.abDetailValid[_nDetailRack]:=TRUE;
 					_nDetailOffset:=0;
-					IF _nDetailRack>=i_nRackCount THEN _nDetailRack:=1; ELSE _nDetailRack:=_nDetailRack+1; END_IF
-				ELSE _nDetailOffset:=_nDetailOffset+_nDetailChunk; END_IF
+					IF _nDetailRack>=i_nRackCount THEN
+						_nDetailRack:=1;
+					ELSE
+						_nDetailRack:=_nDetailRack+1;
+					END_IF
+				ELSE
+					_nDetailOffset:=_nDetailOffset+_nDetailChunk;
+				END_IF
 		END_CASE
-		IF _nPoll=2 THEN _nPoll:=0; _bCycle:=FALSE; // 기본 한 바퀴 끝
-		ELSIF _nPoll=3 THEN _nPoll:=0; _bDetailReq:=FALSE; // 랙 상세 한 조각 끝
-		ELSE _nPoll:=_nPoll+1; END_IF
+		IF _nPoll=2 THEN	// 기본 한 바퀴 끝
+			_nPoll:=0;
+			_bCycle:=FALSE;
+		ELSIF _nPoll=3 THEN	// 랙 상세 한 조각 끝
+			_nPoll:=0;
+			_bDetailReq:=FALSE;
+		ELSE
+			_nPoll:=_nPoll+1;
+		END_IF
 	END_IF
 END_IF
 M_UpdateComm();
@@ -239,7 +294,9 @@ q_stState.bWriteFail:=_bWriteFail;
 q_stState.nSampleSeq:=_nSampleSeq;
 q_stState.nRackCount:=i_nRackCount;
 q_stState.nModuleCount:=i_nModuleCount;
-q_stState.bWarn:=FALSE; q_stState.bFault:=FALSE; q_stState.bSystemLock:=FALSE;
+q_stState.bWarn:=FALSE;
+q_stState.bFault:=FALSE;
+q_stState.bSystemLock:=FALSE;
 FOR _nRack:=1 TO 10 DO
 	_atonDetail[_nRack](IN:=NOT _abDetailUpdated[_nRack],PT:=i_tDetailTimeout);
 	IF _atonDetail[_nRack].Q OR NOT q_stState.bValid OR NOT i_bReadDetails OR _nRack>i_nRackCount THEN
@@ -263,7 +320,9 @@ _wInstalledMask:=SHL(WORD#1,i_nRackCount)-1;
 _stBat.bComm:=q_stState.bValid;
 _stBat.bContactorClosed:=q_stState.bValid AND (q_stState.wRackContactor AND _wInstalledMask)<>0
 	AND (q_stState.bChargeContactorClosed OR q_stState.bDischargeContactorClosed);
-_stBat.bWarn:=q_stState.bWarn; _stBat.bFault:=q_stState.bFault; _stBat.bSysStop:=q_stState.bSystemLock;
+_stBat.bWarn:=q_stState.bWarn;
+_stBat.bFault:=q_stState.bFault;
+_stBat.bSysStop:=q_stState.bSystemLock;
 _stBat.stSoc.fValue:=q_stState.fSocPct;
 _stBat.stSoc.bValid:=q_stState.bValid AND q_stState.fSocPct>=0 AND q_stState.fSocPct<=100;
 _stBat.stSoh.fValue:=q_stState.fSohPct;
@@ -273,7 +332,9 @@ _stBat.fPDisMax:=SEL(q_stState.bValid,0.0,q_stState.fDischargeLimitKw);
 _stBat.bWriteFail:=_bWriteFail;
 // BMS 시각 동기 (명세 WR-BAT-01): HR 40005 YYMM, 40006 DDHH, 40007 mmss (바이트마다 숫자, 예 26년 11월 = 16#1A0B). FC16 한 번
 _tonTimeSync(IN:=i_tTimeSync>T#0S AND NOT _tonTimeSync.Q, PT:=i_tTimeSync);
-IF _tonTimeSync.Q THEN _bTimeSyncDue:=TRUE; END_IF
+IF _tonTimeSync.Q THEN
+	_bTimeSyncDue:=TRUE;
+END_IF
 IF _bTimeSyncDue AND i_tTimeSync>T#0S AND i_stTime.bValid AND NOT _bPendingWrite THEN
 	IF M_QueueWrite(i_nAddress:=4, i_wValue:=SHL(UINT_TO_WORD(i_stTime.nYear MOD 100),8) OR UINT_TO_WORD(i_stTime.nMonth), i_nQuantity:=3) THEN
 		_awPendingValues[1]:=SHL(UINT_TO_WORD(i_stTime.nDay),8) OR UINT_TO_WORD(i_stTime.nHour);
@@ -284,19 +345,33 @@ IF _bTimeSyncDue AND i_tTimeSync>T#0S AND i_stTime.bValid AND NOT _bPendingWrite
 END_IF
 IF NOT _fbJob.q_bBusy AND NOT _fbJob.q_bDone AND i_bEnable AND i_sIpAddr<>'' THEN
 	IF _bPendingWrite THEN
-		_nAddress:=_nPendingAddress; _nQuantity:=_nPendingQty; _wValue:=_wPendingValue;
+		_nAddress:=_nPendingAddress;
+		_nQuantity:=_nPendingQty;
+		_wValue:=_wPendingValue;
 		_awValues:=_awPendingValues;
-		IF _nPendingQty>1 THEN _nFunction:=16; ELSE _nFunction:=6; END_IF
-		_bCurrentWrite:=TRUE; _bPendingWrite:=FALSE; _bLaunch:=TRUE;
+		IF _nPendingQty>1 THEN
+			_nFunction:=16;
+		ELSE
+			_nFunction:=6;
+		END_IF
+		_bCurrentWrite:=TRUE;
+		_bPendingWrite:=FALSE;
+		_bLaunch:=TRUE;
 		_bSeqQueued:=FALSE;	// 보내기 시작: 순서의 쓰기라도 이제 취소 못 함
 	ELSIF _bCycle THEN // 기본 한 바퀴: 앞 요청이 끝나면 바로 다음 (명세 DV-04)
 		_bCurrentWrite:=FALSE;
 
 		_nFunction:=4;
 		CASE _nPoll OF
-			0: _nAddress:=0; _nQuantity:=27; // 맵 v1.4: 30001~30027
-			1: _nAddress:=50; _nQuantity:=40;
-			2: _nAddress:=90; _nQuantity:=90;
+			0:	// 맵 v1.4: 30001~30027
+				_nAddress:=0;
+				_nQuantity:=27;
+			1:
+				_nAddress:=50;
+				_nQuantity:=40;
+			2:
+				_nAddress:=90;
+				_nQuantity:=90;
 		END_CASE
 		_bLaunch:=TRUE;
 	ELSIF _bDetailReq AND i_bReadDetails THEN // 랙 상세 한 조각 (기본 한 바퀴 사이사이, i_tDetailPeriod마다)
@@ -309,7 +384,14 @@ IF NOT _fbJob.q_bBusy AND NOT _fbJob.q_bDone AND i_bEnable AND i_sIpAddr<>'' THE
 		_bLaunch:=TRUE;
 	END_IF
 END_IF
-IF NOT i_bEnable THEN _nSampleSeq:=0; _nPoll:=0; _nDetailOffset:=0; _bLaunch:=FALSE; _bCycle:=FALSE; _bDetailReq:=FALSE; END_IF]]></ST>
+IF NOT i_bEnable THEN
+	_nSampleSeq:=0;
+	_nPoll:=0;
+	_nDetailOffset:=0;
+	_bLaunch:=FALSE;
+	_bCycle:=FALSE;
+	_bDetailReq:=FALSE;
+END_IF]]></ST>
       </Implementation>
     </Method>
     <Method Name="M_CancelSeq" Id="{6f878ab8-6c13-4347-95b8-c58213ff0892}">
@@ -331,42 +413,71 @@ VAR_INPUT i_nAddress : WORD; i_wValue : WORD;
 END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[q_eRequestResult := E_UpsResult.Disabled;
-IF NOT GVL_PARAM.UPS_CONTROL_ENABLED OR NOT i_bWritePermit OR NOT i_bEnable THEN RETURN; END_IF
-IF i_nQuantity<1 OR i_nQuantity>3 THEN q_eRequestResult := E_UpsResult.BadRequest; RETURN; END_IF
+IF NOT GVL_PARAM.UPS_CONTROL_ENABLED OR NOT i_bWritePermit OR NOT i_bEnable THEN
+	RETURN;
+END_IF
+IF i_nQuantity<1 OR i_nQuantity>3 THEN
+	q_eRequestResult := E_UpsResult.BadRequest;
+	RETURN;
+END_IF
 q_eRequestResult := E_UpsResult.CommUnavailable;
-IF NOT q_stState.bValid THEN RETURN; END_IF
+IF NOT q_stState.bValid THEN
+	RETURN;
+END_IF
 q_eRequestResult := E_UpsResult.Busy;
-IF _bPendingWrite OR _bCurrentWrite AND (_fbJob.q_bBusy OR _bLaunch) THEN RETURN; END_IF
-_nPendingAddress := i_nAddress; _wPendingValue := i_wValue; _nPendingQty := i_nQuantity; _bPendingWrite := TRUE;
-_awPendingValues[0] := i_wValue; _awPendingValues[1] := i_wValue; _awPendingValues[2] := i_wValue;	// FC16 같은 값 (시각 동기는 부른 쪽이 1·2칸을 바꿈)
+IF _bPendingWrite OR _bCurrentWrite AND (_fbJob.q_bBusy OR _bLaunch) THEN
+	RETURN;
+END_IF
+_nPendingAddress := i_nAddress;
+_wPendingValue := i_wValue;
+_nPendingQty := i_nQuantity;
+_bPendingWrite := TRUE;
+_awPendingValues[0] := i_wValue;	// FC16 같은 값 (시각 동기는 부른 쪽이 1·2칸을 바꿈)
+_awPendingValues[1] := i_wValue;
+_awPendingValues[2] := i_wValue;
 q_eRequestResult := E_UpsResult.Accepted;
 M_QueueWrite := TRUE;]]></ST>
       </Implementation>
     </Method>
     <Method Name="M_RequestOperation" Id="{f9143782-cef1-4fce-b683-55ff1db3fe56}">
       <Declaration><![CDATA[METHOD M_RequestOperation : BOOL
-VAR_INPUT i_eOperation : E_EsolutionOperation; END_VAR]]></Declaration>
+VAR_INPUT
+	i_eOperation : E_EsolutionOperation;
+END_VAR]]></Declaration>
       <Implementation>
-        <ST><![CDATA[IF TO_INT(i_eOperation)<0 OR TO_INT(i_eOperation)>9 THEN q_eRequestResult:=E_UpsResult.Unsupported; RETURN; END_IF
+        <ST><![CDATA[IF TO_INT(i_eOperation)<0 OR TO_INT(i_eOperation)>9 THEN
+	q_eRequestResult:=E_UpsResult.Unsupported;
+	RETURN;
+END_IF
 M_RequestOperation:=M_QueueWrite(i_nAddress:=10,i_wValue:=SHL(WORD#1,INT_TO_UINT(TO_INT(i_eOperation))),i_nQuantity:=1);]]></ST>
       </Implementation>
     </Method>
     <Method Name="M_SetControl" Id="{f742f337-89b4-4786-a96f-77c44f7a8888}">
       <Declaration><![CDATA[METHOD M_SetControl : BOOL
 // System protocol v1.4: 0-based holding addresses, uint16 values (NOT 0x55). 하나씩 제어 (EMS command/bat 5~10)
-VAR_INPUT i_eControl : E_EsolutionControl; i_bOn : BOOL; END_VAR]]></Declaration>
+VAR_INPUT
+	i_eControl : E_EsolutionControl;
+	i_bOn : BOOL;
+END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[M_CancelSeq();	// 컨택터·비상정지·초기화 명령이 오면 남은 일괄 닫기·열기 단계는 취소
 CASE i_eControl OF
 	E_EsolutionControl.EmergencyShutdown:
-		IF NOT i_bOn THEN q_eRequestResult:=E_UpsResult.Unsupported; RETURN; END_IF;
+		IF NOT i_bOn THEN
+			q_eRequestResult:=E_UpsResult.Unsupported;
+			RETURN;
+		END_IF;
 		M_SetControl:=M_QueueWrite(i_nAddress:=11,i_wValue:=1,i_nQuantity:=1);
 	E_EsolutionControl.ResetSystem:	// 40031 = 1 (비상차단 해제)
-		IF NOT i_bOn THEN q_eRequestResult:=E_UpsResult.Unsupported; RETURN; END_IF;
+		IF NOT i_bOn THEN
+			q_eRequestResult:=E_UpsResult.Unsupported;
+			RETURN;
+		END_IF;
 		M_SetControl:=M_QueueWrite(i_nAddress:=30,i_wValue:=1,i_nQuantity:=1);
 	E_EsolutionControl.SystemContactor, E_EsolutionControl.ChargeContactor, E_EsolutionControl.DischargeContactor:
 		M_SetControl:=M_QueueWrite(i_nAddress:=INT_TO_WORD(TO_INT(i_eControl)),i_wValue:=BOOL_TO_WORD(i_bOn),i_nQuantity:=1);
-ELSE q_eRequestResult:=E_UpsResult.Unsupported;
+ELSE
+	q_eRequestResult:=E_UpsResult.Unsupported;
 END_CASE]]></ST>
       </Implementation>
     </Method>
@@ -385,14 +496,22 @@ VAR
 END_VAR
 ]]></Declaration>
       <Implementation>
-        <ST><![CDATA[IF i_nRackCount<1 OR i_nRackCount>10 THEN q_eRequestResult:=E_UpsResult.BadConfig; RETURN; END_IF
+        <ST><![CDATA[IF i_nRackCount<1 OR i_nRackCount>10 THEN
+	q_eRequestResult:=E_UpsResult.BadConfig;
+	RETURN;
+END_IF
 _wInstalledMask:=SHL(WORD#1,i_nRackCount)-1;
 IF NOT _bRackInit THEN
 	q_wRackMask:=i_wRackRestore AND _wInstalledMask;
-	IF q_wRackMask=0 THEN q_wRackMask:=_wInstalledMask; END_IF
+	IF q_wRackMask=0 THEN
+		q_wRackMask:=_wInstalledMask;
+	END_IF
 	_bRackInit:=TRUE;
 END_IF
-IF i_nRack<1 OR i_nRack>i_nRackCount THEN q_eRequestResult:=E_UpsResult.BadRequest; RETURN; END_IF
+IF i_nRack<1 OR i_nRack>i_nRackCount THEN
+	q_eRequestResult:=E_UpsResult.BadRequest;
+	RETURN;
+END_IF
 IF q_stState.bContactorFeedbackKnown THEN
 	wBase:=q_stState.wRackContactor AND _wInstalledMask;	// 실제 상태 바탕
 ELSE
@@ -403,29 +522,45 @@ IF i_bClose THEN
 ELSE
 	wNew:=wBase AND NOT SHL(WORD#1,i_nRack-1);
 END_IF
-IF wNew=0 THEN q_eRequestResult:=E_UpsResult.BadRequest; RETURN; END_IF	// 마지막 랙: 전체 열기는 일괄 명령 2로
+IF wNew=0 THEN	// 마지막 랙: 전체 열기는 일괄 명령 2로
+	q_eRequestResult:=E_UpsResult.BadRequest;
+	RETURN;
+END_IF
 M_SetRack:=M_SetRackMask(i_wMask:=wNew);
-IF M_SetRack THEN q_wRackMask:=wNew; END_IF
+IF M_SetRack THEN
+	q_wRackMask:=wNew;
+END_IF
 ]]></ST>
       </Implementation>
     </Method>
     <Method Name="M_SetRackMask" Id="{21aa261b-0519-4503-8b0c-678b38aa124a}">
       <Declaration><![CDATA[METHOD M_SetRackMask : BOOL
 // Whole installed-rack bitmap, not an individual-rack pulse. 0 disables ALL installed racks.
-VAR_INPUT i_wMask : WORD; END_VAR]]></Declaration>
+VAR_INPUT
+	i_wMask : WORD;
+END_VAR]]></Declaration>
       <Implementation>
-        <ST><![CDATA[IF i_nRackCount<1 OR i_nRackCount>10 THEN q_eRequestResult:=E_UpsResult.BadConfig; RETURN; END_IF
+        <ST><![CDATA[IF i_nRackCount<1 OR i_nRackCount>10 THEN
+	q_eRequestResult:=E_UpsResult.BadConfig;
+	RETURN;
+END_IF
 _wInstalledMask:=SHL(WORD#1,i_nRackCount)-1;
-IF (i_wMask AND NOT _wInstalledMask)<>0 THEN q_eRequestResult:=E_UpsResult.BadConfig; RETURN; END_IF
+IF (i_wMask AND NOT _wInstalledMask)<>0 THEN
+	q_eRequestResult:=E_UpsResult.BadConfig;
+	RETURN;
+END_IF
 M_SetRackMask:=M_QueueWrite(i_nAddress:=0,i_wValue:=i_wMask,i_nQuantity:=1);]]></ST>
       </Implementation>
     </Method>
     <Method Name="M_SetStateCmd" Id="{128312a1-9dee-439b-a215-2688fcdb32ff}">
       <Declaration><![CDATA[METHOD M_SetStateCmd : BOOL
-VAR_INPUT i_stCmd : ST_BatCmd; END_VAR]]></Declaration>
+VAR_INPUT
+	i_stCmd : ST_BatCmd;
+END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[IF _bHaveCoreCmd AND _nLastCoreCmdSeq=i_stCmd.nSeq THEN
-	q_eRequestResult:=E_UpsResult.Duplicate; RETURN;
+	q_eRequestResult:=E_UpsResult.Duplicate;
+	RETURN;
 END_IF
 CASE i_stCmd.eCmd OF
 	// (명세 WR-BAT-01, 사용자 결정) 순서대로: 닫기 = 40013(랙 전체) = 1 → 응답 정상 → 40014·40015(충전·방전) = [1,1] FC16.
@@ -434,56 +569,37 @@ CASE i_stCmd.eCmd OF
 		M_CancelSeq();
 		M_SetStateCmd:=M_QueueWrite(i_nAddress:=INT_TO_WORD(TO_INT(E_EsolutionControl.SystemContactor)),i_wValue:=1,i_nQuantity:=1);
 		IF M_SetStateCmd THEN
-			_bSeqWait1:=TRUE; _bSeqQueued:=TRUE; _nSeqAddr1:=INT_TO_WORD(TO_INT(E_EsolutionControl.SystemContactor));
-			_nSeqAddr2:=INT_TO_WORD(TO_INT(E_EsolutionControl.ChargeContactor)); _wSeqValue2:=1; _nSeqQty2:=2;
+			_bSeqWait1:=TRUE;
+			_bSeqQueued:=TRUE;
+			_nSeqAddr1:=INT_TO_WORD(TO_INT(E_EsolutionControl.SystemContactor));
+			_nSeqAddr2:=INT_TO_WORD(TO_INT(E_EsolutionControl.ChargeContactor));
+			_wSeqValue2:=1;
+			_nSeqQty2:=2;
 		END_IF
 	E_BatCmd.Open:
 		M_CancelSeq();
 		M_SetStateCmd:=M_QueueWrite(i_nAddress:=INT_TO_WORD(TO_INT(E_EsolutionControl.ChargeContactor)),i_wValue:=0,i_nQuantity:=2);
 		IF M_SetStateCmd THEN
-			_bSeqWait1:=TRUE; _bSeqQueued:=TRUE; _nSeqAddr1:=INT_TO_WORD(TO_INT(E_EsolutionControl.ChargeContactor));
-			_nSeqAddr2:=INT_TO_WORD(TO_INT(E_EsolutionControl.SystemContactor)); _wSeqValue2:=0; _nSeqQty2:=1;
+			_bSeqWait1:=TRUE;
+			_bSeqQueued:=TRUE;
+			_nSeqAddr1:=INT_TO_WORD(TO_INT(E_EsolutionControl.ChargeContactor));
+			_nSeqAddr2:=INT_TO_WORD(TO_INT(E_EsolutionControl.SystemContactor));
+			_wSeqValue2:=0;
+			_nSeqQty2:=1;
 		END_IF
-	E_BatCmd.EStop: M_SetStateCmd:=M_SetControl(E_EsolutionControl.EmergencyShutdown,TRUE);
-	E_BatCmd.Reset: M_CancelSeq(); M_SetStateCmd:=M_QueueWrite(i_nAddress:=30,i_wValue:=1,i_nQuantity:=1);
-ELSE q_eRequestResult:=E_UpsResult.Unsupported;
+	E_BatCmd.EStop:
+		M_SetStateCmd:=M_SetControl(E_EsolutionControl.EmergencyShutdown,TRUE);
+	E_BatCmd.Reset:
+		M_CancelSeq();
+		M_SetStateCmd:=M_QueueWrite(i_nAddress:=30,i_wValue:=1,i_nQuantity:=1);
+ELSE
+	q_eRequestResult:=E_UpsResult.Unsupported;
 END_CASE
-IF M_SetStateCmd THEN _bHaveCoreCmd:=TRUE; _nLastCoreCmdSeq:=i_stCmd.nSeq; END_IF]]></ST>
+IF M_SetStateCmd THEN
+	_bHaveCoreCmd:=TRUE;
+	_nLastCoreCmdSeq:=i_stCmd.nSeq;
+END_IF]]></ST>
       </Implementation>
     </Method>
-    <LineIds Name="FB_EsolutionBms">
-      <LineId Id="2" Count="0" />
-    </LineIds>
-    <LineIds Name="FB_EsolutionBms.BatState.Get">
-      <LineId Id="2" Count="0" />
-    </LineIds>
-    <LineIds Name="FB_EsolutionBms.M_CheckSet">
-      <LineId Id="3" Count="7" />
-      <LineId Id="2" Count="0" />
-    </LineIds>
-    <LineIds Name="FB_EsolutionBms.M_Cycle">
-      <LineId Id="3" Count="159" />
-      <LineId Id="2" Count="0" />
-    </LineIds>
-    <LineIds Name="FB_EsolutionBms.M_QueueWrite">
-      <LineId Id="3" Count="8" />
-      <LineId Id="2" Count="0" />
-    </LineIds>
-    <LineIds Name="FB_EsolutionBms.M_RequestOperation">
-      <LineId Id="3" Count="0" />
-      <LineId Id="2" Count="0" />
-    </LineIds>
-    <LineIds Name="FB_EsolutionBms.M_SetControl">
-      <LineId Id="3" Count="6" />
-      <LineId Id="2" Count="0" />
-    </LineIds>
-    <LineIds Name="FB_EsolutionBms.M_SetRackMask">
-      <LineId Id="3" Count="2" />
-      <LineId Id="2" Count="0" />
-    </LineIds>
-    <LineIds Name="FB_EsolutionBms.M_SetStateCmd">
-      <LineId Id="3" Count="10" />
-      <LineId Id="2" Count="0" />
-    </LineIds>
   </POU>
 </TcPlcObject>

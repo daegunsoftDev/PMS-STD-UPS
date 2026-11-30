@@ -4,7 +4,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 판 | **v2.81 (초안)** |
+| 판 | **v2.82 (초안)** |
 | 대상 코드 | `C:\gil\UPS\UPSstd\PmsStd.sln` |
 | 작성 | 에너지기술부 길범석 |
 
@@ -116,6 +116,7 @@
 | v2.79 | 2026-11-30 | SQ-01 | (사용자 결정, 수정검토목록 2-1) 같은 BMS 통신 끊김이 알람 두 개로 남던 것을 하나로: **코어 보호 4번 칸(BmsComm, `FB_EventLog`)만** 남기고 UPS 로그(`FB_UpsSafetyLog`)의 "BMS n 통신장애"는 뺌 (코어 지침 '기록은 FB_EventLog 한 곳'). UPS 통신장애 알람과 끊긴 동안 판정 마지막 값 유지는 그대로 |
 | v2.80 | 2026-11-30 | SQ-05, WR-BAT-01 | (사용자 결정, 수정검토목록 1-4) **사고·고장 대응이 연 컨택터를 다시 닫는 EMS BAT 명령은 원인이 있는 동안 거절** (BadRequest, PMS 로그 `CloseRejected`): 충전 컨택터 열기가 필요하면 BAT 1·7, BMS 컨택터 전부 열기가 필요하면 1·5·7·9·11. 열기·비상정지·초기화는 그대로 받음. 원인이 풀린 뒤 다시 보내면 닫음 (v2.26 '원인이 풀린 뒤 사람이 닫는다'). BMS 쓰기(EMS BAT 1~12, 사고 대응)는 MAIN의 **BMS 쓰기 중계 한 곳**에서 세기 순서(사고 대응 > EMS 컨택터 > EMS 랙)로 한 스캔에 하나만 드라이버에 넘김 (예전: 먼저 부른 쪽이 이김). 구조 정리(동작 같음, 수정검토목록 2-3·2-4·2-5): 랙 선택표 계산·실제 상태 바탕·마지막 랙 열기 거절은 드라이버 `M_SetRack`으로, 바쁨 재시도는 공통 `FB_CmdWriteRetry`로, EMS 명령 FB 4개는 `20_Module/Ups`로 옮김 |
 | v2.81 | 2026-11-30 | SQ-05, WR-UPS-01, CF-UPS-01 | (사용자 결정, 수정검토목록 2-2: 코어 보호 틀로 옮기지 않음) UPS 쓰기를 **UPS 쓰기 중계 한 곳**으로: 사고 대응·EMS UPS 명령·UPS 설정 쓰기는 UPS를 직접 부르지 않고 자기 포트로 중계에 넘김. 세기 사고 대응 > EMS 명령 > 설정 쓰기, 한 스캔에 하나. **대응이 UPS 동작(바이패스 절체·BBC·정류부·인버터 정지)을 진행하는 동안(필요하고 아직 안 됨)에는 EMS UPS 명령과 설정 쓰기를 넘기지 않음** (각 FB는 드라이버가 바쁠 때와 같이 다시 시도). 예전: 먼저 부른 쪽이 이김. 대응 동작·재시도·10초 오류는 그대로 |
+| v2.82 | 2026-11-30 | CF-UPS-01 | (사용자 결정) **H65 온도보상 적용 충전전압도 씀** (v2.61 '수신·echo만'을 바꿈. 맵 v3.2 Param H65 = U16, 0.1 V, Read/Write): `TempCompAppliedChargeVoltage`가 is_available이면 값 × 10을 H65에 **한 번** 씀 (0 초과 표현 한도 이하, 아니면 설정 전체 거부). UPS가 H62~H64·온도로 다시 계산하는 값이라 되읽기 확인·실패 뒤 복구·UPS 값 받아들이기는 하지 않고 보관값(CF-UPS-02)에도 넣지 않음. echo는 그대로 UPS가 읽어 준 H65 |
 
 ---
 
@@ -513,7 +514,7 @@ PMS가 장비(UPS·BMS)에 쓰는 모든 것(EMS 명령, 설정 쓰기·복구, 
 | PeriodicTrickleDischargeSetCurrent / Time | H50 / H51 | A (0.1) / 분 |
 | Pulse… Current / Time / Cycle | H52~H56 | A (0.1) / 초 / 회 |
 | TempCompBaseVoltage25C / BatterySeriesCellCount / SlopeVoltagePerCell (v2.57 씀) | H62 / H63 / H64 | V (**0.01**) / 셀 / mV/℃ (부호 있음) |
-| TempCompAppliedChargeVoltage | H65 | 수신·echo만 (UPS가 계산한 값, v2.61) |
+| TempCompAppliedChargeVoltage | H65 온도보상 적용 충전전압 | V (0.1). **(v2.82) 받으면 한 번 씀**: 되읽기·복구·받아들이기·보관 안 함 (UPS가 다시 계산하는 값). echo는 UPS 값 |
 
 - **레코드 순서 (v2.51):** DeviceId → FloatChargeSetVoltage → ChargeSetCurrentLimit → TrickleChargeSetParameter … (구글 시트 UPS_V1 순서). 두 칸 모두 REAL_FIELD(값 REAL + is_available UDINT, 8 B)라 UPS 한 대 레코드가 148 → 164 B로 늡니다 (EMS에 알릴 것).
 - **H62~H64 쓰기:** H62 = 값 × 100 (0.01 V), H63 = 셀 수 그대로, H64 = mV/℃ 부호 있는 정수. 임의 운전 상한은 제거 (2026-11-26 사용자 지시). 표현 한도는 H62 0 초과 655.35 V, H63 1~65535, H64 -32768~32767. 유한 실수 확인 뒤 변환하며, 범위 밖이면 이번 UPS 설정 전체 거부. 쓰는 순서는 H7·H10 다음 H62 → H63 → H64.

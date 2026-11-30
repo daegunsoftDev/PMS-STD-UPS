@@ -54,13 +54,13 @@
 			</Properties>
 		</DataType>
 		<DataType>
-			<Name GUID="{426BC792-990D-2B59-F749-4611D8DB4D39}" AutoDeleteType="true">E_DistBasis</Name>
+			<Name GUID="{882394FC-E723-2DBC-ECFC-779B44420C21}" AutoDeleteType="true">E_DistBasis</Name>
 			<BitSize>16</BitSize>
 			<BaseType GUID="{18071995-0000-0000-0000-000000000006}">INT</BaseType>
 			<EnumInfo>
 				<Text><![CDATA[Rating]]></Text>
 				<Enum>0</Enum>
-				<Comment><![CDATA[ 유닛 정격 비율]]></Comment>
+				<Comment><![CDATA[ PCS 정격 비율]]></Comment>
 			</EnumInfo>
 			<EnumInfo>
 				<Text><![CDATA[Soc]]></Text>
@@ -85,7 +85,7 @@
 			</Properties>
 		</DataType>
 		<DataType>
-			<Name GUID="{D6BB80EE-4667-8CE4-DE19-F3C36ED88BB8}" AutoDeleteType="true">ST_GroupSet</Name>
+			<Name GUID="{15F4B2AF-FEE3-06C2-8E04-D60A156A4DA3}" AutoDeleteType="true">ST_PccSet</Name>
 			<BitSize>224</BitSize>
 			<SubItem>
 				<Name>eSelP</Name>
@@ -138,10 +138,13 @@
 			</SubItem>
 			<SubItem>
 				<Name>eDistBasis</Name>
-				<Type GUID="{426BC792-990D-2B59-F749-4611D8DB4D39}">E_DistBasis</Type>
-				<Comment><![CDATA[ 그룹 몫 나누는 기준]]></Comment>
+				<Type GUID="{882394FC-E723-2DBC-ECFC-779B44420C21}">E_DistBasis</Type>
+				<Comment><![CDATA[ 그룹 몫 나누는 기준. 기본 SOC (방전은 SOC 높은 쪽, 충전은 낮은 쪽이 많이. Q는 정격 비율). 현장에서 다른 기준을 쓰려면 GVL_PERSIST.g_astPccSet 초기값에서]]></Comment>
 				<BitSize>16</BitSize>
 				<BitOffs>192</BitOffs>
+				<Default>
+					<EnumText>E_DistBasis.Soc</EnumText>
+				</Default>
 			</SubItem>
 			<SubItem>
 				<Name>bQPriority</Name>
@@ -348,7 +351,7 @@
 			</SubItem>
 		</DataType>
 		<DataType>
-			<Name GUID="{024A6375-CC4F-1984-E42B-D7B9E267EBC2}" AutoDeleteType="true">ST_SourceReg</Name>
+			<Name GUID="{897145D3-FBAD-98BC-43B7-6BCBA5A65F88}" AutoDeleteType="true">ST_SourceReg</Name>
 			<BitSize>224</BitSize>
 			<SubItem>
 				<Name>bEnable</Name>
@@ -384,9 +387,9 @@
 				</Default>
 			</SubItem>
 			<SubItem>
-				<Name>nGroup</Name>
+				<Name>nPcc</Name>
 				<Type GUID="{18071995-0000-0000-0000-000000000005}">UINT</Type>
-				<Comment><![CDATA[ 대상 제어 그룹. 0 = 모든 그룹]]></Comment>
+				<Comment><![CDATA[ 대상 접속점. 0 = 모든 그룹]]></Comment>
 				<BitSize>16</BitSize>
 				<BitOffs>144</BitOffs>
 			</SubItem>
@@ -403,7 +406,7 @@
 			<SubItem>
 				<Name>bLostAlarm</Name>
 				<Type GUID="{18071995-0000-0000-0000-000000000030}">BOOL</Type>
-				<Comment><![CDATA[ 끊기면 '지령원 끊김' 알람 (FB_EventLog). FALSE = 알람 안 냄 (끊김 처리는 그대로). [9번 수정 2026-11-09: 추가 — EMS는 브로커 끊김 알람으로 대신]]]></Comment>
+				<Comment><![CDATA[ 끊기면 '지령원 끊김' 알람 (FB_EventLog). FALSE = 알람 안 냄 (끊김 처리는 그대로. EMS는 브로커 끊김 알람으로 대신)]]></Comment>
 				<BitSize>8</BitSize>
 				<BitOffs>192</BitOffs>
 				<Default>
@@ -412,7 +415,7 @@
 			</SubItem>
 		</DataType>
 		<DataType>
-			<Name GUID="{B44FD61D-FBE8-B2DC-0718-EBED4C00DE54}" AutoDeleteType="true">ST_ModuleReg</Name>
+			<Name GUID="{BA9762D7-4DA4-EEBD-DB3D-281C119DDB5A}" AutoDeleteType="true">ST_ModuleReg</Name>
 			<BitSize>48</BitSize>
 			<SubItem>
 				<Name>bEnable</Name>
@@ -424,18 +427,21 @@
 				</Default>
 			</SubItem>
 			<SubItem>
-				<Name>nGroup</Name>
+				<Name>nPcc</Name>
 				<Type GUID="{18071995-0000-0000-0000-000000000005}">UINT</Type>
-				<Comment><![CDATA[ 대상 제어 그룹. 0 = 모든 그룹 (제한·보정·기동 조건은 그룹이 1개일 때만. 2개 이상이면 그룹마다 인스턴스)]]></Comment>
+				<Comment><![CDATA[ 대상 접속점. 0 = 모든 그룹 (제한·보정·기동 조건은 그룹이 1개일 때만. 2개 이상이면 그룹마다 인스턴스)]]></Comment>
 				<BitSize>16</BitSize>
 				<BitOffs>16</BitOffs>
 			</SubItem>
 			<SubItem>
 				<Name>bManual</Name>
 				<Type GUID="{18071995-0000-0000-0000-000000000030}">BOOL</Type>
-				<Comment><![CDATA[ 출력 제한 모듈만: 접속점 기준 모듈을 Manual 경로에도 적용 (Auto는 항상 적용)]]></Comment>
+				<Comment><![CDATA[ 출력 제한 모듈만: 접속점 기준 모듈을 Manual 경로에도 적용 (Auto는 항상 적용). 기본 TRUE: 역송 방지·계약 전력처럼 넘으면 안 되는 상한은 Manual도 지킴. 현장 시험 때만 FALSE로 풀고 끝나면 TRUE (영속값이라 저절로 안 돌아옴)]]></Comment>
 				<BitSize>8</BitSize>
 				<BitOffs>32</BitOffs>
+				<Default>
+					<Bool>true</Bool>
+				</Default>
 			</SubItem>
 		</DataType>
 		<DataType>
@@ -506,7 +512,7 @@
 			</Properties>
 		</DataType>
 		<DataType>
-			<Name GUID="{BC7E9529-15E4-EE23-55A9-8003F0B449E6}" AutoDeleteType="true">E_ModeAction</Name>
+			<Name GUID="{A75D1D01-7235-F9A0-37B7-D6C5760488B3}" AutoDeleteType="true">E_ModeAction</Name>
 			<BitSize>16</BitSize>
 			<BaseType GUID="{18071995-0000-0000-0000-000000000006}">INT</BaseType>
 			<EnumInfo>
@@ -517,7 +523,7 @@
 			<EnumInfo>
 				<Text><![CDATA[ToManual]]></Text>
 				<Enum>1</Enum>
-				<Comment><![CDATA[ 조치를 받는 Auto 유닛의 요청 모드를 Manual로 바꿈. 보호가 풀려도 Manual 유지, 운전원이 Auto를 다시 요청]]></Comment>
+				<Comment><![CDATA[ 조치를 받는 Auto PCS의 요청 모드를 Manual로 바꿈. 보호가 풀려도 Manual 유지, 운전원이 Auto를 다시 요청]]></Comment>
 			</EnumInfo>
 			<Properties>
 				<Property>
@@ -532,12 +538,12 @@
 			</Properties>
 		</DataType>
 		<DataType>
-			<Name GUID="{B3E244BB-704F-1DE7-59FA-F006D9588C0F}" AutoDeleteType="true">ST_ProtCfg</Name>
+			<Name GUID="{3E092BA0-BE45-1713-9460-59B6A457E5BE}" AutoDeleteType="true">ST_ProtCfg</Name>
 			<BitSize>128</BitSize>
 			<SubItem>
 				<Name>bAuto</Name>
 				<Type GUID="{18071995-0000-0000-0000-000000000030}">BOOL</Type>
-				<Comment><![CDATA[ Auto 유닛에 조치를 걸음]]></Comment>
+				<Comment><![CDATA[ Auto PCS에 조치를 걸음]]></Comment>
 				<BitSize>8</BitSize>
 				<BitOffs>0</BitOffs>
 				<Default>
@@ -547,7 +553,7 @@
 			<SubItem>
 				<Name>bManual</Name>
 				<Type GUID="{18071995-0000-0000-0000-000000000030}">BOOL</Type>
-				<Comment><![CDATA[ Manual 유닛에 조치를 걸음]]></Comment>
+				<Comment><![CDATA[ Manual PCS에 조치를 걸음]]></Comment>
 				<BitSize>8</BitSize>
 				<BitOffs>8</BitOffs>
 				<Default>
@@ -570,15 +576,15 @@
 			</SubItem>
 			<SubItem>
 				<Name>eModeAction</Name>
-				<Type GUID="{BC7E9529-15E4-EE23-55A9-8003F0B449E6}">E_ModeAction</Type>
-				<Comment><![CDATA[ 운전 모드 조치. ToManual = 조치를 받는 Auto 유닛의 요청 모드를 Manual로 바꿈 (보호가 풀려도 Manual 유지)]]></Comment>
+				<Type GUID="{A75D1D01-7235-F9A0-37B7-D6C5760488B3}">E_ModeAction</Type>
+				<Comment><![CDATA[ 운전 모드 조치. ToManual = 조치를 받는 Auto PCS의 요청 모드를 Manual로 바꿈 (보호가 풀려도 Manual 유지)]]></Comment>
 				<BitSize>16</BitSize>
 				<BitOffs>48</BitOffs>
 			</SubItem>
 			<SubItem>
 				<Name>fPPct</Name>
 				<Type GUID="{18071995-0000-0000-0000-00000000000D}">REAL</Type>
-				<Comment><![CDATA[ P 상한 (유닛 정격 대비 %). 100 = 줄이지 않음]]></Comment>
+				<Comment><![CDATA[ P 상한 (PCS 정격 대비 %). 100 = 줄이지 않음]]></Comment>
 				<BitSize>32</BitSize>
 				<BitOffs>64</BitOffs>
 				<Default>
@@ -588,7 +594,7 @@
 			<SubItem>
 				<Name>fQPct</Name>
 				<Type GUID="{18071995-0000-0000-0000-00000000000D}">REAL</Type>
-				<Comment><![CDATA[ Q 상한 (유닛 정격 대비 %). 100 = 줄이지 않음]]></Comment>
+				<Comment><![CDATA[ Q 상한 (PCS 정격 대비 %). 100 = 줄이지 않음]]></Comment>
 				<BitSize>32</BitSize>
 				<BitOffs>96</BitOffs>
 				<Default>
@@ -597,28 +603,28 @@
 			</SubItem>
 		</DataType>
 		<DataType>
-			<Name GUID="{A51EE9DB-E484-3641-5FE2-4E37C2AE6D3B}" AutoDeleteType="true">E_ProtScope</Name>
+			<Name GUID="{DDE0B636-7A5D-C094-9A63-04F562023CB7}" AutoDeleteType="true">E_ProtScope</Name>
 			<BitSize>16</BitSize>
 			<BaseType GUID="{18071995-0000-0000-0000-000000000006}">INT</BaseType>
 			<EnumInfo>
-				<Text><![CDATA[Unit]]></Text>
+				<Text><![CDATA[Pcs]]></Text>
 				<Enum>0</Enum>
-				<Comment><![CDATA[ 유닛 하나]]></Comment>
+				<Comment><![CDATA[ PCS 하나]]></Comment>
 			</EnumInfo>
 			<EnumInfo>
 				<Text><![CDATA[Bms]]></Text>
 				<Enum>1</Enum>
-				<Comment><![CDATA[ BMS 하나 (PCS 조치는 그 BMS가 속한 배터리 그룹의 유닛에)]]></Comment>
+				<Comment><![CDATA[ BMS 하나 (PCS 조치는 그 BMS가 속한 DC 버스의 PCS에)]]></Comment>
 			</EnumInfo>
 			<EnumInfo>
-				<Text><![CDATA[BatGroup]]></Text>
+				<Text><![CDATA[DcBus]]></Text>
 				<Enum>2</Enum>
-				<Comment><![CDATA[ 배터리 그룹(DC 버스) 하나: 그 그룹의 BMS와 유닛 전부]]></Comment>
+				<Comment><![CDATA[ DC 버스 하나: 그 그룹의 BMS와 PCS 전부]]></Comment>
 			</EnumInfo>
 			<EnumInfo>
-				<Text><![CDATA[Group]]></Text>
+				<Text><![CDATA[Pcc]]></Text>
 				<Enum>3</Enum>
-				<Comment><![CDATA[ 제어 그룹 하나]]></Comment>
+				<Comment><![CDATA[ 접속점 하나]]></Comment>
 			</EnumInfo>
 			<EnumInfo>
 				<Text><![CDATA[Site]]></Text>
@@ -638,26 +644,26 @@
 			</Properties>
 		</DataType>
 		<DataType>
-			<Name GUID="{92385852-BFFE-5D6F-185E-27FF33B2F429}" AutoDeleteType="true">ST_RuleCfg</Name>
+			<Name GUID="{C1859FDD-C8F5-EE70-3B74-8F2685548826}" AutoDeleteType="true">ST_RuleCfg</Name>
 			<BitSize>192</BitSize>
 			<SubItem>
 				<Name>stProt</Name>
-				<Type GUID="{B3E244BB-704F-1DE7-59FA-F006D9588C0F}">ST_ProtCfg</Type>
+				<Type GUID="{3E092BA0-BE45-1713-9460-59B6A457E5BE}">ST_ProtCfg</Type>
 				<Comment><![CDATA[ 사용 모드 (bAuto·bManual)·표준 대응 조치]]></Comment>
 				<BitSize>128</BitSize>
 				<BitOffs>0</BitOffs>
 			</SubItem>
 			<SubItem>
 				<Name>eScope</Name>
-				<Type GUID="{A51EE9DB-E484-3641-5FE2-4E37C2AE6D3B}">E_ProtScope</Type>
-				<Comment><![CDATA[ Unit / Bms / BatGroup / Group / Site]]></Comment>
+				<Type GUID="{DDE0B636-7A5D-C094-9A63-04F562023CB7}">E_ProtScope</Type>
+				<Comment><![CDATA[ Pcs / Bms / DcBus / Pcc / Site]]></Comment>
 				<BitSize>16</BitSize>
 				<BitOffs>128</BitOffs>
 			</SubItem>
 			<SubItem>
 				<Name>nTarget</Name>
 				<Type GUID="{18071995-0000-0000-0000-000000000005}">UINT</Type>
-				<Comment><![CDATA[ 대상 번호 (유닛·배터리 그룹·제어 그룹). Site면 무시]]></Comment>
+				<Comment><![CDATA[ 대상 번호 (PCS·DC 버스·접속점). Site면 무시]]></Comment>
 				<BitSize>16</BitSize>
 				<BitOffs>144</BitOffs>
 			</SubItem>
@@ -762,8 +768,8 @@
 			</SubItem>
 		</DataType>
 		<DataType>
-			<Name GUID="{84B20E9E-BA1B-4480-2A79-88F2D0BC5409}" AutoDeleteType="true">ST_CmdFilterSet</Name>
-			<BitSize>64</BitSize>
+			<Name GUID="{066DA60C-9DC7-D785-0433-6C9D62AC70FC}" AutoDeleteType="true">ST_CmdFilterSet</Name>
+			<BitSize>160</BitSize>
 			<SubItem>
 				<Name>bBadValue</Name>
 				<Type GUID="{18071995-0000-0000-0000-000000000030}">BOOL</Type>
@@ -777,11 +783,42 @@
 			<SubItem>
 				<Name>fBadFactor</Name>
 				<Type GUID="{18071995-0000-0000-0000-00000000000D}">REAL</Type>
-				<Comment><![CDATA[ 그룹 값은 그룹 유닛 정격 합, 유닛별 값은 유닛 정격 기준]]></Comment>
+				<Comment><![CDATA[ 그룹 값은 그룹 PCS 정격 합, PCS별 값은 PCS 정격 기준]]></Comment>
 				<BitSize>32</BitSize>
 				<BitOffs>32</BitOffs>
 				<Default>
 					<Value>1.5</Value>
+				</Default>
+			</SubItem>
+			<SubItem>
+				<Name>bSmallP</Name>
+				<Type GUID="{18071995-0000-0000-0000-000000000030}">BOOL</Type>
+				<Comment><![CDATA[ 작은 출력 히스테리시스 (Auto PCS만, FB_Distributor 최종 지령): 0 근처에서 출력·대기가 자주 바뀌지 않게 (헬리오스 PowerAdjust_PcsFrequence와 같음)
+	   |P| < 끄기 기준이면 0 (대기), 한 번 0이 되면 |P| > 켜기 기준이 되어야 다시 출력. 기준은 PCS 정격 대비 % ]]></Comment>
+				<BitSize>8</BitSize>
+				<BitOffs>64</BitOffs>
+				<Default>
+					<Bool>true</Bool>
+				</Default>
+			</SubItem>
+			<SubItem>
+				<Name>fSmallPOffPct</Name>
+				<Type GUID="{18071995-0000-0000-0000-00000000000D}">REAL</Type>
+				<Comment><![CDATA[ 끄기 기준 (%)]]></Comment>
+				<BitSize>32</BitSize>
+				<BitOffs>96</BitOffs>
+				<Default>
+					<Value>0.5</Value>
+				</Default>
+			</SubItem>
+			<SubItem>
+				<Name>fSmallPOnPct</Name>
+				<Type GUID="{18071995-0000-0000-0000-00000000000D}">REAL</Type>
+				<Comment><![CDATA[ 켜기 기준 (%). 끄기 기준 이상]]></Comment>
+				<BitSize>32</BitSize>
+				<BitOffs>128</BitOffs>
+				<Default>
+					<Value>1</Value>
 				</Default>
 			</SubItem>
 		</DataType>
@@ -881,13 +918,13 @@
 			</SubItem>
 		</DataType>
 		<DataType>
-			<Name GUID="{33C80F6F-D555-5A59-BB69-EDDE8EB4699D}" AutoDeleteType="true">E_BatClose</Name>
+			<Name GUID="{8427083E-0849-3A09-425F-4EDE61801F9C}" AutoDeleteType="true">E_BatClose</Name>
 			<BitSize>16</BitSize>
 			<BaseType GUID="{18071995-0000-0000-0000-000000000006}">INT</BaseType>
 			<EnumInfo>
 				<Text><![CDATA[OnStart]]></Text>
 				<Enum>0</Enum>
-				<Comment><![CDATA[ 순서 기동(E_StartMode.Sequence)하는 유닛이 있을 때 투입 (기본)]]></Comment>
+				<Comment><![CDATA[ 순서 기동(E_StartMode.Sequence)하는 PCS가 있을 때 투입 (기본)]]></Comment>
 			</EnumInfo>
 			<EnumInfo>
 				<Text><![CDATA[OnRequest]]></Text>
@@ -907,11 +944,11 @@
 			</Properties>
 		</DataType>
 		<DataType>
-			<Name GUID="{7F3578F8-168C-4DA0-E30B-F06076374031}" AutoDeleteType="true">ST_BatSeqSet</Name>
+			<Name GUID="{A08B1F05-05FD-DABE-BE0E-007958BF7C48}" AutoDeleteType="true">ST_BatSeqSet</Name>
 			<BitSize>128</BitSize>
 			<SubItem>
 				<Name>eClose</Name>
-				<Type GUID="{33C80F6F-D555-5A59-BB69-EDDE8EB4699D}">E_BatClose</Type>
+				<Type GUID="{8427083E-0849-3A09-425F-4EDE61801F9C}">E_BatClose</Type>
 				<Comment><![CDATA[ 투입 시점 (OnStart / OnRequest). 새 기동·요청이 있어야 투입 (보호·고장으로 열린 뒤 저절로 다시 넣지 않음)]]></Comment>
 				<BitSize>16</BitSize>
 				<BitOffs>0</BitOffs>
@@ -919,7 +956,7 @@
 			<SubItem>
 				<Name>bOpenOnStop</Name>
 				<Type GUID="{18071995-0000-0000-0000-000000000030}">BOOL</Type>
-				<Comment><![CDATA[ 버스의 유닛이 모두 정지하면 개방 (기본: 투입 유지)]]></Comment>
+				<Comment><![CDATA[ 버스의 PCS가 모두 정지하면 개방 (기본: 투입 유지)]]></Comment>
 				<BitSize>8</BitSize>
 				<BitOffs>16</BitOffs>
 			</SubItem>
@@ -955,12 +992,12 @@
 			</SubItem>
 		</DataType>
 		<DataType>
-			<Name GUID="{1E3EAFDF-27EC-89A2-6F41-1A8251DEB179}" AutoDeleteType="true">ST_SeqSet</Name>
+			<Name GUID="{562A6D68-AEDD-13D4-3503-49CDF1EAB6A4}" AutoDeleteType="true">ST_SeqSet</Name>
 			<BitSize>320</BitSize>
 			<SubItem>
 				<Name>tWritePeriod</Name>
 				<Type GUID="{18071995-0000-0000-0000-000000000048}">TIME</Type>
-				<Comment><![CDATA[ Auto 유닛 P·Q 쓰기 주기 (Manual 유닛의 램프·설비 제한 추종도 이 주기)]]></Comment>
+				<Comment><![CDATA[ Auto PCS P·Q 쓰기 주기 (Manual PCS의 램프·설비 제한 추종도 이 주기)]]></Comment>
 				<BitSize>32</BitSize>
 				<BitOffs>0</BitOffs>
 				<Default>
@@ -970,13 +1007,13 @@
 			<SubItem>
 				<Name>stPcs</Name>
 				<Type GUID="{69FDE370-BCAB-41A3-0A9D-B6E8599AFA37}">ST_PcsSeqSet</Type>
-				<Comment><![CDATA[ PCS(유닛) 시퀀스]]></Comment>
+				<Comment><![CDATA[ PCS 시퀀스]]></Comment>
 				<BitSize>160</BitSize>
 				<BitOffs>32</BitOffs>
 			</SubItem>
 			<SubItem>
 				<Name>stBat</Name>
-				<Type GUID="{7F3578F8-168C-4DA0-E30B-F06076374031}">ST_BatSeqSet</Type>
+				<Type GUID="{A08B1F05-05FD-DABE-BE0E-007958BF7C48}">ST_BatSeqSet</Type>
 				<Comment><![CDATA[ 배터리 시퀀스]]></Comment>
 				<BitSize>128</BitSize>
 				<BitOffs>192</BitOffs>
@@ -1035,14 +1072,15 @@
 			</SubItem>
 		</DataType>
 		<DataType>
-			<Name GUID="{A2D567BC-E923-295C-8CDE-29CFE1BB038B}" AutoDeleteType="true">ST_UpsDesiredSet</Name>
+			<Name GUID="{F7089EE9-E138-2B11-2721-86E1764DB1E2}" AutoDeleteType="true">ST_UpsDesiredSet</Name>
 			<Comment><![CDATA[ UPS 1대에 맞춰 둘 설정 보관값 (장치: UPS). 2026-11-05.
    기반 없음(신규). GVL_PERSIST.g_astUpsDesired에 두어 PMS 재시작 후에도 남는다.
    명세: C:\gil\UPS\명세서\UPS_명세서.md CF-UPS-02·03
    칸 0~11 = UPS Holding H50~H61 (FB_UpsConfigApply의 쓰기 대상과 같은 순서). 2026-11-16 7칸 → 12칸 (간헐충전 H57~H61, 명세 v2.14)
    2026-11-25 12칸 → 14칸: 칸 12 = H7 부동 충전 전압, 13 = H10 충전 전류 (명세 v2.51)
+   2026-11-26 14칸 → 17칸: 칸 14 = H62 온도보상 기준전압/셀(0.01 V), 15 = H63 직렬 셀 수, 16 = H64 기울기(mV/℃) (명세 v2.57)
    bTempCompOn·bTrickleOn = 시작·정지 명령으로 정한 켜짐 상태 (FB_UpsCommand가 씀, 2026-11-05 추가) ]]></Comment>
-			<BitSize>416</BitSize>
+			<BitSize>480</BitSize>
 			<SubItem>
 				<Name>bValid</Name>
 				<Type GUID="{18071995-0000-0000-0000-000000000030}">BOOL</Type>
@@ -1055,10 +1093,10 @@
 				<Type GUID="{18071995-0000-0000-0000-000000000030}">BOOL</Type>
 				<ArrayInfo>
 					<LBound>0</LBound>
-					<Elements>14</Elements>
+					<Elements>17</Elements>
 				</ArrayInfo>
 				<Comment><![CDATA[ 이 칸을 맞출지 (EMS is_available)]]></Comment>
-				<BitSize>112</BitSize>
+				<BitSize>136</BitSize>
 				<BitOffs>8</BitOffs>
 			</SubItem>
 			<SubItem>
@@ -1066,45 +1104,45 @@
 				<Type GUID="{18071995-0000-0000-0000-000000000004}">WORD</Type>
 				<ArrayInfo>
 					<LBound>0</LBound>
-					<Elements>14</Elements>
+					<Elements>17</Elements>
 				</ArrayInfo>
 				<Comment><![CDATA[ 맞출 원시값 (UPS 레지스터 값 그대로)]]></Comment>
-				<BitSize>224</BitSize>
-				<BitOffs>128</BitOffs>
+				<BitSize>272</BitSize>
+				<BitOffs>144</BitOffs>
 			</SubItem>
 			<SubItem>
 				<Name>nRxCount</Name>
 				<Type GUID="{18071995-0000-0000-0000-000000000008}">UDINT</Type>
 				<Comment><![CDATA[ 보관한 설정의 수신 누계 (참고용)]]></Comment>
 				<BitSize>32</BitSize>
-				<BitOffs>352</BitOffs>
+				<BitOffs>416</BitOffs>
 			</SubItem>
 			<SubItem>
 				<Name>bTempCompOn</Name>
 				<Type GUID="{18071995-0000-0000-0000-000000000030}">BOOL</Type>
 				<Comment><![CDATA[ 온도보상충전을 켜 둬야 함 (명령 4 → TRUE, 8 → FALSE)]]></Comment>
 				<BitSize>8</BitSize>
-				<BitOffs>384</BitOffs>
+				<BitOffs>448</BitOffs>
 			</SubItem>
 			<SubItem>
 				<Name>bTrickleOn</Name>
 				<Type GUID="{18071995-0000-0000-0000-000000000030}">BOOL</Type>
 				<Comment><![CDATA[ 간헐충전을 켜 둬야 함 (명령 1 → TRUE, 7 → FALSE). UPS 상태로 확인할 칸이 없어 복구는 하지 않음]]></Comment>
 				<BitSize>8</BitSize>
-				<BitOffs>392</BitOffs>
+				<BitOffs>456</BitOffs>
 			</SubItem>
 		</DataType>
 		<DataType>
-			<Name GUID="{A285C92D-D2D9-AE56-FEE7-84FC4424089D}" AutoDeleteType="true">ST_RedSyncCfg</Name>
+			<Name GUID="{B6678906-4AE2-EE21-FAAF-2EAC9CFD9135}" AutoDeleteType="true">ST_RedSyncCfg</Name>
 			<BitSize>4096</BitSize>
 			<SubItem>
 				<Name>nProtoVer</Name>
 				<Type GUID="{18071995-0000-0000-0000-000000000005}">UINT</Type>
-				<Comment><![CDATA[ 형식 번호 (2: UPS 항목 추가 v2.43, 3: 사고 대응 된 동작 v2.49, 4: UPS 보관값 14칸·512 B 고정 v2.51. 두 PLC 프로그램이 달라 번호가 다르면 받은 값을 쓰지 않음)]]></Comment>
+				<Comment><![CDATA[ 형식 번호 (2: UPS 항목 추가 v2.43, 3: 사고 대응 된 동작 v2.49, 4: UPS 보관값 14칸·512 B 고정 v2.51, 5: 보관값 17칸 v2.57, 6: 코어 STD 11-26 (stCmdFilter 8 → 20 B, 이름 Unit→Pcs·Group→Pcc). 두 PLC 프로그램이 달라 번호가 다르면 받은 값을 쓰지 않음)]]></Comment>
 				<BitSize>16</BitSize>
 				<BitOffs>0</BitOffs>
 				<Default>
-					<Value>4</Value>
+					<Value>6</Value>
 				</Default>
 			</SubItem>
 			<SubItem>
@@ -1117,7 +1155,7 @@
 			<SubItem>
 				<Name>nModeReq1</Name>
 				<Type GUID="{18071995-0000-0000-0000-000000000005}">UINT</Type>
-				<Comment><![CDATA[ 제어 모드 요청 접속점 그룹 1 (GVL_SITE.g_fbCtrlMode1.i_nModeReq). [16번 수정 2026-11-09: nModeReq2(PCS2) 없앰]]]></Comment>
+				<Comment><![CDATA[ 제어 모드 요청 접속점 1 (GVL_SITE.g_fbCtrlMode1.i_nModeReq)]]></Comment>
 				<BitSize>16</BitSize>
 				<BitOffs>64</BitOffs>
 			</SubItem>
@@ -1132,8 +1170,8 @@
 				<BitOffs>80</BitOffs>
 			</SubItem>
 			<SubItem>
-				<Name>astGroupSet</Name>
-				<Type GUID="{D6BB80EE-4667-8CE4-DE19-F3C36ED88BB8}">ST_GroupSet</Type>
+				<Name>astPccSet</Name>
+				<Type GUID="{15F4B2AF-FEE3-06C2-8E04-D60A156A4DA3}">ST_PccSet</Type>
 				<ArrayInfo>
 					<LBound>1</LBound>
 					<Elements>1</Elements>
@@ -1153,7 +1191,7 @@
 			</SubItem>
 			<SubItem>
 				<Name>astSourceReg</Name>
-				<Type GUID="{024A6375-CC4F-1984-E42B-D7B9E267EBC2}">ST_SourceReg</Type>
+				<Type GUID="{897145D3-FBAD-98BC-43B7-6BCBA5A65F88}">ST_SourceReg</Type>
 				<ArrayInfo>
 					<LBound>1</LBound>
 					<Elements>3</Elements>
@@ -1163,7 +1201,7 @@
 			</SubItem>
 			<SubItem>
 				<Name>astLimitReg</Name>
-				<Type GUID="{B44FD61D-FBE8-B2DC-0718-EBED4C00DE54}">ST_ModuleReg</Type>
+				<Type GUID="{BA9762D7-4DA4-EEBD-DB3D-281C119DDB5A}">ST_ModuleReg</Type>
 				<ArrayInfo>
 					<LBound>1</LBound>
 					<Elements>1</Elements>
@@ -1173,7 +1211,7 @@
 			</SubItem>
 			<SubItem>
 				<Name>astPermitReg</Name>
-				<Type GUID="{B44FD61D-FBE8-B2DC-0718-EBED4C00DE54}">ST_ModuleReg</Type>
+				<Type GUID="{BA9762D7-4DA4-EEBD-DB3D-281C119DDB5A}">ST_ModuleReg</Type>
 				<ArrayInfo>
 					<LBound>1</LBound>
 					<Elements>1</Elements>
@@ -1183,7 +1221,7 @@
 			</SubItem>
 			<SubItem>
 				<Name>astCompReg</Name>
-				<Type GUID="{B44FD61D-FBE8-B2DC-0718-EBED4C00DE54}">ST_ModuleReg</Type>
+				<Type GUID="{BA9762D7-4DA4-EEBD-DB3D-281C119DDB5A}">ST_ModuleReg</Type>
 				<ArrayInfo>
 					<LBound>1</LBound>
 					<Elements>1</Elements>
@@ -1193,7 +1231,7 @@
 			</SubItem>
 			<SubItem>
 				<Name>astRuleCfg</Name>
-				<Type GUID="{92385852-BFFE-5D6F-185E-27FF33B2F429}">ST_RuleCfg</Type>
+				<Type GUID="{C1859FDD-C8F5-EE70-3B74-8F2685548826}">ST_RuleCfg</Type>
 				<ArrayInfo>
 					<LBound>1</LBound>
 					<Elements>7</Elements>
@@ -1212,7 +1250,7 @@
 				<BitOffs>2592</BitOffs>
 			</SubItem>
 			<SubItem>
-				<Name>astUnitRuleReg</Name>
+				<Name>astPcsRuleReg</Name>
 				<Type GUID="{E39A3DB5-3143-77DE-AFC5-6BE8A3D4714F}">ST_RuleTargetReg</Type>
 				<ArrayInfo>
 					<LBound>1</LBound>
@@ -1222,7 +1260,7 @@
 				<BitOffs>2784</BitOffs>
 			</SubItem>
 			<SubItem>
-				<Name>astBatRuleReg</Name>
+				<Name>astDcBusRuleReg</Name>
 				<Type GUID="{E39A3DB5-3143-77DE-AFC5-6BE8A3D4714F}">ST_RuleTargetReg</Type>
 				<ArrayInfo>
 					<LBound>1</LBound>
@@ -1233,46 +1271,46 @@
 			</SubItem>
 			<SubItem>
 				<Name>stCmdFilter</Name>
-				<Type GUID="{84B20E9E-BA1B-4480-2A79-88F2D0BC5409}">ST_CmdFilterSet</Type>
-				<BitSize>64</BitSize>
+				<Type GUID="{066DA60C-9DC7-D785-0433-6C9D62AC70FC}">ST_CmdFilterSet</Type>
+				<BitSize>160</BitSize>
 				<BitOffs>2880</BitOffs>
 			</SubItem>
 			<SubItem>
 				<Name>stManualCmdSet</Name>
 				<Type GUID="{ABADB12B-A9F3-8FA5-21B2-85AD3D107EC6}">ST_ManualCmdSet</Type>
 				<BitSize>96</BitSize>
-				<BitOffs>2944</BitOffs>
+				<BitOffs>3040</BitOffs>
 			</SubItem>
 			<SubItem>
 				<Name>stSeqSet</Name>
-				<Type GUID="{1E3EAFDF-27EC-89A2-6F41-1A8251DEB179}">ST_SeqSet</Type>
+				<Type GUID="{562A6D68-AEDD-13D4-3503-49CDF1EAB6A4}">ST_SeqSet</Type>
 				<BitSize>320</BitSize>
-				<BitOffs>3040</BitOffs>
+				<BitOffs>3136</BitOffs>
 			</SubItem>
 			<SubItem>
 				<Name>stBrokerWatch</Name>
 				<Type GUID="{D1920D28-270E-0ABE-9220-2FF211B83682}">ST_BrokerWatchSet</Type>
-				<Comment><![CDATA[ MQTT 브로커 끊김 감시 [9번 수정 2026-11-09: 추가]]]></Comment>
+				<Comment><![CDATA[ MQTT 브로커 끊김 감시]]></Comment>
 				<BitSize>64</BitSize>
-				<BitOffs>3360</BitOffs>
+				<BitOffs>3456</BitOffs>
 			</SubItem>
 			<SubItem>
 				<Name>astUpsDesired</Name>
-				<Type GUID="{A2D567BC-E923-295C-8CDE-29CFE1BB038B}">ST_UpsDesiredSet</Type>
+				<Type GUID="{F7089EE9-E138-2B11-2721-86E1764DB1E2}">ST_UpsDesiredSet</Type>
 				<ArrayInfo>
 					<LBound>1</LBound>
 					<Elements>1</Elements>
 				</ArrayInfo>
 				<Comment><![CDATA[ UPS 설정 보관값 (GVL_PERSIST.g_astUpsDesired, 명세 RED-01 v2.43)]]></Comment>
-				<BitSize>416</BitSize>
-				<BitOffs>3424</BitOffs>
+				<BitSize>480</BitSize>
+				<BitOffs>3520</BitOffs>
 			</SubItem>
 			<SubItem>
 				<Name>bUpsSafetyRespEnable</Name>
 				<Type GUID="{18071995-0000-0000-0000-000000000030}">BOOL</Type>
 				<Comment><![CDATA[ 사고·고장 대응 스위치 (GVL_PERSIST.g_bUpsSafetyRespEnable, 명세 RED-01 v2.43)]]></Comment>
 				<BitSize>8</BitSize>
-				<BitOffs>3840</BitOffs>
+				<BitOffs>4000</BitOffs>
 			</SubItem>
 			<SubItem>
 				<Name>awUpsRespDone</Name>
@@ -1283,18 +1321,18 @@
 				</ArrayInfo>
 				<Comment><![CDATA[ 사고 대응 된 동작 비트 (FB_UpsSafetyResponse.q_wDone, GVL_IF.g_awUpsRespDone). 설정이 아님: 대기 쪽이 기억만 함 (명세 RED-01 v2.49)]]></Comment>
 				<BitSize>16</BitSize>
-				<BitOffs>3856</BitOffs>
+				<BitOffs>4016</BitOffs>
 			</SubItem>
 			<SubItem>
 				<Name>abSpare</Name>
 				<Type GUID="{18071995-0000-0000-0000-000000000001}">BYTE</Type>
 				<ArrayInfo>
 					<LBound>0</LBound>
-					<Elements>28</Elements>
+					<Elements>8</Elements>
 				</ArrayInfo>
 				<Comment><![CDATA[ 남는 자리: 전체를 512 B로 맞춤 (XAE EAP RedSyncCfg = ARRAY [0..511] OF BYTE). 위에 칸을 늘리면 이만큼 줄여 512 B 유지 (명세 RED-01 v2.51)]]></Comment>
-				<BitSize>224</BitSize>
-				<BitOffs>3872</BitOffs>
+				<BitSize>64</BitSize>
+				<BitOffs>4032</BitOffs>
 			</SubItem>
 		</DataType>
 		<DataType>
@@ -1340,15 +1378,6 @@
 			</SubItem>
 		</DataType>
 		<DataType>
-			<Name GUID="{46C950DA-5D6E-6516-D69B-F24F38546D38}" IecBaseType="true" AutoDeleteType="true">ARRAY [1..16] OF BOOL</Name>
-			<BitSize>128</BitSize>
-			<BaseType GUID="{18071995-0000-0000-0000-000000000030}">BOOL</BaseType>
-			<ArrayInfo>
-				<LBound>1</LBound>
-				<Elements>16</Elements>
-			</ArrayInfo>
-		</DataType>
-		<DataType>
 			<Name GUID="{F852D9F7-9DB9-AE77-EE6D-D9BA52CDE308}" Namespace="Tc2_ModbusRTU" AutoDeleteType="true">MB_KL6inData22B</Name>
 			<BitSize>192</BitSize>
 			<SubItem>
@@ -1372,6 +1401,15 @@
 					<Name>hide</Name>
 				</Property>
 			</Properties>
+		</DataType>
+		<DataType>
+			<Name GUID="{46C950DA-5D6E-6516-D69B-F24F38546D38}" IecBaseType="true" AutoDeleteType="true">ARRAY [1..16] OF BOOL</Name>
+			<BitSize>128</BitSize>
+			<BaseType GUID="{18071995-0000-0000-0000-000000000030}">BOOL</BaseType>
+			<ArrayInfo>
+				<LBound>1</LBound>
+				<Elements>16</Elements>
+			</ArrayInfo>
 		</DataType>
 		<DataType>
 			<Name GUID="{0F26313F-FDBE-7CED-BD04-19940A122245}" IecBaseType="true" AutoDeleteType="true">ARRAY [1..8] OF INT</Name>
@@ -1510,12 +1548,6 @@
 				<DisplayName TxtId=""><![CDATA[제어 모드 {0}: {1} 스스로 끝남 ({2}) → {3}]]></DisplayName>
 				<Severity>Info</Severity>
 			</EventId>
-			<Hides>
-				<Hide GUID="{5DFC3BA1-215A-4110-B57E-8EE243BC4F7D}"/>
-				<Hide GUID="{291260A2-C0AB-4F8B-B9F4-2531B83ED2B5}"/>
-				<Hide GUID="{3A2032AE-A209-430B-A964-F99ED76A8510}"/>
-				<Hide GUID="{909DFF81-538C-4951-AF5B-DAF9B853D6BF}"/>
-			</Hides>
 			<EventId>
 				<Name Id="13">CtrlModeHolder</Name>
 				<DisplayName TxtId=""><![CDATA[{0} 통합 운전 출력: P {1}→{2}, Q {3}→{4}]]></DisplayName>
@@ -1526,6 +1558,12 @@
 				<DisplayName TxtId=""><![CDATA[제어 모드 {0}: {1} 설정 경고 - {2}]]></DisplayName>
 				<Severity>Warning</Severity>
 			</EventId>
+			<Hides>
+				<Hide GUID="{5DFC3BA1-215A-4110-B57E-8EE243BC4F7D}"/>
+				<Hide GUID="{291260A2-C0AB-4F8B-B9F4-2531B83ED2B5}"/>
+				<Hide GUID="{3A2032AE-A209-430B-A964-F99ED76A8510}"/>
+				<Hide GUID="{909DFF81-538C-4951-AF5B-DAF9B853D6BF}"/>
+			</Hides>
 		</DataType>
 		<DataType>
 			<Name GUID="{FF7843C5-2B89-4D1D-866B-D4BEBE8FA9E0}" PersistentType="true">PmsOutput</Name>
@@ -1565,16 +1603,16 @@
 				<DisplayName TxtId=""><![CDATA[MQTT 브로커 끊김: {0} ({1} 넘게 접속 안 됨)]]></DisplayName>
 				<Severity>Warning</Severity>
 			</EventId>
-			<Hides>
-				<Hide GUID="{7D03BC5D-E467-47FA-B57E-77B92FC53D2F}"/>
-				<Hide GUID="{0A19D6EA-E6E8-4C43-8FC2-519DB732A9E4}"/>
-				<Hide GUID="{43376233-27CF-4D7C-9C5F-8015E0198759}"/>
-			</Hides>
 			<EventId>
 				<Name Id="8">LimitBadValue</Name>
 				<DisplayName TxtId=""><![CDATA[제한값 이상(NaN·무한대): {0} (모듈 {1}, {2}) - 그 제한은 안 씀]]></DisplayName>
 				<Severity>Warning</Severity>
 			</EventId>
+			<Hides>
+				<Hide GUID="{7D03BC5D-E467-47FA-B57E-77B92FC53D2F}"/>
+				<Hide GUID="{0A19D6EA-E6E8-4C43-8FC2-519DB732A9E4}"/>
+				<Hide GUID="{43376233-27CF-4D7C-9C5F-8015E0198759}"/>
+			</Hides>
 		</DataType>
 		<DataType>
 			<Name GUID="{DB94A6C2-7214-4957-B058-4C623720DA47}" PersistentType="true">PmsSystem</Name>
@@ -1873,11 +1911,10 @@
 		<ImageData Id="1002">424dd6020000000000003600000028000000100000000e0000000100180000000000a0020000c40e0000c40e00000000000000000000ff00ff000000000000ff00ffff00ffff00ff808080808080808080808080808080ff00ffff00ffff00ffff00ffff00ff000000ff00ffff00ff000000ff00ffff00ffc0c0c0000000c0c0c0000000808080ff00ffff00ffff00ffff00ffff00ff000000ff00ffff00ffff00ffff00ffff00ffc0c0c000ffffc0c0c000ffff808080ff00ffff00ffff00ffff00ffff00ff000000ff00ffff00ffff00ffff00ffff00ffc0c0c0c0c0c0c0c0c0c0c0c0808080ff00ffff00ffff00ffff00ffff00ff000000ff00ffff00ff000000ff00ffff00ffc0c0c0000000c0c0c0000000808080ff00ffff00ffff00ffff00ffff00ffff00ff000000000000ff00ffff00ffff00ffc0c0c0ff0000c0c0c0ff0000808080ff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffc0c0c0c0c0c0c0c0c0c0c0c0808080ff00ffff00ffff00ffff00ffff00ff007fff007fff007fff007fff007fff007fffc0c0c0000000c0c0c0000000808080ff00ffff00ffff00ffff00ffff00ff007fff007fff007fff007fff007fff007fffc0c0c00000ffc0c0c00000ff808080ff00ffff00ffff00ffff00ffff00ff007fff007fff007fff007fff007fff007fffc0c0c0c0c0c0c0c0c0c0c0c0808080ff00ffff00ffff00ffff00ffff00ff007fff007fff007fff007fff007fff007fffc0c0c0000000c0c0c0000000808080ff00ffff00ffff00ffff00ffff00ff007fff007fff007fff007fff007fff007fffc0c0c0c0c0c0c0c0c0c0c0c0808080ff00ffff00ffff00ffff00ffff00ff007fff007fff007fff007fff007fff007fffc0c0c0008000c0c0c0008000808080ff00ffff00ffff00ffff00ffff00ff007fff007fff007fff007fff007fff007fffc0c0c0c0c0c0c0c0c0c0c0c0808080ff00ffff00ffff00ffff00ffff00ff</ImageData>
 		<ImageData Id="1003">424dd6020000000000003600000028000000100000000e0000000100180000000000a0020000c40e0000c40e00000000000000000000ff00ffff00ffff00ffff00ffff00ffff00ff808080808080808080ff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffc0c0c0c0c0c0808080ff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffc0c0c0c0c0c0808080ff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffc0c0c0c0c0c0808080ff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffc0c0c0c0c0c0808080ff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffc0c0c0c0c0c0808080ff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffff00ffc0c0c0c0c0c0808080ff00ffff00ffff00ffff00ffff00ffff00ffff00ff007fff007fff007fff007fff007fff007fffc0c0c0c0c0c0808080ff00ffff00ffff00ffff00ffff00ffff00ffff00ff007fff007fff007fff007fff007fff007fffc0c0c0c0c0c0808080ff00ffff00ffff00ffff00ffff00ffff00ffff00ff007fff007fff007fff007fff007fff007fffc0c0c0c0c0c0808080ff00ffff00ffff00ffff00ffff00ffff00ffff00ff007fff007fff007fff007fff007fff007fffc0c0c0c0c0c0808080ff00ffff00ffff00ffff00ffff00ffff00ffff00ff007fff007fff007fff007fff007fff007fffc0c0c0c0c0c0808080ff00ffff00ffff00ffff00ffff00ffff00ffff00ff007fff007fff007fff007fff007fff007fffc0c0c0c0c0c0808080ff00ffff00ffff00ffff00ffff00ffff00ffff00ff007fff007fff007fff007fff007fff007fffc0c0c0c0c0c0808080ff00ffff00ffff00ffff00ffff00ffff00ffff00ff</ImageData>
 	</ImageDatas>
-	<Project ProjectGUID="{8A0DB769-AC05-4B8F-9453-3FD99ABF42BE}" TargetNetId="10.1.177.153.1.1" ShowHideConfigurations="#x6">
+	<Project ProjectGUID="{8A0DB769-AC05-4B8F-9453-3FD99ABF42BE}" TargetNetId="5.49.245.140.1.1" ShowHideConfigurations="#x6">
 		<System>
 			<Licenses>
 				<Target>
-					<ManualSelect>{3EBB9639-5FF3-42B6-8847-35C70DC013C8}</ManualSelect>
 					<ManualSelect>{6952449D-F68C-49A2-ADE4-8639D85B33A4}</ManualSelect>
 				</Target>
 			</Licenses>
@@ -1898,14 +1935,14 @@
 		</System>
 		<Plc>
 			<Project GUID="{F6DC6991-4D29-4407-8E00-5D3363987721}" Name="PmsStd" PrjFilePath="PmsStd\PmsStd.plcproj" TmcFilePath="PmsStd\PmsStd.tmc" ReloadTmc="true" AmsPort="851" FileArchiveSettings="#x000e" SymbolicMapping="true">
-				<Instance Id="#x08502000" TcSmClass="TComPlcObjDef" KeepUnrestoredLinks="2" TmcPath="PmsStd\PmsStd.tmc" TmcHash="{87BB1B3E-45C0-67C4-AF7F-A45F83EFC05E}">
+				<Instance Id="#x08502000" TcSmClass="TComPlcObjDef" KeepUnrestoredLinks="2" TmcPath="PmsStd\PmsStd.tmc" TmcHash="{38FD081B-F520-53F4-C2E2-CE3C1E2A214F}">
 					<Name>PmsStd Instance</Name>
 					<CLSID ClassFactory="TcPlc30">{08500001-0000-0000-F000-000000000064}</CLSID>
 					<Vars VarGrpType="1">
 						<Name>RedundancyTask Inputs</Name>
 						<Var>
 							<Name>PRG_Redundancy.fbRedSync._stRx</Name>
-							<Type GUID="{A285C92D-D2D9-AE56-FEE7-84FC4424089D}">ST_RedSyncCfg</Type>
+							<Type GUID="{B6678906-4AE2-EE21-FAAF-2EAC9CFD9135}">ST_RedSyncCfg</Type>
 						</Var>
 						<Var>
 							<Name>PRG_Redundancy.fbRedLink._stRx</Name>
@@ -1932,7 +1969,7 @@
 						<Var>
 							<Name>PRG_Redundancy.fbRedSync._stTx</Name>
 							<Comment><![CDATA[ I/O: XAE에서 연결 ]]></Comment>
-							<Type GUID="{A285C92D-D2D9-AE56-FEE7-84FC4424089D}">ST_RedSyncCfg</Type>
+							<Type GUID="{B6678906-4AE2-EE21-FAAF-2EAC9CFD9135}">ST_RedSyncCfg</Type>
 						</Var>
 						<Var>
 							<Name>PRG_Redundancy.fbRedLink._stTx</Name>
@@ -1948,13 +1985,6 @@
 							<Name>PRG_Redundancy.fbRedLink._bDoActive</Name>
 							<Comment><![CDATA[ EL2004 채널 2]]></Comment>
 							<Type>BOOL</Type>
-						</Var>
-					</Vars>
-					<Vars VarGrpType="1" ContextId="2" AreaNo="32">
-						<Name>PlcTask Inputs</Name>
-						<Var>
-							<Name>GVL_SITE.g_fbIo1._abDi</Name>
-							<Type GUID="{46C950DA-5D6E-6516-D69B-F24F38546D38}">ARRAY [1..16] OF BOOL</Type>
 						</Var>
 					</Vars>
 					<Vars VarGrpType="1" ContextId="3" AreaNo="48">
@@ -1982,6 +2012,10 @@
 						<Var>
 							<Name>GVL_SITE.g_fbAsd57._fbRtu.WcState</Name>
 							<Type>BOOL</Type>
+						</Var>
+						<Var>
+							<Name>GVL_SITE.g_fbIo1._abDi</Name>
+							<Type GUID="{46C950DA-5D6E-6516-D69B-F24F38546D38}">ARRAY [1..16] OF BOOL</Type>
 						</Var>
 						<Var>
 							<Name>GVL_SITE.g_fbIo1._anAi</Name>
@@ -2064,7 +2098,7 @@
 			</Project>
 		</Plc>
 		<Io>
-			<Device Id="1" DevType="112" AmsPort="28673" AmsNetId="10.1.177.153.2.1" RemoteName="Device 1 (EtherCAT Automation Protocol)">
+			<Device Id="1" DevType="112" AmsPort="28673" AmsNetId="5.49.245.140.2.1" RemoteName="Device 1 (EtherCAT Automation Protocol)">
 				<Name>Device 1 (EtherCAT Automation Protocol)</Name>
 				<AddressInfo>
 					<Pnp>
@@ -2270,7 +2304,7 @@
 				<Ethernet DeviceDesc="X000 (X000)" VirtualDeviceName="true"/>
 				<Eap EapDeviceGuid="{6B40F674-FF55-4B43-8459-8EE625D6BE04}"/>
 			</Device>
-			<Device Id="2" DevType="111" DevFlags="#x0003" AmsPort="28674" AmsNetId="10.1.177.153.3.1" RemoteName="Device 2 (EtherCAT)" InfoImageId="3">
+			<Device Id="2" DevType="111" DevFlags="#x0003" AmsPort="28674" AmsNetId="5.49.245.140.3.1" RemoteName="Device 2 (EtherCAT)" InfoImageId="3">
 				<Name>Device 2 (EtherCAT)</Name>
 				<AddressInfo>
 					<Ccat>

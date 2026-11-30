@@ -123,12 +123,18 @@ q_wNeeded := 0;
 q_bBypassBlocked := FALSE;
 q_bEsd := i_bEnable AND (i_nCause AND C_ESD) <> 0;
 IF i_bEnable THEN
-	IF (i_nCause AND C_BMS_MINOR) <> 0 THEN q_wNeeded := q_wNeeded OR SHL(WORD#1, ACT_CHG_OPEN); END_IF
-	IF (i_nCause AND C_BBC_GROUP) <> 0 THEN q_wNeeded := q_wNeeded OR SHL(WORD#1, ACT_BBC_OFF); END_IF
+	IF (i_nCause AND C_BMS_MINOR) <> 0 THEN
+		q_wNeeded := q_wNeeded OR SHL(WORD#1, ACT_CHG_OPEN);
+	END_IF
+	IF (i_nCause AND C_BBC_GROUP) <> 0 THEN
+		q_wNeeded := q_wNeeded OR SHL(WORD#1, ACT_BBC_OFF);
+	END_IF
 	IF (i_nCause AND C_RECT) <> 0 THEN
 		q_wNeeded := q_wNeeded OR SHL(WORD#1, ACT_RECT_OFF) OR SHL(WORD#1, ACT_CHG_OPEN);
 	END_IF
-	IF (i_nCause AND C_INV) <> 0 THEN q_wNeeded := q_wNeeded OR SHL(WORD#1, ACT_BYPASS); END_IF
+	IF (i_nCause AND C_INV) <> 0 THEN
+		q_wNeeded := q_wNeeded OR SHL(WORD#1, ACT_BYPASS);
+	END_IF
 	IF (i_nCause AND C_FULL) <> 0 THEN
 		q_wNeeded := q_wNeeded OR SHL(WORD#1, ACT_BYPASS) OR SHL(WORD#1, ACT_BBC_OFF) OR SHL(WORD#1, ACT_RECT_OFF) OR SHL(WORD#1, ACT_BMS_OPEN);
 	END_IF
@@ -138,7 +144,9 @@ IF i_bEnable THEN
 	ELSIF _abAchieved[ACT_BYPASS] OR (_wInherit AND SHL(WORD#1, ACT_INV_OFF)) <> 0 THEN	// 인버터 정지를 이어받으면 바이패스 확인을 기다리지 않음
 		_bInvStopArmed := TRUE;
 	END_IF
-	IF _bInvStopArmed THEN q_wNeeded := q_wNeeded OR SHL(WORD#1, ACT_INV_OFF); END_IF
+	IF _bInvStopArmed THEN
+		q_wNeeded := q_wNeeded OR SHL(WORD#1, ACT_INV_OFF);
+	END_IF
 	// 바이패스 이상 (O-17): 아직 바이패스가 아니면 절체를 보내지 않음 (부하는 인버터로 유지). 바이패스가 정상이 되면 다시 필요해짐
 	IF NOT q_bEsd AND (q_wNeeded AND SHL(WORD#1, ACT_BYPASS)) <> 0 AND NOT _abAchieved[ACT_BYPASS]
 		AND i_bUpsValid AND i_stUps.bBypassWarn THEN
@@ -192,22 +200,30 @@ FOR _k := 0 TO 5 DO
 							q_eBmsReq := 1;
 						END_IF
 						_bBmsTryInc := q_anTry[_i] < 65535;
-						IF _bBmsTryInc THEN q_anTry[_i] := q_anTry[_i] + 1; END_IF
+						IF _bBmsTryInc THEN
+							q_anTry[_i] := q_anTry[_i] + 1;
+						END_IF
 						_anState[_i] := 1;
 						_abStarted[_i] := TRUE;
 						_nBmsReqAct := _i;	// 드라이버가 못 받으면 M_BmsResult가 0으로 되돌림
 					END_IF
 				ELSIF NOT _bUpsSent AND NOT _bUpsHold AND i_ipUps <> 0 THEN
 					CASE _i OF
-						ACT_BYPASS:		_eCmd := E_UpsCommand.ToBypass;
-						ACT_BBC_OFF:	_eCmd := E_UpsCommand.BbcOff;
-						ACT_RECT_OFF:	_eCmd := E_UpsCommand.RectifierOff;
-						ACT_INV_OFF:	_eCmd := E_UpsCommand.InverterOff;
+						ACT_BYPASS:
+							_eCmd := E_UpsCommand.ToBypass;
+						ACT_BBC_OFF:
+							_eCmd := E_UpsCommand.BbcOff;
+						ACT_RECT_OFF:
+							_eCmd := E_UpsCommand.RectifierOff;
+						ACT_INV_OFF:
+							_eCmd := E_UpsCommand.InverterOff;
 					END_CASE
 					_bUpsSent := TRUE;	// UPS는 스캔마다 하나
 					_abStarted[_i] := TRUE;	// 오류 타이머는 처음 보낸 때부터 (드라이버가 못 받아도 시작)
 					IF i_ipUps.M_RequestCommand(_eCmd) THEN
-						IF q_anTry[_i] < 65535 THEN q_anTry[_i] := q_anTry[_i] + 1; END_IF
+						IF q_anTry[_i] < 65535 THEN
+							q_anTry[_i] := q_anTry[_i] + 1;
+						END_IF
 						_anState[_i] := 1;
 					END_IF	// 못 받았으면 0에 남아 다음 스캔에 다시
 				END_IF
@@ -230,8 +246,12 @@ END_FOR
 q_wDone := 0;
 q_wFailed := 0;
 FOR _i := 0 TO 5 DO
-	IF _anState[_i] = 2 THEN q_wDone := q_wDone OR SHL(WORD#1, _i); END_IF
-	IF _atonFail[_i].Q THEN q_wFailed := q_wFailed OR SHL(WORD#1, _i); END_IF
+	IF _anState[_i] = 2 THEN
+		q_wDone := q_wDone OR SHL(WORD#1, _i);
+	END_IF
+	IF _atonFail[_i].Q THEN
+		q_wFailed := q_wFailed OR SHL(WORD#1, _i);
+	END_IF
 END_FOR
 q_wInherit := _wInherit;]]></ST>
     </Implementation>

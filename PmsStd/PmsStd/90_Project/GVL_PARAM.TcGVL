@@ -22,7 +22,7 @@
 	AUX_AO_MAX		: UINT := 4;		// 아날로그 출력
 
 	(* ---------- 보고(MQTT)만 하는 장치 (제어하지 않음). PCS·BAT 보고 수는 PCS_COUNT·BMS_COUNT ---------- *)
-	UPS_CONTROL_ENABLED : BOOL := FALSE; // code-only gate for ALL new UPS/BMS hardware writes
+	UPS_CONTROL_ENABLED : BOOL := TRUE; // code-only gate for ALL new UPS/BMS hardware writes
 	UPS_CFG_MAX_CURRENT_A : REAL := 6553.5; // U16 × 0.1 A의 표현 한도. 장비 운전 상한이 아님
 	UPS_CFG_MAX_MINUTES : UDINT := 65535; // U16 분의 표현 한도. 장비 운전 상한이 아님
 	UPS_CFG_MAX_SECONDS : UDINT := 65535; // U16 초의 표현 한도. 장비 운전 상한이 아님
