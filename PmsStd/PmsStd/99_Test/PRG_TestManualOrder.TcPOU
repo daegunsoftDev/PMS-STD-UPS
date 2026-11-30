@@ -1,0 +1,186 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <POU Name="PRG_TestManualOrder" Id="{3b6f2d1e-8c4a-4f7e-9a21-5d0c7e9b4a63}" SpecialFunc="None">
+    <Declaration><![CDATA[PROGRAM PRG_TestManualOrder		// Manual PCS "마지막 명령이 이김" 자동 시험 (FB_Select, GVL_SITE.TEST_MODE일 때 MAIN이 부름). 따로 둔 인스턴스만 씀 (장비 지령에 영향 없음)
+// 온라인에서 bDone = TRUE가 되면 fbTally.q_nPass·q_nFail, 실패하면 fbTally.q_anFail. bRestart := TRUE로 다시 돌림
+// 지령원 1 = 운전원(HMI 흉내, 등급 1), 2 = EMS(등급 2), 3 = Auto 지령원. A_Scan 한 번 = 한 스캔 (새 지령 표시·상태 요청은 그 스캔만)
+// 80~83: 다른 지령원 대기 = 0, 옛 값 안 살아남, 대기 다시 = 다시 씀 / 84~86: 새 값, 같은 스캔 정지 우선·등급 / 87~88: PCS별 새 지령 / 89: 따르던 지령원 끊김 / 90~91: Auto는 그대로, Manual로 다시 들어오면 새 명령 대기
+VAR
+	bRestart	: BOOL;
+	bDone		: BOOL;
+	nStep		: UINT;
+	fbTally		: FB_TestTally;
+	fbSel		: FB_Select;
+	aipPolicy	: ARRAY[1..GVL_PARAM.PCC_COUNT] OF I_SelectPolicy;	// 비움 = 코어 기본
+	astSrc		: ARRAY[1..GVL_PARAM.SOURCE_COUNT] OF ST_SourceOutput;
+	anModule	: ARRAY[1..GVL_PARAM.SOURCE_COUNT] OF UINT;
+	astReg		: ARRAY[1..GVL_PARAM.SOURCE_COUNT] OF ST_SourceReg;
+	aeMode		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF E_OpMode;
+	astCfg		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_PcsCfg;
+	astPccSet	: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_PccSet;
+	astView		: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_PccView;
+	stFilter	: ST_CmdFilterSet;
+	abNewReq	: ARRAY[1..GVL_PARAM.PCS_COUNT] OF BOOL;
+	aeReq		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF E_PcsCmd;
+	stP1		: ST_Pick;		// 스캔 뒤 PCS 1·2 Manual P·Q (확인용)
+	stP2		: ST_Pick;
+	stQ2		: ST_Pick;
+	i			: UINT;
+	u			: UINT;
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[IF bRestart THEN
+	bRestart	:= FALSE;
+	bDone		:= FALSE;
+	nStep		:= 0;
+END_IF
+
+CASE nStep OF
+	0:	// 준비: PCS 1·2 Manual, 정격 500 (이상값 한도 750). 지령원 1·2는 Manual, 3은 Auto
+		fbTally.M_Reset();
+		FOR i := 1 TO GVL_PARAM.SOURCE_COUNT DO
+			anModule[i]				:= 9030 + i;
+			astReg[i].bEnable		:= TRUE;
+			astReg[i].nGrade		:= i;
+			astReg[i].ePowerMode	:= E_SourceMode.Manual;
+			astReg[i].nPcc			:= 0;
+			astSrc[i].bValid		:= TRUE;
+			FOR u := 1 TO GVL_PARAM.PCS_COUNT DO
+				astSrc[i].astPcs[u].bPSetActive	:= FALSE;
+				astSrc[i].astPcs[u].bQSetActive	:= FALSE;
+				astSrc[i].astPcs[u].bNew			:= FALSE;
+			END_FOR
+		END_FOR
+		astReg[GVL_PARAM.SOURCE_COUNT].ePowerMode := E_SourceMode.Auto;
+		FOR u := 1 TO GVL_PARAM.PCS_COUNT DO
+			aeMode[u]			:= E_OpMode.Manual;
+			astCfg[u].nPcc		:= 1;
+			astCfg[u].fPRated	:= 500.0;
+			astCfg[u].fQRated	:= 500.0;
+		END_FOR
+		astView[1].fPRatedSum := 1000.0;
+		astView[1].fQRatedSum := 1000.0;
+		A_Scan();
+		nStep := 10;
+
+	10:
+		IF GVL_PARAM.PCS_COUNT < 2 OR GVL_PARAM.SOURCE_COUNT < 3 THEN
+			fbTally.M_Check(i_nId := 80, i_bOk := FALSE);		// PCS 2대·지령원 3개 이상이어야 함
+			nStep := 99;
+			RETURN;
+		END_IF
+		// 80: EMS가 PCS2 방전 100 → 100, 새 지령
+		astSrc[2].astPcs[2].bPSetActive	:= TRUE;
+		astSrc[2].astPcs[2].fPSet		:= 100.0;
+		astSrc[2].astPcs[2].bNew		:= TRUE;
+		A_Scan();
+		fbTally.M_Check(i_nId := 80, i_bOk := stP2.bActive AND ABS(stP2.fValue - 100.0) < 0.01 AND stP2.bNew);
+		A_Scan();	// 그대로: 값 유지, 새 지령 아님
+		fbTally.M_Check(i_nId := 81, i_bOk := stP2.bActive AND ABS(stP2.fValue - 100.0) < 0.01 AND NOT stP2.bNew);
+
+		// 82: 운전원(다른 지령원)이 PCS2 대기 (EMS는 100을 계속 들고 있음) → P·Q 0, 새 지령
+		abNewReq[2]	:= TRUE;
+		aeReq[2]	:= E_PcsCmd.Standby;
+		A_Scan();
+		fbTally.M_Check(i_nId := 82, i_bOk := stP2.bActive AND ABS(stP2.fValue) < 0.01 AND stP2.bNew
+			AND stQ2.bActive AND ABS(stQ2.fValue) < 0.01 AND stQ2.bNew);
+		// 83: 다음 스캔에도 EMS의 옛 100이 살아나지 않음
+		A_Scan();
+		A_Scan();
+		fbTally.M_Check(i_nId := 83, i_bOk := stP2.bActive AND ABS(stP2.fValue) < 0.01 AND NOT stP2.bNew);
+		// 84: 대기 다시 → 다시 0을 씀 (새 지령)
+		abNewReq[2]	:= TRUE;
+		aeReq[2]	:= E_PcsCmd.Standby;
+		A_Scan();
+		fbTally.M_Check(i_nId := 84, i_bOk := stP2.bActive AND ABS(stP2.fValue) < 0.01 AND stP2.bNew);
+
+		// 85: EMS 새 값 150 → 150
+		astSrc[2].astPcs[2].fPSet	:= 150.0;
+		astSrc[2].astPcs[2].bNew	:= TRUE;
+		A_Scan();
+		fbTally.M_Check(i_nId := 85, i_bOk := stP2.bActive AND ABS(stP2.fValue - 150.0) < 0.01 AND stP2.bNew);
+		// 86: 같은 스캔에 EMS 새 값 200 + 정지 → 0 (정지 쪽 우선). 이어서 같은 스캔 새 값 둘 → 등급 높은 운전원(1) 50
+		astSrc[2].astPcs[2].fPSet	:= 200.0;
+		astSrc[2].astPcs[2].bNew	:= TRUE;
+		abNewReq[2]	:= TRUE;
+		aeReq[2]	:= E_PcsCmd.Stop;
+		A_Scan();
+		fbTally.M_Check(i_nId := 86, i_bOk := stP2.bActive AND ABS(stP2.fValue) < 0.01);
+		astSrc[1].astPcs[2].bPSetActive	:= TRUE;
+		astSrc[1].astPcs[2].fPSet		:= 50.0;
+		astSrc[1].astPcs[2].bNew		:= TRUE;
+		astSrc[2].astPcs[2].fPSet		:= 80.0;
+		astSrc[2].astPcs[2].bNew		:= TRUE;
+		A_Scan();
+		fbTally.M_Check(i_nId := 87, i_bOk := stP2.bActive AND ABS(stP2.fValue - 50.0) < 0.01);
+
+		// 88: 등급 낮은 EMS의 나중 명령이 운전원 값을 덮음 (Manual은 등급보다 순서)
+		astSrc[2].astPcs[2].fPSet	:= 90.0;
+		astSrc[2].astPcs[2].bNew	:= TRUE;
+		A_Scan();
+		fbTally.M_Check(i_nId := 88, i_bOk := stP2.bActive AND ABS(stP2.fValue - 90.0) < 0.01);
+
+		// 89: PCS별 새 지령: PCS2 대기 뒤 EMS가 PCS1에만 새 값 → PCS1 30, PCS2는 0 유지 (EMS가 PCS2 값 90을 들고 있어도)
+		abNewReq[2]	:= TRUE;
+		aeReq[2]	:= E_PcsCmd.Standby;
+		A_Scan();
+		astSrc[2].astPcs[1].bPSetActive	:= TRUE;
+		astSrc[2].astPcs[1].fPSet		:= 30.0;
+		astSrc[2].astPcs[1].bNew		:= TRUE;
+		A_Scan();
+		fbTally.M_Check(i_nId := 89, i_bOk := stP1.bActive AND ABS(stP1.fValue - 30.0) < 0.01
+			AND stP2.bActive AND ABS(stP2.fValue) < 0.01);
+
+		// 90: 따르던 지령원(EMS)이 끊김 → PCS1 값 없음 (FB_GateManual이 0을 씀)
+		astSrc[2].bValid := FALSE;
+		A_Scan();
+		fbTally.M_Check(i_nId := 90, i_bOk := NOT stP1.bActive);
+		astSrc[2].bValid := TRUE;
+
+		// 91: Auto PCS는 지금처럼 등급 고르기 (Auto 지령원 3의 값), Manual 출력은 비어 있음
+		aeMode[1] := E_OpMode.Auto;
+		astSrc[3].astPcs[1].bPSetActive	:= TRUE;
+		astSrc[3].astPcs[1].fPSet		:= 70.0;
+		A_Scan();
+		fbTally.M_Check(i_nId := 91, i_bOk := fbSel.q_astAutoPcsP[1].bActive AND ABS(fbSel.q_astAutoPcsP[1].fValue - 70.0) < 0.01
+			AND NOT stP1.bActive);
+		// 92: Manual로 다시 들어오면 새 명령을 기다림 (EMS가 PCS1 30을 들고 있어도 값 없음)
+		aeMode[1] := E_OpMode.Manual;
+		A_Scan();
+		fbTally.M_Check(i_nId := 92, i_bOk := NOT stP1.bActive);
+		nStep := 99;
+
+	99:
+		bDone := TRUE;
+END_CASE]]></ST>
+    </Implementation>
+    <Action Name="A_Scan" Id="{7e2a9c41-3d5b-4b8f-a6e0-1f4c8d2b9e57}">
+      <Implementation>
+        <ST><![CDATA[// 한 스캔: 고르기를 부르고 결과를 담은 뒤, 그 스캔만 사는 표시(새 지령·상태 요청)를 지움
+fbSel(	iq_aipSelPolicy	:= aipPolicy,
+		iq_astSrcOut	:= astSrc,
+		iq_anSrcModule	:= anModule,
+		iq_astReg		:= astReg,
+		iq_aeOpMode		:= aeMode,
+		iq_astPcsCfg	:= astCfg,
+		iq_astPccSet	:= astPccSet,
+		iq_astView		:= astView,
+		iq_stFilter		:= stFilter,
+		iq_abNewReq		:= abNewReq,
+		iq_aeReq		:= aeReq);
+stP1	:= fbSel.q_astManualPcsP[1];
+stP2	:= fbSel.q_astManualPcsP[GVL_PARAM.PCS_COUNT];
+stQ2	:= fbSel.q_astManualPcsQ[GVL_PARAM.PCS_COUNT];
+FOR i := 1 TO GVL_PARAM.SOURCE_COUNT DO
+	FOR u := 1 TO GVL_PARAM.PCS_COUNT DO
+		astSrc[i].astPcs[u].bNew := FALSE;
+	END_FOR
+END_FOR
+FOR u := 1 TO GVL_PARAM.PCS_COUNT DO
+	abNewReq[u]	:= FALSE;
+	aeReq[u]	:= E_PcsCmd.None;
+END_FOR]]></ST>
+      </Implementation>
+    </Action>
+  </POU>
+</TcPlcObject>

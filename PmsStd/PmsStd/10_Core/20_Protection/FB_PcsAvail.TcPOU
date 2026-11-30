@@ -1,0 +1,49 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <POU Name="FB_PcsAvail" Id="{0e599406-7c5e-4d98-b06d-ed2cffc9c03d}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_PcsAvail		// PCS마다 쓸 수 있는 상태인지와 그 이유 (통신·고장·로컬·배터리·보호)
+VAR_IN_OUT CONSTANT
+	iq_astPcs		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_PcsState;
+	iq_astPcsCfg	: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_PcsCfg;
+	iq_astPcsProt	: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_PcsProt;
+	iq_astDcBus	: ARRAY[1..GVL_PARAM.DCBUS_COUNT] OF ST_DcBusState;
+	iq_abPcsInstalled	: ARRAY[1..GVL_PARAM.PCS_COUNT] OF BOOL;	// FB_ModuleList. 미설치 PCS는 가용 아님 (이유 bNotInstalled만)
+END_VAR
+VAR_OUTPUT
+	q_astAvail		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_PcsAvail;
+END_VAR
+VAR_TEMP
+	u				: UINT;
+	b				: UINT;
+	stPcsAvail			: ST_PcsAvail;
+	stNone			: ST_PcsAvail;
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[FOR u := 1 TO GVL_PARAM.PCS_COUNT DO
+	stPcsAvail := stNone;
+
+	// PCS (미설치면 통신·고장 판단을 안 함)
+	stPcsAvail.bNotInstalled	:= NOT iq_abPcsInstalled[u];
+	stPcsAvail.bNoPcsComm	:= iq_abPcsInstalled[u] AND NOT iq_astPcs[u].bComm;
+	stPcsAvail.bPcsFault	:= iq_astPcs[u].bComm AND iq_astPcs[u].bFault;
+	stPcsAvail.bPcsLocal	:= F_IsLocal(iq_astPcs[u]);
+	stPcsAvail.bProt		:= iq_astPcsProt[u].ePcsAction <> E_PcsAction.None;
+
+	// 연결 DC 버스 (0 = 배터리 없는 PCS)
+	b := iq_astPcsCfg[u].nDcBus;
+	IF b > GVL_PARAM.DCBUS_COUNT THEN
+		stPcsAvail.bNoBat := TRUE;		// 설정 오류
+	ELSIF b >= 1 THEN
+		stPcsAvail.bNoBat := NOT iq_astDcBus[b].bUsable;
+	END_IF
+
+	stPcsAvail.bAvail := NOT (stPcsAvail.bNotInstalled OR stPcsAvail.bNoPcsComm OR stPcsAvail.bPcsFault OR stPcsAvail.bPcsLocal OR stPcsAvail.bNoBat OR stPcsAvail.bProt);
+	q_astAvail[u] := stPcsAvail;
+END_FOR]]></ST>
+    </Implementation>
+    <LineIds Name="FB_PcsAvail">
+      <LineId Id="3" Count="19" />
+      <LineId Id="2" Count="0" />
+    </LineIds>
+  </POU>
+</TcPlcObject>

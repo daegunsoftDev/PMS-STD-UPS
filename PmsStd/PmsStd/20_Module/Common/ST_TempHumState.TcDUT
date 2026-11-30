@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
   <DUT Name="ST_TempHumState" Id="{a10fa598-15fc-417f-ab51-442995187d97}">
-    <Declaration><![CDATA[(* 온습도계 읽은 값 (드라이버 q_stState → FB_RptTempHum → 토픽 temperature_sensor). 2026-11-09.
+    <Declaration><![CDATA[(* 온습도계 읽은 값 (드라이버 q_stState → FB_RptTempHum → 토픽 temperature_sensor).
    ITGuard IE-SX·RADIONODE RN172 같이 씀 *)
 TYPE ST_TempHumState :
 STRUCT

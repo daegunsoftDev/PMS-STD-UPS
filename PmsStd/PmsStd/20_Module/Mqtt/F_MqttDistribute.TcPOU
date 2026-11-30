@@ -7,10 +7,10 @@ VAR_IN_OUT
 	iq_stEntry		: ST_MqttSubEntry;		// 토픽 표 한 칸 (수신 버퍼·목적지·레코드 크기)
 END_VAR
 VAR_OUTPUT
-	q_nReceived		: UDINT;				// 이 메시지에서 실제로 받은 레코드 수 (UPS: 헤더 DeviceCount만큼 다 받았을 때만 그 수, 아니면 0). [21번 수정 2026-11-09: 추가]
+	q_nReceived		: UDINT;				// 이 메시지에서 실제로 받은 레코드 수 (UPS: 헤더 DeviceCount만큼 다 받았을 때만 그 수, 아니면 0).
 END_VAR
 VAR CONSTANT
-	DEVICE_ID_BASE	: UDINT := 1;			// 받은 레코드의 DeviceIndex(DeviceId) 시작 번호. 모든 command·config 토픽 1부터 (발행 번호와 같음) [1부터 2026-11-10]. 원래 0
+	DEVICE_ID_BASE	: UDINT := 1;			// 받은 레코드의 DeviceIndex(DeviceId) 시작 번호. 모든 command·config 토픽 1부터 (발행 번호와 같음). 원래 0
 END_VAR
 VAR
 	pHeader			: POINTER TO ST_MqttCommandHeader;
@@ -29,7 +29,6 @@ END_VAR]]></Declaration>
 IF iq_stEntry.pRxBuffer=0 OR iq_stEntry.pDestArray=0 OR iq_stEntry.nElementSize=0 THEN RETURN; END_IF
 nPayloadBytes:=iq_fbMessage.nPayloadSize;
 IF nPayloadBytes<SIZEOF(ST_MqttCommandHeader) OR nPayloadBytes>iq_stEntry.nRxBufferSize THEN RETURN; END_IF
-// [STD 9-21 수정 2026-11-04: 받기 전에 수신 버퍼를 0으로 (지난 메시지 레코드가 남지 않게)]
 MEMSET(destAddr := iq_stEntry.pRxBuffer, fillByte := 0, n := iq_stEntry.nRxBufferSize);
 IF NOT iq_fbMessage.GetPayload(pPayload := iq_stEntry.pRxBuffer, nPayloadSize := iq_stEntry.nRxBufferSize, bSetNullTermination := FALSE) THEN RETURN; END_IF
 
@@ -42,7 +41,7 @@ IF pHeader^.DeviceCount>(nPayloadBytes-SIZEOF(ST_MqttCommandHeader))/iq_stEntry.
 nRequiredBytes:=SIZEOF(ST_MqttCommandHeader)+pHeader^.DeviceCount*iq_stEntry.nElementSize;
 IF nRequiredBytes>nPayloadBytes THEN RETURN; END_IF
 nRecords := pHeader^.DeviceCount;		// 버퍼에 들어갈 수만큼 (위 검사로 실제 받은 레코드 수 이하)
-q_nReceived := nRecords;		// [STD 21번 수정 2026-11-09: 받은 레코드 수]
+q_nReceived := nRecords;		
 
 (* 1부터 셈: 레코드가 0개면 돌지 않음 (0 - 1을 UDINT로 계산하면 넘쳐서 약 42억 번 돌게 됨) *)
 FOR k := 1 TO nRecords DO
@@ -50,7 +49,7 @@ FOR k := 1 TO nRecords DO
 	pRecord := pRecord + SIZEOF(ST_MqttCommandHeader) + (k - 1) * iq_stEntry.nElementSize;
 
 	IF iq_stEntry.bIndexed THEN
-		pIndex := pRecord + iq_stEntry.nIndexOffset;	// DeviceIndex 위치 (버전 2 command와 config 모두 레코드 맨 앞) [2026-11-25]
+		pIndex := pRecord + iq_stEntry.nIndexOffset;	// DeviceIndex 위치 (버전 2 command와 config 모두 레코드 맨 앞)
 		IF pIndex^ >= DEVICE_ID_BASE + iq_stEntry.nDeviceIdBase THEN
 			nDev := pIndex^ - DEVICE_ID_BASE - iq_stEntry.nDeviceIdBase;
 		ELSE

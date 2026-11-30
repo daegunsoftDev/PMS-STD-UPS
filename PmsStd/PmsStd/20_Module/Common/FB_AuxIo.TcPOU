@@ -82,7 +82,7 @@ VAR_INPUT
 END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[IF i_nPoint >= 1 AND i_nPoint <= GVL_PARAM.AUX_AO_MAX THEN
-	// [결함 13 수정 2026-11-04: 값·게인이 숫자가 아니면 0 (LIMIT·REAL_TO_INT에서 FPU 예외). 원래 아래 줄만]
+	// 값·게인이 숫자가 아니면 0 (LIMIT·REAL_TO_INT에서 FPU 예외)
 	IF F_RealOk(i_fValue) AND F_RealOk(i_afAoGain[i_nPoint]) THEN
 		_anAo[i_nPoint] := REAL_TO_INT(LIMIT(-32768.0, i_fValue / SEL(i_afAoGain[i_nPoint] = 0, i_afAoGain[i_nPoint], 1.0), 32767.0));
 	ELSE

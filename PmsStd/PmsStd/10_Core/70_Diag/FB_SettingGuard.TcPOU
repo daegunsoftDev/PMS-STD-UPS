@@ -2,7 +2,7 @@
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
   <POU Name="FB_SettingGuard" Id="{0ea2818c-f392-4416-a5ce-4e8e6e27b72d}" SpecialFunc="None">
     <Declaration><![CDATA[FUNCTION_BLOCK FB_SettingGuard	// 운전 중 바꾸는 설정 값 지키기: 잘못된 값은 받지 않고 마지막 정상값으로 되돌림 (GVL_PERSIST에 다시 씀 → 화면·저장값도 정상값)
-// 대상: 코어 설정(명령 필터·Manual 지령 거르기·시퀀스), 등록·출력·규칙 설정(번호 범위, 묶음 통째로), 현장 모듈 설정 묶음(각 모듈 M_CheckSet)
+// 대상: 코어 설정(명령 필터·Manual 지령 거르기·시퀀스·그룹 램프율), 등록·출력·규칙 설정(번호 범위, 묶음 통째로), 현장 모듈 설정 묶음(각 모듈 M_CheckSet)
 // 처음부터(PMS 시작 때) 잘못이면 되돌릴 정상값이 없으므로 q_bNoGood → FB_ConfigCheck가 설정 오류로 올림 (고치면 그 값이 정상값이 됨)
 // 모듈 설정은 묶음 통째로 되돌림 (같은 때 바꾼 다른 모듈 값도 되돌아감). 되돌린 스캔은 q_bRestored → MAIN이 모듈에 다시 넘김
 // MAIN ⓪에서 모듈 설정 넘기기·모듈 목록 다음, FB_ConfigCheck 앞에 부름
@@ -14,7 +14,7 @@ VAR_IN_OUT
 	iq_stCmdFilter	: ST_CmdFilterSet;		// GVL_PERSIST.g_stCmdFilter (잘못이면 되돌려 씀)
 	iq_stManualCmdSet	: ST_ManualCmdSet;	// GVL_PERSIST.g_stManualCmdSet
 	iq_stSeqSet		: ST_SeqSet;			// GVL_PERSIST.g_stSeqSet
-	iq_astGroupSet	: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF ST_GroupSet;	// GVL_PERSIST.g_astGroupSet (램프율이 숫자가 아니면 되돌림). [결함 13 수정 2026-11-04: 추가]
+	iq_astPccSet	: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_PccSet;	// GVL_PERSIST.g_astPccSet (램프율이 숫자가 아니면 되돌림)
 	iq_aipModule	: ARRAY[1..GVL_PARAM.MODULE_MAX] OF I_Module;	// 등록된 모듈 (FB_ModuleList)
 	(* 등록·출력·규칙 설정 (GVL_PERSIST, 운전 중 HMI로 바꿈): 번호가 범위 밖이면 묶음 통째로 되돌림 *)
 	iq_astOutputCfg	: ARRAY[1..GVL_PARAM.OUTPUT_COUNT] OF ST_OutputCfg;
@@ -23,8 +23,8 @@ VAR_IN_OUT
 	iq_astLimitReg	: ARRAY[1..GVL_PARAM.LIMIT_COUNT] OF ST_ModuleReg;
 	iq_astPermitReg	: ARRAY[1..GVL_PARAM.PERMIT_COUNT] OF ST_ModuleReg;
 	iq_astCompReg	: ARRAY[1..GVL_PARAM.COMP_COUNT] OF ST_ModuleReg;
-	iq_astUnitRuleReg	: ARRAY[1..GVL_PARAM.UNIT_RULE_COUNT] OF ST_RuleTargetReg;
-	iq_astBatRuleReg	: ARRAY[1..GVL_PARAM.BAT_RULE_COUNT] OF ST_RuleTargetReg;
+	iq_astPcsRuleReg	: ARRAY[1..GVL_PARAM.PCS_RULE_COUNT] OF ST_RuleTargetReg;
+	iq_astDcBusRuleReg	: ARRAY[1..GVL_PARAM.DCBUS_RULE_COUNT] OF ST_RuleTargetReg;
 	(* 위 점검에 쓰는 등록 배열 (모듈이 등록된 칸만 봄) *)
 	iq_aipLimit		: ARRAY[1..GVL_PARAM.LIMIT_COUNT] OF I_LimitRule;
 	iq_aipPermit	: ARRAY[1..GVL_PARAM.PERMIT_COUNT] OF I_StartPermit;
@@ -47,8 +47,8 @@ VAR
 	_bGoodCmdFilter	: BOOL;			// 정상값을 가진 적 있음
 	_bGoodManualCmdSet	: BOOL;
 	_bGoodSeqSet	: BOOL;
-	_astGroupSet	: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF ST_GroupSet;	// 마지막 정상값 [결함 13 수정 2026-11-04: 추가]
-	_bGoodGroupSet	: BOOL;
+	_astPccSet	: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_PccSet;	// 마지막 정상값
+	_bGoodPccSet	: BOOL;
 	_bGoodModuleSet	: BOOL;
 	(* 등록·출력·규칙 설정 마지막 정상값 *)
 	_astOutputCfg	: ARRAY[1..GVL_PARAM.OUTPUT_COUNT] OF ST_OutputCfg;
@@ -57,8 +57,8 @@ VAR
 	_astLimitReg	: ARRAY[1..GVL_PARAM.LIMIT_COUNT] OF ST_ModuleReg;
 	_astPermitReg	: ARRAY[1..GVL_PARAM.PERMIT_COUNT] OF ST_ModuleReg;
 	_astCompReg		: ARRAY[1..GVL_PARAM.COMP_COUNT] OF ST_ModuleReg;
-	_astUnitRuleReg	: ARRAY[1..GVL_PARAM.UNIT_RULE_COUNT] OF ST_RuleTargetReg;
-	_astBatRuleReg	: ARRAY[1..GVL_PARAM.BAT_RULE_COUNT] OF ST_RuleTargetReg;
+	_astPcsRuleReg	: ARRAY[1..GVL_PARAM.PCS_RULE_COUNT] OF ST_RuleTargetReg;
+	_astDcBusRuleReg	: ARRAY[1..GVL_PARAM.DCBUS_RULE_COUNT] OF ST_RuleTargetReg;
 	_bGoodReg		: BOOL;
 	(* A_CheckReg가 씀 (액션은 VAR에 둔 값만 씀) *)
 	_sRegErr		: WSTRING(63);	// 등록·출력·규칙 설정 오류 문구 (빈 문구 = 정상, 처음 걸린 것 하나)
@@ -104,24 +104,24 @@ ELSE
 	M_NoGood(WCONCAT("g_stSeqSet ", sErr));
 END_IF
 
-(* 그룹 설정: 램프율 REAL이 숫자인지 ([결함 13 수정 2026-11-04: 추가. 범위는 FB_ShapePath가 씀)] *)
+(* 그룹 설정: 램프율 REAL이 숫자인지 (FB_ShapePath가 씀) *)
 sErr := "";
-FOR i := 1 TO GVL_PARAM.GROUP_COUNT DO
-	IF sErr = "" AND NOT (F_RealOk(iq_astGroupSet[i].fRampUp) AND F_RealOk(iq_astGroupSet[i].fRampDn) AND F_RealOk(iq_astGroupSet[i].fRampResume)) THEN
+FOR i := 1 TO GVL_PARAM.PCC_COUNT DO
+	IF sErr = "" AND NOT (F_RealOk(iq_astPccSet[i].fRampUp) AND F_RealOk(iq_astPccSet[i].fRampDn) AND F_RealOk(iq_astPccSet[i].fRampResume)) THEN
 		sErr := F_TxtNum("램프율 숫자 아님: 그룹 ", i);
 	END_IF
 END_FOR
 IF sErr = "" THEN
-	_astGroupSet := iq_astGroupSet;	_bGoodGroupSet := TRUE;
-ELSIF _bGoodGroupSet THEN
-	iq_astGroupSet := _astGroupSet;	M_Reject(WCONCAT("그룹 설정: ", sErr));
+	_astPccSet := iq_astPccSet;	_bGoodPccSet := TRUE;
+ELSIF _bGoodPccSet THEN
+	iq_astPccSet := _astPccSet;	M_Reject(WCONCAT("그룹 설정: ", sErr));
 ELSE
-	FOR i := 1 TO GVL_PARAM.GROUP_COUNT DO	// 되돌릴 값이 없으면 숫자 아닌 칸만 0 (램프 없음)으로
-		IF NOT F_RealOk(iq_astGroupSet[i].fRampUp) THEN iq_astGroupSet[i].fRampUp := 0; END_IF
-		IF NOT F_RealOk(iq_astGroupSet[i].fRampDn) THEN iq_astGroupSet[i].fRampDn := 0; END_IF
-		IF NOT F_RealOk(iq_astGroupSet[i].fRampResume) THEN iq_astGroupSet[i].fRampResume := 0; END_IF
+	FOR i := 1 TO GVL_PARAM.PCC_COUNT DO	// 되돌릴 값이 없으면 숫자 아닌 칸만 0 (램프 없음)으로
+		IF NOT F_RealOk(iq_astPccSet[i].fRampUp) THEN iq_astPccSet[i].fRampUp := 0; END_IF
+		IF NOT F_RealOk(iq_astPccSet[i].fRampDn) THEN iq_astPccSet[i].fRampDn := 0; END_IF
+		IF NOT F_RealOk(iq_astPccSet[i].fRampResume) THEN iq_astPccSet[i].fRampResume := 0; END_IF
 	END_FOR
-	M_NoGood(WCONCAT("g_astGroupSet ", sErr));
+	M_NoGood(WCONCAT("g_astPccSet ", sErr));
 END_IF
 
 (* 등록·출력·규칙 설정: 번호 범위 (틀리면 묶음 통째로 되돌림) *)
@@ -189,10 +189,14 @@ VAR_INPUT
 END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[M_CheckCmdFilter := "";
-IF NOT F_RealOk(i_stSet.fBadFactor) THEN	// [결함 13 수정 2026-11-04: 숫자 아님(NaN·무한대)은 비교 전에 거름]
+IF NOT F_RealOk(i_stSet.fBadFactor) THEN	// 숫자 아님(NaN·무한대)은 비교 전에 거름
 	M_CheckCmdFilter := "fBadFactor 숫자 아님";
 ELSIF i_stSet.bBadValue AND i_stSet.fBadFactor <= 1.0 THEN
 	M_CheckCmdFilter := "fBadFactor 1 이하";
+ELSIF NOT (F_RealOk(i_stSet.fSmallPOffPct) AND F_RealOk(i_stSet.fSmallPOnPct)) THEN
+	M_CheckCmdFilter := "fSmallP 기준 숫자 아님";
+ELSIF i_stSet.fSmallPOffPct < 0.0 OR i_stSet.fSmallPOnPct < i_stSet.fSmallPOffPct OR i_stSet.fSmallPOnPct > 100.0 THEN
+	M_CheckCmdFilter := "fSmallP 기준: 0 ≤ 끄기 ≤ 켜기 ≤ 100";
 END_IF]]></ST>
       </Implementation>
     </Method>
@@ -203,7 +207,7 @@ VAR_INPUT
 END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[M_CheckManualCmdSet := "";
-IF NOT F_RealOk(i_stSet.fDirBand) THEN	// [결함 13 수정 2026-11-04]
+IF NOT F_RealOk(i_stSet.fDirBand) THEN
 	M_CheckManualCmdSet := "fDirBand 숫자 아님";
 ELSIF i_stSet.fDirBand < 0.0 OR i_stSet.fDirBand > 100.0 THEN
 	M_CheckManualCmdSet := "fDirBand 범위 밖 (0~100 %)";
@@ -221,7 +225,7 @@ IF i_stSet.tWritePeriod = T#0S THEN
 	M_CheckSeqSet := "tWritePeriod 0";
 ELSIF i_stSet.stPcs.tCmdConfirm = T#0S OR i_stSet.stPcs.tStopRetry = T#0S THEN
 	M_CheckSeqSet := "PCS 확인 시간 0 (tCmdConfirm·tStopRetry)";
-ELSIF NOT F_RealOk(i_stSet.stPcs.fStopDonePct) THEN	// [결함 13 수정 2026-11-04]
+ELSIF NOT F_RealOk(i_stSet.stPcs.fStopDonePct) THEN
 	M_CheckSeqSet := "fStopDonePct 숫자 아님";
 ELSIF i_stSet.stPcs.fStopDonePct < 0.0 OR i_stSet.stPcs.fStopDonePct > 100.0 THEN
 	M_CheckSeqSet := "fStopDonePct 범위 밖 (0~100 %)";
@@ -236,7 +240,7 @@ END_IF]]></ST>
       <Implementation>
         <ST><![CDATA[// 등록·출력·규칙 설정의 번호 범위 → _sRegErr (빈 문구 = 정상, 처음 걸린 것 하나)
 _sRegErr := "";
-// [결함 13 수정 2026-11-04: 규칙·출력 칸 REAL(fThreshold, stProt.fPPct·fQPct)이 숫자인지 먼저 (아래 범위 비교·규칙 판단에서 NaN이면 FPU 예외)]
+// 규칙·출력 칸 REAL(fThreshold, stProt.fPPct·fQPct)이 숫자인지 먼저 (아래 범위 비교·규칙 판단에서 NaN이면 FPU 예외)
 FOR _nRegIdx := 1 TO GVL_PARAM.RULE_COUNT DO
 	IF _sRegErr = "" AND NOT (F_RealOk(iq_astRuleCfg[_nRegIdx].fThreshold) AND F_RealOk(iq_astRuleCfg[_nRegIdx].stProt.fPPct) AND F_RealOk(iq_astRuleCfg[_nRegIdx].stProt.fQPct)) THEN
 		_sRegErr := F_TxtNum("g_astRuleCfg 값 숫자 아님: 규칙 ", _nRegIdx);
@@ -256,10 +260,10 @@ END_FOR
 FOR _nRegIdx := 1 TO GVL_PARAM.RULE_COUNT DO
 	IF _sRegErr = "" AND iq_aipRule[_nRegIdx] <> 0 AND_THEN (iq_astRuleCfg[_nRegIdx].stProt.bAuto OR iq_astRuleCfg[_nRegIdx].stProt.bManual) THEN
 		CASE iq_astRuleCfg[_nRegIdx].eScope OF
-			E_ProtScope.Unit:		_nRegMax := GVL_PARAM.UNIT_COUNT;
+			E_ProtScope.Pcs:		_nRegMax := GVL_PARAM.PCS_COUNT;
 			E_ProtScope.Bms:		_nRegMax := GVL_PARAM.BMS_COUNT;
-			E_ProtScope.BatGroup:	_nRegMax := GVL_PARAM.BAT_COUNT;
-			E_ProtScope.Group:		_nRegMax := GVL_PARAM.GROUP_COUNT;
+			E_ProtScope.DcBus:	_nRegMax := GVL_PARAM.DCBUS_COUNT;
+			E_ProtScope.Pcc:		_nRegMax := GVL_PARAM.PCC_COUNT;
 		ELSE
 			_nRegMax := 0;				// Site: 대상 번호 안 씀
 		END_CASE
@@ -277,36 +281,36 @@ FOR _nRegIdx := 1 TO GVL_PARAM.RULE_COUNT DO
 		END_IF
 	END_IF
 END_FOR
-// 등록의 대상 제어 그룹 (0 = 모든 그룹)
+// 등록의 대상 접속점 (0 = 모든 그룹)
 FOR _nRegIdx := 1 TO GVL_PARAM.SOURCE_COUNT DO
-	IF _sRegErr = "" AND iq_astSourceReg[_nRegIdx].nGroup > GVL_PARAM.GROUP_COUNT THEN _sRegErr := F_TxtNum("g_astSourceReg nGroup 범위 밖: 칸 ", _nRegIdx); END_IF
+	IF _sRegErr = "" AND iq_astSourceReg[_nRegIdx].nPcc > GVL_PARAM.PCC_COUNT THEN _sRegErr := F_TxtNum("g_astSourceReg nPcc 범위 밖: 칸 ", _nRegIdx); END_IF
 END_FOR
 FOR _nRegIdx := 1 TO GVL_PARAM.LIMIT_COUNT DO
-	IF _sRegErr = "" AND iq_astLimitReg[_nRegIdx].nGroup > GVL_PARAM.GROUP_COUNT THEN _sRegErr := F_TxtNum("g_astLimitReg nGroup 범위 밖: 칸 ", _nRegIdx); END_IF
+	IF _sRegErr = "" AND iq_astLimitReg[_nRegIdx].nPcc > GVL_PARAM.PCC_COUNT THEN _sRegErr := F_TxtNum("g_astLimitReg nPcc 범위 밖: 칸 ", _nRegIdx); END_IF
 END_FOR
 FOR _nRegIdx := 1 TO GVL_PARAM.PERMIT_COUNT DO
-	IF _sRegErr = "" AND iq_astPermitReg[_nRegIdx].nGroup > GVL_PARAM.GROUP_COUNT THEN _sRegErr := F_TxtNum("g_astPermitReg nGroup 범위 밖: 칸 ", _nRegIdx); END_IF
+	IF _sRegErr = "" AND iq_astPermitReg[_nRegIdx].nPcc > GVL_PARAM.PCC_COUNT THEN _sRegErr := F_TxtNum("g_astPermitReg nPcc 범위 밖: 칸 ", _nRegIdx); END_IF
 END_FOR
 FOR _nRegIdx := 1 TO GVL_PARAM.COMP_COUNT DO
-	IF _sRegErr = "" AND iq_astCompReg[_nRegIdx].nGroup > GVL_PARAM.GROUP_COUNT THEN _sRegErr := F_TxtNum("g_astCompReg nGroup 범위 밖: 칸 ", _nRegIdx); END_IF
+	IF _sRegErr = "" AND iq_astCompReg[_nRegIdx].nPcc > GVL_PARAM.PCC_COUNT THEN _sRegErr := F_TxtNum("g_astCompReg nPcc 범위 밖: 칸 ", _nRegIdx); END_IF
 END_FOR
-// 유닛 제한·버스 제한의 대상 번호 (0 = 전체)
-FOR _nRegIdx := 1 TO GVL_PARAM.UNIT_RULE_COUNT DO
-	IF _sRegErr = "" AND iq_astUnitRuleReg[_nRegIdx].nTarget > GVL_PARAM.UNIT_COUNT THEN _sRegErr := F_TxtNum("g_astUnitRuleReg nTarget 범위 밖: 칸 ", _nRegIdx); END_IF
+// PCS 제한·버스 제한의 대상 번호 (0 = 전체)
+FOR _nRegIdx := 1 TO GVL_PARAM.PCS_RULE_COUNT DO
+	IF _sRegErr = "" AND iq_astPcsRuleReg[_nRegIdx].nTarget > GVL_PARAM.PCS_COUNT THEN _sRegErr := F_TxtNum("g_astPcsRuleReg nTarget 범위 밖: 칸 ", _nRegIdx); END_IF
 END_FOR
-FOR _nRegIdx := 1 TO GVL_PARAM.BAT_RULE_COUNT DO
-	IF _sRegErr = "" AND iq_astBatRuleReg[_nRegIdx].nTarget > GVL_PARAM.BAT_COUNT THEN _sRegErr := F_TxtNum("g_astBatRuleReg nTarget 범위 밖: 칸 ", _nRegIdx); END_IF
+FOR _nRegIdx := 1 TO GVL_PARAM.DCBUS_RULE_COUNT DO
+	IF _sRegErr = "" AND iq_astDcBusRuleReg[_nRegIdx].nTarget > GVL_PARAM.DCBUS_COUNT THEN _sRegErr := F_TxtNum("g_astDcBusRuleReg nTarget 범위 밖: 칸 ", _nRegIdx); END_IF
 END_FOR
-// 제어 그룹이 2개 이상이면 제한·보정·기동 조건 모듈은 그룹을 지정해야 함 (nGroup 0이면 한 인스턴스가 그룹마다 평가돼 모듈 안 타이머·상태가 섞임 → 그룹마다 인스턴스를 따로 둠)
-IF GVL_PARAM.GROUP_COUNT > 1 THEN
+// 접속점이 2개 이상이면 제한·보정·기동 조건 모듈은 그룹을 지정해야 함 (nPcc 0이면 한 인스턴스가 그룹마다 평가돼 모듈 안 타이머·상태가 섞임 → 그룹마다 인스턴스를 따로 둠)
+IF GVL_PARAM.PCC_COUNT > 1 THEN
 	FOR _nRegIdx := 1 TO GVL_PARAM.LIMIT_COUNT DO
-		IF _sRegErr = "" AND iq_aipLimit[_nRegIdx] <> 0 AND_THEN (iq_astLimitReg[_nRegIdx].bEnable AND iq_astLimitReg[_nRegIdx].nGroup = 0) THEN _sRegErr := F_TxtNum("g_astLimitReg nGroup 0 (그룹 지정 필요): 칸 ", _nRegIdx); END_IF
+		IF _sRegErr = "" AND iq_aipLimit[_nRegIdx] <> 0 AND_THEN (iq_astLimitReg[_nRegIdx].bEnable AND iq_astLimitReg[_nRegIdx].nPcc = 0) THEN _sRegErr := F_TxtNum("g_astLimitReg nPcc 0 (그룹 지정 필요): 칸 ", _nRegIdx); END_IF
 	END_FOR
 	FOR _nRegIdx := 1 TO GVL_PARAM.PERMIT_COUNT DO
-		IF _sRegErr = "" AND iq_aipPermit[_nRegIdx] <> 0 AND_THEN (iq_astPermitReg[_nRegIdx].bEnable AND iq_astPermitReg[_nRegIdx].nGroup = 0) THEN _sRegErr := F_TxtNum("g_astPermitReg nGroup 0 (그룹 지정 필요): 칸 ", _nRegIdx); END_IF
+		IF _sRegErr = "" AND iq_aipPermit[_nRegIdx] <> 0 AND_THEN (iq_astPermitReg[_nRegIdx].bEnable AND iq_astPermitReg[_nRegIdx].nPcc = 0) THEN _sRegErr := F_TxtNum("g_astPermitReg nPcc 0 (그룹 지정 필요): 칸 ", _nRegIdx); END_IF
 	END_FOR
 	FOR _nRegIdx := 1 TO GVL_PARAM.COMP_COUNT DO
-		IF _sRegErr = "" AND iq_aipComp[_nRegIdx] <> 0 AND_THEN (iq_astCompReg[_nRegIdx].bEnable AND iq_astCompReg[_nRegIdx].nGroup = 0) THEN _sRegErr := F_TxtNum("g_astCompReg nGroup 0 (그룹 지정 필요): 칸 ", _nRegIdx); END_IF
+		IF _sRegErr = "" AND iq_aipComp[_nRegIdx] <> 0 AND_THEN (iq_astCompReg[_nRegIdx].bEnable AND iq_astCompReg[_nRegIdx].nPcc = 0) THEN _sRegErr := F_TxtNum("g_astCompReg nPcc 0 (그룹 지정 필요): 칸 ", _nRegIdx); END_IF
 	END_FOR
 END_IF]]></ST>
       </Implementation>
@@ -320,8 +324,8 @@ _astSourceReg		:= iq_astSourceReg;
 _astLimitReg		:= iq_astLimitReg;
 _astPermitReg		:= iq_astPermitReg;
 _astCompReg			:= iq_astCompReg;
-_astUnitRuleReg		:= iq_astUnitRuleReg;
-_astBatRuleReg		:= iq_astBatRuleReg;]]></ST>
+_astPcsRuleReg		:= iq_astPcsRuleReg;
+_astDcBusRuleReg		:= iq_astDcBusRuleReg;]]></ST>
       </Implementation>
     </Action>
     <Action Name="A_RestoreReg" Id="{d79983df-3144-46ad-b8c8-d9498a7f51fc}">
@@ -333,8 +337,8 @@ iq_astSourceReg		:= _astSourceReg;
 iq_astLimitReg		:= _astLimitReg;
 iq_astPermitReg		:= _astPermitReg;
 iq_astCompReg		:= _astCompReg;
-iq_astUnitRuleReg	:= _astUnitRuleReg;
-iq_astBatRuleReg	:= _astBatRuleReg;]]></ST>
+iq_astPcsRuleReg	:= _astPcsRuleReg;
+iq_astDcBusRuleReg	:= _astDcBusRuleReg;]]></ST>
       </Implementation>
     </Action>
   </POU>

@@ -10,7 +10,7 @@
 // 보내기 (인자 자리에는 문구 틀에 적힌 그대로 {0}, {1} … 를 넣음 → Error List·EMS에 문구 틀 모양 그대로 보임)
 //   bSendAll 찾은 것 전부 (스캔마다 SEND_PER_SCAN건) → bAllDone 뒤 bAllOk (다 받음 + 잘린 수 = 예상 nExpectTrunc + 문구 오류 0)
 //   bSendOne nSendNo번 한 건, bSendNext nSendNo번 보내고 다음 번호로 (wsSendName, wsLastSent)
-//   문구가 실제 로그와 같게 Error List·EMS에 나감 (심각도는 모두 Info: 원래 심각도는 PLC에서 읽을 수 없음)
+//   문구가 실제 로그와 같게 Error List·EMS에 나감 (심각도는 모두 Info: 이벤트에 정한 심각도는 PLC에서 읽을 수 없음)
 // 로거 경로 시험 (시험 이벤트 PmsSystem.LoggerTest "로거 시험: {0}{1}")
 //   bAlarm 켜면 알람 발생 "로거 시험: 알람", 끄면 해소 "[해소] 로거 시험: 알람" (등록된 이벤트 보내기는 메시지만 보내서 알람 경로는 여기서만 시험)
 //   bSendLong 127자 메시지 → 99자 + '…'로 잘리고 PRG_Mqtt.fbMqttMain.fbLogger.q_nTruncated 1 증가
@@ -123,7 +123,7 @@ nFound := nFound + 1;
 
 // TwinCAT은 문구 자리보다 많이 넘긴 인자를 문구 끝에 " (값)"으로 덧붙인다 (요청할 때 6개를 넘기므로).
 // 끝에서부터 " (#5#)", " (#4#)" … 을 떼어 내고 남은 것이 문구 틀이다.
-// 한계: 문구 틀이 맨 끝에서 " ({n})"으로 끝나면 덧붙은 것과 구분하지 못함 (2026-10-28 기준 그런 문구 없음)
+// 한계: 문구 틀이 맨 끝에서 " ({n})"으로 끝나면 덧붙은 것과 구분하지 못함
 bTrail := TRUE;
 FOR k := 0 TO 5 DO
 	IF bTrail THEN

@@ -6,9 +6,9 @@ STRUCT
 	tHold			: TIME := T#10S;	// 출력 제한 이유가 이 시간 이상 유지될 때만 기록
 	tPersistSave	: TIME := T#60S;	// PERSISTENT 주기 저장 (재기동 기록 시각 포함. 설정 변경은 바로 저장)
 	bCmdRefused		: BOOL := TRUE;		// 무시한 지령 기록 (이상값·방향 반대·운전 모드 설정·보호 중 버린 요청)
-	bBatRefused		: BOOL := TRUE;		// 배터리 요청 거부 (잠금·버스 유닛 운전 중) 기록
+	bBatRefused		: BOOL := TRUE;		// 배터리 요청 거부 (버스 PCS 운전 중 개방 요청, BMS별 투입 거부) 기록
 	(* 자세한 기록: 기본 끔 (시운전·문제 추적 때 켬) *)
-	bUnitLimited	: BOOL;
+	bPcsLimited	: BOOL;
 	bReqRefused		: BOOL;
 	bSeqChange		: BOOL;
 	bModeChange		: BOOL;

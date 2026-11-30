@@ -1,0 +1,102 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <POU Name="FB_Meter_Sim" Id="{e026208f-eda9-4101-80e1-8bbf9659c27e}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_Meter_Sim EXTENDS FB_DeviceBase IMPLEMENTS I_Meter, I_MeterReport		// 가상 계측기 (시험용). 보고 레코드는 P·Q, 전압, 주파수, 누적 전력량만 채움
+VAR_INPUT
+	i_fP			: REAL;					// kW (수전 +, 계전기와 같음). PRG_SimLink가 넣음
+	i_fQ			: REAL;					// kvar (수전 +)
+	i_fVPhase		: REAL := 13221.0;		// V, 상전압
+	i_fHz			: REAL := 60.0;
+	i_bForceInvalid	: BOOL;			// 시험: 접속점 P/Q 계측 무효 (값·통신·전압·주파수는 유지)
+END_VAR
+VAR
+	_stMeter		: ST_MeterState;
+	_stReport		: ST_EssPublish_V1;	// 보고 레코드 (I_MeterReport.Report)
+	_stNoReport		: ST_EssPublish_V1;
+	_fEnergy		: REAL;				// kWh, 누적 (P +)
+	_fEnergyRev		: REAL;				// kWh, 누적 (P −)
+	_fEnergyQ		: REAL;				// kvarh, 누적 (Q +)
+	_fEnergyQRev	: REAL;				// kvarh, 누적 (Q −)
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[]]></ST>
+    </Implementation>
+    <Property Name="MeterState" Id="{18405c68-877d-45d8-bef0-2e40ee017bd6}">
+      <Declaration><![CDATA[PROPERTY MeterState : ST_MeterState]]></Declaration>
+      <Get Name="Get" Id="{f21bd9fc-7331-40ea-b670-26dab345e5c6}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[MeterState := _stMeter;]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+    <Property Name="Report" Id="{dca34f9e-12dd-4c67-99df-19c71da4f073}">
+      <Declaration><![CDATA[PROPERTY Report : ST_EssPublish_V1		// 보고 레코드 (I_MeterReport)]]></Declaration>
+      <Get Name="Get" Id="{e8565066-2347-493c-82e1-ed65bc17eb8b}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[Report := _stReport;]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+    <Method Name="M_Cycle" Id="{1f621111-2621-4371-8205-0258e65cd4c8}">
+      <Declaration><![CDATA[METHOD M_Cycle
+VAR
+	k		: UINT;
+	fDtHour	: REAL;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF M_IsReadTime() THEN		// 읽기 주기마다 응답한 것으로 봄
+	M_MarkAlive();
+END_IF
+M_UpdateComm();
+
+_stMeter.bComm			:= _bComm;
+_stMeter.stP.fValue		:= i_fP;
+_stMeter.stP.bValid		:= NOT i_bForceInvalid;
+_stMeter.stQ.fValue		:= i_fQ;
+_stMeter.stQ.bValid		:= NOT i_bForceInvalid;
+_stMeter.stV.fValue		:= i_fVPhase;
+_stMeter.stV.bValid		:= TRUE;
+FOR k := 1 TO 3 DO
+	_stMeter.astV[k].fValue	:= i_fVPhase;
+	_stMeter.astV[k].bValid	:= TRUE;
+END_FOR
+_stMeter.stF.fValue		:= i_fHz;
+_stMeter.stF.bValid		:= TRUE;
+
+// 누적 전력량 (P·Q 부호별로 따로)
+fDtHour := F_CycleSec() / 3600.0;
+IF i_fP >= 0.0 THEN
+	_fEnergy := _fEnergy + i_fP * fDtHour;
+ELSE
+	_fEnergyRev := _fEnergyRev - i_fP * fDtHour;
+END_IF
+IF i_fQ >= 0.0 THEN
+	_fEnergyQ := _fEnergyQ + i_fQ * fDtHour;
+ELSE
+	_fEnergyQRev := _fEnergyQRev - i_fQ * fDtHour;
+END_IF
+
+// 보고 레코드 (통신이 끊기면 전체 0)
+_stReport := _stNoReport;
+IF _bComm THEN
+	_stReport.AcActivePower					:= i_fP;
+	_stReport.AcReactivePower				:= i_fQ;
+	_stReport.AcVoltageR					:= i_fVPhase;
+	_stReport.AcVoltageS					:= i_fVPhase;
+	_stReport.AcVoltageT					:= i_fVPhase;
+	_stReport.Frequency						:= i_fHz;
+	_stReport.EnergyActivePower				:= _fEnergy;
+	_stReport.EnergyReactivePower			:= _fEnergyQ;
+	_stReport.EnergyReverseActivePower		:= _fEnergyRev;
+	_stReport.EnergyReverseReactivePower	:= _fEnergyQRev;
+END_IF]]></ST>
+      </Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

@@ -5,7 +5,7 @@
 {attribute 'strict'}
 TYPE E_BatClose :
 (
-	OnStart		:= 0,	// 순서 기동(E_StartMode.Sequence)하는 유닛이 있을 때 투입 (기본)
+	OnStart		:= 0,	// 순서 기동(E_StartMode.Sequence)하는 PCS가 있을 때 투입 (기본)
 	OnRequest	:= 2	// 지령원의 BatClose 요청으로만 투입 (운전 모드 Manual과 별개)
 ) INT;
 END_TYPE]]></Declaration>

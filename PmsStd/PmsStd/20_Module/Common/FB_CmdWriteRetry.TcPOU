@@ -1,0 +1,64 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
+  <POU Name="FB_CmdWriteRetry" Id="{ddb0182a-00a2-4469-a0d4-c8c093b63579}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_CmdWriteRetry		// 장비 쓰기 요청 하나의 결과: 받으면 끝, 바쁘면 i_tTimeout 동안 다시, 그 밖의 거절은 그 결과로 끝
+(* EMS BAT 명령 모듈(FB_BmsContactorCommand·FB_BmsRackCommand)이 같이 쓴다. 장비에는 쓰지 않는다.
+   - 매 스캔 부른다. 입력은 지난 스캔에 MAIN BMS 쓰기 중계가 드라이버에 넘긴 요청의 결과
+   - M_Start: 새 요청 (처리 중이던 요청은 버림). M_Reject: 보내지 않고 그 결과로 끝 *)
+VAR_INPUT
+	i_bAccepted		: BOOL;				// 지난 스캔 요청을 드라이버가 받음
+	i_eDriverResult	: E_UpsResult;		// 지난 스캔 드라이버 결과. 넘기지 못했으면 Busy, 요청이 없었으면 None
+	i_tTimeout		: TIME := T#5S;		// 드라이버가 바쁠 때 다시 시도하는 시간
+END_VAR
+VAR_OUTPUT
+	q_bReq			: BOOL;				// 드라이버에 쓰기 요청 중
+	q_eResult		: E_UpsResult;		// 마지막 요청 결과 (None = 처리 중)
+END_VAR
+VAR
+	_tonWait		: TON;
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[IF q_bReq THEN
+	_tonWait(IN := TRUE, PT := i_tTimeout);
+	IF i_bAccepted THEN
+		q_eResult := E_UpsResult.Accepted;
+		q_bReq := FALSE;
+	ELSIF i_eDriverResult <> E_UpsResult.None AND i_eDriverResult <> E_UpsResult.Busy THEN
+		q_eResult := i_eDriverResult;	// 쓰기 막힘, 통신 불가, 잘못된 요청 등
+		q_bReq := FALSE;
+	ELSIF _tonWait.Q THEN
+		q_eResult := E_UpsResult.Busy;	// 계속 바빠서 포기
+		q_bReq := FALSE;
+	END_IF
+END_IF
+IF NOT q_bReq THEN
+	_tonWait(IN := FALSE);
+END_IF
+]]></ST>
+    </Implementation>
+    <Method Name="M_Start" Id="{74f68078-12ce-491b-b639-86edb08ea4d8}">
+      <Declaration><![CDATA[METHOD M_Start		// 새 요청 시작 (처리 중이던 요청은 버림)
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[q_bReq := TRUE;
+q_eResult := E_UpsResult.None;
+_tonWait(IN := FALSE);
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="M_Reject" Id="{450b8563-9d56-401e-8aa3-5af693d1b7e3}">
+      <Declaration><![CDATA[METHOD M_Reject		// 보내지 않고 이 결과로 끝
+VAR_INPUT
+	i_eResult	: E_UpsResult;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[q_bReq := FALSE;
+q_eResult := i_eResult;
+_tonWait(IN := FALSE);
+]]></ST>
+      </Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

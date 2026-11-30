@@ -5,7 +5,12 @@
 STRUCT
 	(* 이상값: NaN·무한대는 항상 무시. 켜면 정격 × 배수를 넘는 값도 무시 (Auto·Manual) *)
 	bBadValue		: BOOL := TRUE;
-	fBadFactor		: REAL := 1.5;			// 그룹 값은 그룹 유닛 정격 합, 유닛별 값은 유닛 정격 기준
+	fBadFactor		: REAL := 1.5;			// 그룹 값은 그룹 PCS 정격 합, PCS별 값은 PCS 정격 기준
+	(* 작은 출력 히스테리시스 (Auto PCS만, FB_Distributor 최종 지령): 0 근처에서 출력·대기가 자주 바뀌지 않게 (헬리오스 PowerAdjust_PcsFrequence와 같음)
+	   |P| < 끄기 기준이면 0 (대기), 한 번 0이 되면 |P| > 켜기 기준이 되어야 다시 출력. 기준은 PCS 정격 대비 % *)
+	bSmallP			: BOOL := TRUE;
+	fSmallPOffPct	: REAL := 0.5;			// 끄기 기준 (%)
+	fSmallPOnPct	: REAL := 1.0;			// 켜기 기준 (%). 끄기 기준 이상
 END_STRUCT
 END_TYPE]]></Declaration>
   </DUT>

@@ -4,7 +4,7 @@
     <Declaration><![CDATA[TYPE ST_BmsAvail :
 STRUCT
 	bUsable		: BOOL;		// 쓸 수 있음 (아래 이유가 하나도 없음)
-	bNotInstalled	: BOOL;		// 미설치: BMS 칸이 비어 있음. 배터리 그룹 집계·보호에서 뺌
+	bNotInstalled	: BOOL;		// 미설치: BMS 칸이 비어 있음. DC 버스 집계·보호에서 뺌
 	bNoComm		: BOOL;
 	bFault		: BOOL;
 	bSysStop	: BOOL;		// BMS가 스스로 정지

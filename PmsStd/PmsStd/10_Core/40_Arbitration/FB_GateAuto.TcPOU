@@ -11,13 +11,13 @@ VAR_INPUT
 	i_stView	: ST_GateView;
 END_VAR
 VAR_IN_OUT CONSTANT
-	iq_astUnitP		: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF ST_Pick;		// 이 경로 FB_Select 결과 (다른 경로 유닛은 비활성)
-	iq_astUnitQ		: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF ST_Pick;
-	iq_astGrpP		: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF ST_Pick;
-	iq_astGrpQ		: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF ST_Pick;
-	iq_aeOpMode		: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF E_OpMode;		// 유닛 실제 운전 모드
-	iq_astUnit		: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF ST_UnitState;	// 유닛 상태 (실제 출력 방향·운전 상태)
-	iq_astUnitCfg	: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF ST_UnitCfg;
+	iq_astPcsP		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_Pick;		// 이 경로 FB_Select 결과 (다른 경로 PCS는 비활성)
+	iq_astPcsQ		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_Pick;
+	iq_astGrpP		: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_Pick;
+	iq_astGrpQ		: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_Pick;
+	iq_aeOpMode		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF E_OpMode;		// PCS 실제 운전 모드
+	iq_astPcs		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_PcsState;	// PCS 상태 (실제 출력 방향·운전 상태)
+	iq_astPcsCfg	: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_PcsCfg;
 END_VAR
 VAR_IN_OUT
 	iq_stOut		: ST_GateOut;		// 거른 결과 (Gate가 채움. 지난 스캔 값이 남아 있음)
@@ -26,12 +26,12 @@ VAR
 	u	: UINT;
 END_VAR]]></Declaration>
       <Implementation>
-        <ST><![CDATA[iq_stOut.astUnitP	:= iq_astUnitP;
-iq_stOut.astUnitQ	:= iq_astUnitQ;
+        <ST><![CDATA[iq_stOut.astPcsP	:= iq_astPcsP;
+iq_stOut.astPcsQ	:= iq_astPcsQ;
 iq_stOut.astGrpP	:= iq_astGrpP;
 iq_stOut.astGrpQ	:= iq_astGrpQ;
-FOR u := 1 TO GVL_PARAM.UNIT_COUNT DO
-	iq_stOut.abNew[u]			:= iq_astUnitP[u].bNew OR iq_astUnitQ[u].bNew;
+FOR u := 1 TO GVL_PARAM.PCS_COUNT DO
+	iq_stOut.abNew[u]			:= iq_astPcsP[u].bNew OR iq_astPcsQ[u].bNew;
 	iq_stOut.aeRefuse[u]		:= E_CmdRefuse.None;
 	iq_stOut.anRefuseModule[u]	:= 0;
 	iq_stOut.abWaitNewCmd[u]	:= FALSE;

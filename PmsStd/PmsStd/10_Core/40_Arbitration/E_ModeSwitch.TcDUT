@@ -7,7 +7,7 @@ TYPE E_ModeSwitch :		// 모드 전환 때 어디까지 하고 바꾸나
 (
 	Direct		:= 0,	// 바로 바꿈
 	Zero		:= 1,	// 출력 0 → 지연 → 바꿈
-	Standby		:= 2	// 출력 0 → 지연 → Standby (운전 중일 때만) → Run이 아니게 되면 바꿈
+	Standby		:= 2	// 출력 0 → 지연 → (Run이면) Run이 아니게 되거나 실측 |P|·|Q|가 0 근처가 되면 바꿈. Standby 명령은 보내지 않음
 ) INT;
 END_TYPE]]></Declaration>
   </DUT>

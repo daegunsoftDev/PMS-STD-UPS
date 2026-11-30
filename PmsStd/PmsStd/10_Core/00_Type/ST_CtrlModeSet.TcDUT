@@ -3,11 +3,14 @@
   <DUT Name="ST_CtrlModeSet" Id="{e02013bc-72de-4d49-8fa6-75e9e8d18b06}">
     <Declaration><![CDATA[TYPE ST_CtrlModeSet :		// 제어 모드 관리자 설정 (GVL_PERSIST.g_stModuleSet 칸 → A_PassModuleSet)
 STRUCT
-	bZeroOnSwitch	: BOOL := TRUE;		// 모드를 바꿀 때 이전 모드가 내던 P·Q를 0으로 둔 뒤 새 모드 진입. FALSE = 바로 진입 (출력 변화는 그룹 램프 bRamp가 맡음)
+	bZeroOnSwitch	: BOOL := TRUE;		// 운전(단일 모드·통합)을 바꿀 때 이전 운전이 내던 P·Q를 0으로 둔 뒤 새 운전 시작. FALSE = 바로 시작
 	tZeroDelay		: TIME := T#1S;		// 0으로 두는 시간
-	nFallback		: UINT;				// 켜진 모드가 스스로 끝낼 때 넘어갈 칸 번호. 0 = 모드 없음
-	ePccShare		: E_PccShare := E_PccShare.ByRating;	// 유닛 단위(FB_CtrlModeMgr.i_nUnit ≠ 0)일 때 모드가 보는 접속점 값 (그룹 단위에서는 안 씀)
-	fPccRatio		: REAL := 1.0;		// ePccShare = Fixed일 때 이 유닛 몫 (0~1)
+	nFallback		: UINT;				// 단일 운전 모드가 스스로 끝낼 때 넘어갈 요청값 (칸 번호, GVL_PARAM.CTRL_COMBINED = 통합). 0 = 없음
+	ePccShare		: E_PccShare := E_PccShare.ByRating;	// PCS 단위(FB_CtrlModeMgr.i_nPcs ≠ 0)일 때 모드가 보는 접속점 값 (그룹 단위에서는 안 씀)
+	fPccRatio		: REAL := 1.0;		// ePccShare = Fixed일 때 이 PCS 몫 (0~1)
+	astAlgo			: ARRAY[1..GVL_PARAM.CTRL_MODE_COUNT] OF ST_CtrlAlgoReg;	// 통합 운전: 알고리즘 칸마다 사용·우선순위 (칸 = GVL_SITE.g_aipCtrlModeN). 기본 모두 끔
+	fSwitchRateP	: REAL;				// kW/s, 전환 램프: 출력을 내는 쪽(모드·알고리즘)이 바뀌면 지난 최종 값에서 새 값까지 이 속도로 옮겨 감. 통합 운전에서 더 높은 순위가 쥘 때는 바로. 0 = 바로 (그룹 램프만)
+	fSwitchRateQ	: REAL;				// kvar/s, Q 전환 램프. 0 = 바로
 END_STRUCT
 END_TYPE]]></Declaration>
   </DUT>

@@ -37,7 +37,7 @@ IF NOT q_bValid THEN
 	RETURN;
 END_IF
 
-// 명세 RD-UPS-02 (v2.20, 회사 eventMap '001.UPS 경고장비트맵'): 마스크로 거른 경고장·중고장 비트를
+// 명세 RD-UPS-02 (회사 eventMap '001.UPS 경고장비트맵'): 마스크로 거른 경고장·중고장 비트를
 // 맵 워드 순서(I44→I51), 워드 안 비트 순서로 b0부터 빈칸 없이 채운다. 마스크 밖 비트(운전 상태·예약)는 버림
 //   Warning1 = 경고장 30개 (I44·I45·I46·I47·I49·I51) b0~b29, Warning2·3 = 0
 //   Fault1 = I44·I45·I46 중고장 30개 b0~b29, Fault2 = I47·I48·I50·I51 중고장 19개 b0~b18, Fault3 = 0
@@ -72,8 +72,8 @@ FOR _i := 0 TO 7 DO
 	END_FOR
 END_FOR
 
-// 명세 RD-UPS-01: 상태 칸 (인터페이스 08.UPS 2026-11-12). 맵 워드: I45 정류부, I46 BBC, I48 인버터, I50 STATUS1, I51 STATUS2
-// 운전 모드 (2026-11-25): EMS UPS 명령 101 수동·102 자동을 반영. SystemOperationMode는 0 유지
+// 명세 RD-UPS-01: 상태 칸 (인터페이스 08.UPS). 맵 워드: I45 정류부, I46 BBC, I48 인버터, I50 STATUS1, I51 STATUS2
+// 운전 모드: EMS UPS 명령 101 수동·102 자동을 반영. SystemOperationMode는 0 유지
 q_stUps.SystemOperationMode := 0;
 q_stUps.OperationMode := i_nOperationMode;
 q_stUps.Status := 0;
@@ -98,7 +98,7 @@ q_stUps.UPS_ModeStatus.11 := i_stState.wRectAlarm.15; // VSM 모드 (I45 b15)
 q_stUps.UPS_ModeStatus.12 := i_stState.wRectAlarm.8; // Regen 모드 (I45 b8, b6과 같은 비트)
 
 q_stUps.MCCB_Status := SHR(WORD_TO_UDINT(i_stState.wStatus1), 1) AND 16#3F; // I50 b1~b6 → b0~b5 (b5 Out C/B는 1이 개방)
-q_stUps.MCCB_Status.6 := i_stState.wOpCode.3; // 배터리 MCCB Trip (H11 OP-CODE b3, 1 = Trip, 세방 회신 2026-11-25, 명세 RD-UPS-01 v2.50)
+q_stUps.MCCB_Status.6 := i_stState.wOpCode.3; // 배터리 MCCB Trip (H11 OP-CODE b3, 1 = Trip, 세방 회신, 명세 RD-UPS-01)
 
 q_stUps.RectStatus := 0;
 q_stUps.RectStatus.0 := i_stState.bRectOn; // 정류부 기동 (I45 b11)

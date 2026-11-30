@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <DUT Name="ST_MbReadBlock" Id="{9f79e6c7-1fba-4919-a5ad-7c5816eab132}">
+    <Declaration><![CDATA[TYPE ST_MbReadBlock :		// Modbus 읽기 블록 하나 (FB_MbReadBlocks 표 한 칸)
+STRUCT
+	nAddr		: WORD;				// 시작 레지스터 주소 (장비 맵 번호 그대로)
+	nQty		: WORD;				// 레지스터 수 (1~125). 0이면 빈 칸
+	pDest		: POINTER TO BYTE;	// 읽은 값을 넣을 곳 (드라이버 내부 맵 변수 주소)
+	nDestSize	: UDINT;			// pDest 크기 (byte). nQty × 2보다 작으면 읽지 않고 오류
+	bInputRegs	: BOOL;				// TRUE = 입력 레지스터 (FC4), FALSE = 홀딩 레지스터 (FC3)
+END_STRUCT
+END_TYPE
+]]></Declaration>
+  </DUT>
+</TcPlcObject>

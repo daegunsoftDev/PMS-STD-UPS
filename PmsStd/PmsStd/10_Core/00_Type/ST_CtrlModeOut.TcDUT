@@ -7,11 +7,13 @@ STRUCT
 	fPSet		: REAL;			// kW, 접속점 기준 (방전 +)
 	bQSetActive	: BOOL;
 	fQSet		: REAL;			// kvar, 접속점 기준 (공급 +)
-	bExitReq	: BOOL;			// 모드가 스스로 끝냄 (운전 시간 끝, 필요한 계측 무효 등). 관리자가 M_Exit를 부르고 대체 모드로 넘어감
+	bExitReq	: BOOL;			// 스스로 끝냄 (운전 시간 끝 등). 계측이 잠깐 무효인 정도로는 쓰지 않음 (그 스캔 값만 안 냄). 단일 운전 → 대체 모드, 통합 운전 → 출력을 쥔 알고리즘만 멈춤
 	nReason		: UINT;			// 끝낸 이유 코드 (그 모드의 M_ReasonText)
-	(* [16번 수정 2026-11-09: 추가] 유닛별 값. 접속점 그룹 단위 관리자에서 PCS마다 다른 값을 내는 모드(스탠다드 스케줄: EMS가 PCS마다 지령)가 씀 *)
-	bUnitOut	: BOOL;			// TRUE = astUnit을 냄 (접속점 그룹 값 bPSetActive·fPSet·bQSetActive·fQSet은 쓰지 않음)
-	astUnit		: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF ST_UnitReq;	// 유닛 출력 (kW·kvar). 접속점 그룹 단위 관리자는 전부, 유닛 단위 관리자는 맡은 유닛 칸만 냄
+	(* PCS별 값. 접속점 단위 관리자에서 PCS마다 다른 값을 내는 모드(스탠다드 스케줄: EMS가 PCS마다 지령)가 씀 *)
+	bPcsOut	: BOOL;			// TRUE = astPcs을 냄 (접속점 값 bPSetActive·fPSet·bQSetActive·fQSet은 쓰지 않음)
+	astPcs		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_PcsPQReq;	// PCS 출력 (kW·kvar). 접속점 단위 관리자는 전부, PCS 단위 관리자는 맡은 PCS 칸만 냄
+	(* 상태 요청. 상태를 바꿀 때 1스캔만. 통합 운전이면 출력을 쥔 알고리즘 것만 씀 (P·Q를 쥔 것이 다르면 정지 쪽 하나). 장비에는 코어 중재·시퀀서·디스패처를 거쳐서만 감 *)
+	stPcsReq	: ST_PcsReq;	// nPcs 0 = 관리자 대상 전체 (PCS 단위 관리자면 그 PCS)
 END_STRUCT
 END_TYPE]]></Declaration>
   </DUT>

@@ -1,0 +1,47 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <POU Name="F_MeterToPvRecord" Id="{001cbc4b-18ae-4d45-8878-7cb8904ef506}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION F_MeterToPvRecord : ST_PvPublish_V1	// 계측기 보고 레코드(I_MeterReport, ess_meter 형식) → pv_meter 레코드. 두 형식은 칸이 같고 타입만 다름
+// DeviceIndex는 옮기지 않음 (PRG_Mqtt가 채움)
+VAR_INPUT
+	i_stRec		: ST_EssPublish_V1;
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[F_MeterToPvRecord.Status                    	:= i_stRec.Status;
+F_MeterToPvRecord.AcActivePower					:= i_stRec.AcActivePower;
+F_MeterToPvRecord.AcReactivePower				:= i_stRec.AcReactivePower;
+F_MeterToPvRecord.AcVoltageR					:= i_stRec.AcVoltageR;
+F_MeterToPvRecord.AcVoltageS					:= i_stRec.AcVoltageS;
+F_MeterToPvRecord.AcVoltageT					:= i_stRec.AcVoltageT;
+F_MeterToPvRecord.AcCurrentR					:= i_stRec.AcCurrentR;
+F_MeterToPvRecord.AcCurrentS					:= i_stRec.AcCurrentS;
+F_MeterToPvRecord.AcCurrentT					:= i_stRec.AcCurrentT;
+F_MeterToPvRecord.Frequency						:= i_stRec.Frequency;
+F_MeterToPvRecord.PowerFactor					:= i_stRec.PowerFactor;
+F_MeterToPvRecord.EnergyActivePower				:= i_stRec.EnergyActivePower;
+F_MeterToPvRecord.EnergyReactivePower			:= i_stRec.EnergyReactivePower;
+F_MeterToPvRecord.EnergyReverseActivePower		:= i_stRec.EnergyReverseActivePower;
+F_MeterToPvRecord.EnergyReverseReactivePower	:= i_stRec.EnergyReverseReactivePower;
+F_MeterToPvRecord.Warning1						:= i_stRec.Warning1;
+F_MeterToPvRecord.Warning2						:= i_stRec.Warning2;
+F_MeterToPvRecord.Warning3						:= i_stRec.Warning3;
+F_MeterToPvRecord.Warning4						:= i_stRec.Warning4;
+F_MeterToPvRecord.Warning5						:= i_stRec.Warning5;
+F_MeterToPvRecord.Warning6						:= i_stRec.Warning6;
+F_MeterToPvRecord.Warning7						:= i_stRec.Warning7;
+F_MeterToPvRecord.Warning8						:= i_stRec.Warning8;
+F_MeterToPvRecord.Warning9						:= i_stRec.Warning9;
+F_MeterToPvRecord.Warning10						:= i_stRec.Warning10;
+F_MeterToPvRecord.Fault1						:= i_stRec.Fault1;
+F_MeterToPvRecord.Fault2						:= i_stRec.Fault2;
+F_MeterToPvRecord.Fault3						:= i_stRec.Fault3;
+F_MeterToPvRecord.Fault4						:= i_stRec.Fault4;
+F_MeterToPvRecord.Fault5						:= i_stRec.Fault5;
+F_MeterToPvRecord.Fault6						:= i_stRec.Fault6;
+F_MeterToPvRecord.Fault7						:= i_stRec.Fault7;
+F_MeterToPvRecord.Fault8						:= i_stRec.Fault8;
+F_MeterToPvRecord.Fault9						:= i_stRec.Fault9;
+F_MeterToPvRecord.Fault10						:= i_stRec.Fault10;]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

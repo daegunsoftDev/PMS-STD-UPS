@@ -3,7 +3,7 @@
   <POU Name="FB_RootechAcuraIo" Id="{283e1952-a5ad-4d9a-b412-f2e3933a612b}" SpecialFunc="None">
     <Declaration><![CDATA[FUNCTION_BLOCK FB_RootechAcuraIo EXTENDS FB_DeviceBase IMPLEMENTS I_AuxDevice		// 루텍 ACURA3700 원격 I/O (Modbus TCP): 접점 입력·아날로그 입력 읽기 전용
 (* ---------------------------------------------------------------
-   기반: Helios FB_ACURA3700. Helios는 이 장치의 DI로 화재(열)·연기·가스 감지기 접점을 받았다. 동작만 옮기고 PmsStd 형식으로 다시 씀. 2026-11-09
+   기반: Helios FB_ACURA3700. Helios는 이 장치의 DI로 화재(열)·연기·가스 감지기 접점을 받았다. 동작만 옮기고 PmsStd 형식으로 다시 씀.
    모듈 배치 (Helios와 같음, 물리 순서대로 모듈마다 레지스터 100개):
      DIO 모듈 = i_nStartAddr,  AI 모듈 = i_nStartAddr + 100.  Holding Register(FC3)
    읽기: 읽기 주기마다 DIO와 AI를 번갈아

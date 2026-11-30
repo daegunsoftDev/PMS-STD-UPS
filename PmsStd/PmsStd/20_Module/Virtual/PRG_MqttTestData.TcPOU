@@ -41,7 +41,7 @@ VAR
 	stProtectionConfigRx : ST_ProtectionConfig_Rx;								// 받은 config/protection 사본
 	nCmdRxTotal			: UDINT;		// 핸들러가 본 command 수신 누계 (브로커 합)
 	nCfgRxTotal			: UDINT;
-	sLastRx				: STRING(80);	// 마지막 수신 요약 예) 'Cloud command/pcs 2026-10-21 10:20:00.000'
+	sLastRx				: STRING(80);	// 마지막 수신 요약 예) 'Cloud command/pcs 10:20:00.000'
 	pRxHeader			: POINTER TO ST_MqttCommandHeader;
 	b					: INT;
 	t					: UINT;
@@ -395,7 +395,7 @@ END_FOR]]></ST>
     <Action Name="A_HandleRx" Id="{6fb65f31-cb86-47b0-b1ab-da9aba40ee8b}">
       <Implementation>
         <ST><![CDATA[(* 수신 시험 핸들러: 새로 받은 command·config를 브로커·토픽별로 기록하고 레코드 사본을 남김
-   PRG_Mqtt가 FB_MqttMain(구독·분배) 다음, FB_EmsCommand(CommandType 지움) 앞에서 PRG_MqttTestData.A_HandleRx()로 부름 *)
+   PRG_Mqtt가 FB_MqttMain(구독·분배) 다음, FB_EmsCommand(CommandType 지움) 앞에서 PRG_MqttTestData.A_HandleRx로 부름 *)
 
 (* 1. 브로커별 수신 횟수·시각 (1 Cloud, 2 Local, 3 Azure) *)
 FOR t := 1 TO GVL_MQTT.COMMAND_TOPIC_COUNT DO

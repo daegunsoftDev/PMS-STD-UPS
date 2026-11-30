@@ -2,7 +2,7 @@
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
   <POU Name="FB_RptTempHum" Id="{4a7a56a3-d108-4afd-bfc0-ad7da61fd8a7}" SpecialFunc="None">
     <Declaration><![CDATA[FUNCTION_BLOCK FB_RptTempHum		// 온습도계 읽은 값 → 온도 보고값 (인터페이스\07.Temperature Sensor.xlsx, 토픽 temperature_sensor)
-(* 2026-11-09. status b0 통신에러(통신 이상·값 무효면 1, 온도·습도 0). location은 설치 위치 번호
+(* status b0 통신에러(통신 이상·값 무효면 1, 온도·습도 0). location은 설치 위치 번호
    (1 PCS실, 2 BAT실, 3 UPS실, 4 FC 컨테이너실, 5 외부) *)
 VAR_INPUT
 	i_stState		: ST_TempHumState;		// 장비 상태 (드라이버 q_stState)

@@ -4,7 +4,7 @@
     <Declaration><![CDATA[FUNCTION_BLOCK FB_BreakerCtrl EXTENDS FB_ModuleBase IMPLEMENTS I_OutputRule, I_ProtectionRule	// 차단기(VCB) 운전원 투입·개방: 지령 → 코일 펄스(DO) → 상태 접점 확인 → 실패 감시
 // 출력: 출력 규칙 칸 두 개에 같은 인스턴스를 등록하고 g_astOutputCfg의 fThreshold로 코일을 고름 (1 = 투입 코일, 2 = 개방 코일). 장비·점은 그 칸의 nAux·nPoint, 지연 0·유지 끔
 // 실패 감시: 보호 규칙 칸에도 같은 인스턴스를 등록 (g_astRuleCfg 조치 None이면 알람만). 조건 = 투입 실패 또는 개방 실패 (다음 성공 조작 또는 i_bResetFail로 풀림)
-// 지령: HMI가 i_bCloseCmd·i_bOpenCmd를 켬 (상승 에지 1번에 1회). 같이 오면 개방이 이김. 투입은 상태 접점이 정상이고 개방 상태일 때만, 개방은 언제나 (조작 중이어도 끼어듦)
+// 지령: HMI가 i_bCloseCmd·i_bOpenCmd를 켬 (상승 에지 1번에 1회). 같이 오면 개방이 이김. 투입은 상태 접점이 정상이고 개방 상태일 때만, 개방은 개방 상태로 읽힌 때가 아니면 언제나 (조작 중이어도 끼어듦)
 // 보호 트립 같은 자동 개방은 다른 출력 규칙(FB_RuleBit 등)을 같은 개방 코일 점에 등록 (같은 점은 OR)
 // 스캔마다 한 번만 갱신 (보호 규칙·출력 규칙으로 여러 번 불려도 첫 호출에서만)
 VAR_INPUT

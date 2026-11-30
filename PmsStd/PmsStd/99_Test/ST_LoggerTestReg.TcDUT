@@ -3,7 +3,7 @@
   <DUT Name="ST_LoggerTestReg" Id="{53e4a4ae-48fb-446c-8875-e78c37bd3449}">
     <Declaration><![CDATA[TYPE ST_LoggerTestReg :		// PRG_TestLogger가 이벤트 로거에서 찾은 등록 이벤트 한 칸
 STRUCT
-	stEntry		: TcEventEntry;		// 클래스·번호 (심각도는 Info로 둠: 원래 심각도는 PLC에서 읽을 수 없음)
+	stEntry		: TcEventEntry;		// 클래스·번호 (심각도는 Info로 둠: 이벤트에 정한 심각도는 PLC에서 읽을 수 없음)
 	wsName		: WSTRING(31);		// "클래스 번호" (예: PmsSystem 8)
 	wsTemplate	: WSTRING(255);		// 받은 문구 틀 (인자 자리에 #0#~#5#)
 	nArgs		: UINT;				// 인자 수

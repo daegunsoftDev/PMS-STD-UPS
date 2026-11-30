@@ -1,9 +1,9 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
   <POU Name="F_RealToDint" Id="{b5ec8bd0-eed1-4335-acbd-0276ead22093}" SpecialFunc="None">
-    <Declaration><![CDATA[FUNCTION F_RealToDint : DINT		// REAL → DINT, NaN·무한대는 0, 범위 밖은 끝값으로 (REAL_TO_DINT는 NaN·범위 밖이면 FPU 예외) [결함 13 수정 2026-11-04: 추가]
-VAR_INPUT
-	i_fValue	: REAL;
+    <Declaration><![CDATA[FUNCTION F_RealToDint : DINT		// REAL → DINT, NaN·무한대는 0, 범위 밖은 끝값으로 (REAL_TO_DINT는 NaN·범위 밖이면 FPU 예외)
+VAR_IN_OUT CONSTANT
+	i_fValue	: REAL;		// 주소로 받음 (값으로 받으면 signaling NaN을 넘기는 순간 FPU 예외)
 END_VAR]]></Declaration>
     <Implementation>
       <ST><![CDATA[IF NOT F_RealOk(i_fValue) THEN

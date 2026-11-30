@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <POU Name="F_LimitCheck" Id="{5268a245-9412-46b0-a6ba-38e1779abddb}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION F_LimitCheck : ST_Limit		// 모듈이 낸 제한 하나 확인: 상·하한이 숫자가 아니면(NaN·±무한대) 빈 제한(안 씀, 0)으로 바꿈
+// 제한 모듈 결과를 범위 계산(F_LimitKeepZero·F_RangeAdd 비교)에 넣기 전에 부름. NaN을 비교하면 FPU 예외로 PLC가 멈춤
+VAR_INPUT
+	i_stLim		: ST_Limit;		// 구조체는 메모리 복사라 FPU에 올라가지 않음. 칸은 F_RealOk에 주소로 넘김
+END_VAR
+VAR_OUTPUT
+	q_bBad		: BOOL;			// 쓰는 제한(bActive)인데 이상값이었음 (쓰지 않는 제한의 이상값은 알리지 않음)
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[F_LimitCheck	:= i_stLim;
+q_bBad			:= FALSE;
+IF NOT (F_RealOk(i_stLim.fMax) AND F_RealOk(i_stLim.fMin)) THEN
+	q_bBad					:= i_stLim.bActive;
+	F_LimitCheck.bActive	:= FALSE;
+	F_LimitCheck.fMax		:= 0.0;
+	F_LimitCheck.fMin		:= 0.0;
+END_IF]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

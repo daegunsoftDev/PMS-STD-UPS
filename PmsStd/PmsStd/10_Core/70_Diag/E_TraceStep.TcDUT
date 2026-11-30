@@ -6,14 +6,14 @@
 TYPE E_TraceStep :
 (
 	None		:= 0,
-	Request		:= 1,	// 요청: 그룹 지령 또는 유닛 지령 합 (접속점 기준)
+	Request		:= 1,	// 요청: 그룹 지령 또는 PCS 지령 합 (접속점 기준)
 	Ramp		:= 2,	// 램프 후
 	PccLimit	:= 3,	// 접속점 제한: 지령원 P 제한 또는 접속점 기준 모듈 하나
 	Comp		:= 4,	// 보정을 더한 값 (여기부터 설비 기준)
 	DevRating	:= 5,	// 설비 제한: 가용 정격
 	DevBattery	:= 6,	// 설비 제한: 배터리 충·방전 한도
 	DevLimit	:= 7,	// 설비 제한: 설비 기준 모듈 하나
-	UnitDist	:= 8,	// 유닛 한도·분배 후 그룹 유닛 합
+	PcsDist	:= 8,	// PCS 한도·분배 후 그룹 PCS 합
 	Written		:= 9	// 장비에 쓴 값 합
 ) INT;
 END_TYPE]]></Declaration>

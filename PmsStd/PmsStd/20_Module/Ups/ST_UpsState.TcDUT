@@ -74,7 +74,22 @@ STRUCT
 	bBmsMajor : BOOL; // BMS 중고장
 	bEmergencyStop : BOOL; // 비상 정지
 	awAlarmStatus : ARRAY[0..7] OF WORD; // 주소 44~51 알람·상태 묶음
-	wOpCode : WORD; // H11 OP-CODE (설정값, Read Only). b3 Batt CB Trip = 배터리 MCCB Trip (명세 RD-UPS-01 v2.50)
+	wOpCode : WORD; // H11 OP-CODE (설정값, Read Only). b3 Batt CB Trip = 배터리 MCCB Trip (명세 RD-UPS-01)
+
+// 사고·고장 판정용 (드라이버가 맵 알람 칸에서 뽑음. 판정·대응·명령은 이 값만 보고 보고 레코드는 보지 않음)
+	bFault : BOOL; // 중고장 하나라도 있음
+	bWarnOther : BOOL; // 경고장 (SPD·BMS Minor 제외)
+	bSpd : BOOL; // AC·DC SPD
+	bInputFault : BOOL; // 입력·정류부 중고장
+	bInputFaultRun : BOOL; // 입력·정류부 중고장 중 '기동 안 됨'(입력 상회전, Pre Magnet Fail)을 뺀 것
+	bBbcFault : BOOL; // 배터리 컨버터 중고장
+	bOutputFault : BOOL; // 출력 중고장
+	bInverterFault : BOOL; // 인버터 중고장
+	bBypassWarn : BOOL; // 바이패스 이상 (바이패스 절체 안 됨)
+	bMbsFail : BOOL; // MBS C/B Fail
+	bRcd1 : BOOL; // 배터리 DC 전로 지락(RCD) 1단계
+	bRcd2 : BOOL; // 배터리 DC 전로 지락(RCD) 2단계
+	bFire : BOOL; // 화재
 
 // 프로그램 상태
 	bComm : BOOL; // 통신 정상

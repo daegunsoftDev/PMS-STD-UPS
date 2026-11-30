@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <Itf Name="I_BmsReport" Id="{61523f67-fc06-45cb-9993-5a5adbb362f1}">
+    <Declaration><![CDATA[INTERFACE I_BmsReport	// BMS 드라이버가 EMS 보고 레코드(MQTT bat·rack)를 냄. 코어 I_Bms와 따로 둠 (보고 형식은 모듈 쪽)
+// 드라이버는 장비 값으로 채울 수 있는 칸만 채움. DeviceIndex·BatIndex는 PRG_Mqtt가 채움
+// 통신이 끊기면 레코드 전체 0]]></Declaration>
+    <Property Name="Report" Id="{cf6cc19b-d687-42f1-b889-8a7bb5c17d7a}">
+      <Declaration><![CDATA[PROPERTY Report : ST_BatPublish_V1]]></Declaration>
+      <Get Name="Get" Id="{97f42759-db4c-4141-a7fb-677a558efa17}">
+        <Declaration><![CDATA[]]></Declaration>
+      </Get>
+    </Property>
+    <Method Name="M_GetRack" Id="{b565b90b-a743-4b19-9187-8e7b5d5ecc26}">
+      <Declaration><![CDATA[METHOD M_GetRack : ST_RackPublish_V1
+VAR_INPUT
+	i_nRack		: UINT;			// 이 BMS 안의 랙 번호 (1부터, BMS 한 대에 RACK_COUNT / BMS_COUNT 개)
+END_VAR]]></Declaration>
+    </Method>
+  </Itf>
+</TcPlcObject>

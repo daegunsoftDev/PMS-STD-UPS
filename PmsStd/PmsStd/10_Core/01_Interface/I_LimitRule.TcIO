@@ -11,7 +11,7 @@
     <Method Name="M_Evaluate" Id="{52682d66-04cd-4425-827f-c4a657b815a7}">
       <Declaration><![CDATA[METHOD M_Evaluate : ST_LimitOut
 VAR_INPUT
-	i_stView	: ST_GroupView;
+	i_stView	: ST_PccView;
 END_VAR]]></Declaration>
     </Method>
   </Itf>

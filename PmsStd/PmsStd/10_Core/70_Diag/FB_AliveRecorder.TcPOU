@@ -17,9 +17,7 @@ VAR
 	_tonUpdate		: TON;
 	_nOffSec		: ULINT;
 	_stNowFt		: T_FILETIME;	// 지금 현지 시각 (FILETIME 변환)
-	_nNow			: ULINT;			// 지금 현지 시각 (100 ns). 시작 계산·갱신 모두 이 값 하나만 씀
-	(* 결함 4 (2026-11-03): 전에는 F_GetSystemTime()(UTC)으로 갱신·비교했는데, 재기동 첫 유효 스캔에서 직전 동작과 1 s 안의 값이 나와
-	   꺼져 있던 시간이 0분으로 기록됨 (글자 시각은 맞았음). 글자와 같은 FB_LocalSystemTime 한 곳에서 시각을 얻도록 바꿈 *)
+	_nNow			: ULINT;			// 지금 현지 시각 (100 ns). 시작 계산·갱신 모두 이 값 하나만 씀 (글자 시각과 같은 FB_LocalSystemTime에서 얻음)
 END_VAR]]></Declaration>
     <Implementation>
       <ST><![CDATA[_fbLocal(bEnable := TRUE, dwCycle := 1);

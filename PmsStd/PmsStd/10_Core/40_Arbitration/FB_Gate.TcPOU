@@ -9,25 +9,25 @@ VAR_INPUT
 	i_stManualCmdSet	: ST_ManualCmdSet;	// Manual 지령 거르기 설정 (코어 기본 Manual Gate가 씀. Auto 경로는 연결하지 않음)
 END_VAR
 VAR_IN_OUT CONSTANT
-	iq_astUnitP		: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF ST_Pick;		// 이 경로 FB_Select 결과
-	iq_astUnitQ		: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF ST_Pick;
-	iq_astGrpP		: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF ST_Pick;
-	iq_astGrpQ		: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF ST_Pick;
-	iq_aeOpMode		: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF E_OpMode;
-	iq_astUnit		: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF ST_UnitState;
-	iq_astUnitCfg	: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF ST_UnitCfg;
+	iq_astPcsP		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_Pick;		// 이 경로 FB_Select 결과
+	iq_astPcsQ		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_Pick;
+	iq_astGrpP		: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_Pick;
+	iq_astGrpQ		: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_Pick;
+	iq_aeOpMode		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF E_OpMode;
+	iq_astPcs		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_PcsState;
+	iq_astPcsCfg	: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_PcsCfg;
 END_VAR
 VAR_OUTPUT
 	(* 거른 결과: 성형·분배는 이것을 씀 *)
-	q_astUnitP		: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF ST_Pick;
-	q_astUnitQ		: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF ST_Pick;
-	q_astGrpP		: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF ST_Pick;
-	q_astGrpQ		: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF ST_Pick;
-	q_abNew			: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF BOOL;			// 새 지령을 받아들임 (Manual 경로: 디스패처가 이 스캔에 바로 씀)
+	q_astPcsP		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_Pick;
+	q_astPcsQ		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_Pick;
+	q_astGrpP		: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_Pick;
+	q_astGrpQ		: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_Pick;
+	q_abNew			: ARRAY[1..GVL_PARAM.PCS_COUNT] OF BOOL;			// 새 지령을 받아들임 (Manual 경로: 디스패처가 이 스캔에 바로 씀)
 	(* 진단 *)
-	q_aeRefuse		: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF E_CmdRefuse;		// 마지막으로 무시한 이유 (새 지령을 받아들이면 None)
-	q_anRefuseModule: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF UINT;			// 무시한 지령을 낸 모듈 ID
-	q_abWaitNewCmd	: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF BOOL;			// Manual 유닛: Run 확인 뒤 새 지령이 올 때까지 출력 0
+	q_aeRefuse		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF E_CmdRefuse;		// 마지막으로 무시한 이유 (새 지령을 받아들이면 None)
+	q_anRefuseModule: ARRAY[1..GVL_PARAM.PCS_COUNT] OF UINT;			// 무시한 지령을 낸 모듈 ID
+	q_abWaitNewCmd	: ARRAY[1..GVL_PARAM.PCS_COUNT] OF BOOL;			// Manual PCS: Run 확인 뒤 새 지령이 올 때까지 출력 0
 END_VAR
 VAR
 	_fbAuto		: FB_GateAuto;		// 코어 기본 Auto Gate
@@ -55,21 +55,21 @@ IF _ipUse = 0 THEN
 		_ipUse := _fbAuto;
 	END_IF
 END_IF
-_ipUse.M_Filter(i_stView := stView, iq_astUnitP := iq_astUnitP, iq_astUnitQ := iq_astUnitQ, iq_astGrpP := iq_astGrpP, iq_astGrpQ := iq_astGrpQ,
-	iq_aeOpMode := iq_aeOpMode, iq_astUnit := iq_astUnit, iq_astUnitCfg := iq_astUnitCfg, iq_stOut := _stOut);
+_ipUse.M_Filter(i_stView := stView, iq_astPcsP := iq_astPcsP, iq_astPcsQ := iq_astPcsQ, iq_astGrpP := iq_astGrpP, iq_astGrpQ := iq_astGrpQ,
+	iq_aeOpMode := iq_aeOpMode, iq_astPcs := iq_astPcs, iq_astPcsCfg := iq_astPcsCfg, iq_stOut := _stOut);
 
-// 결과 내기 (다른 경로 유닛 값은 비움: Gate가 잘못 채워도 이 경로 밖으로 새지 않게)
-FOR u := 1 TO GVL_PARAM.UNIT_COUNT DO
+// 결과 내기 (다른 경로 PCS 값은 비움: Gate가 잘못 채워도 이 경로 밖으로 새지 않게)
+FOR u := 1 TO GVL_PARAM.PCS_COUNT DO
 	IF (iq_aeOpMode[u] = E_OpMode.Manual) <> bManualPath THEN
-		_stOut.astUnitP[u]			:= stNone;
-		_stOut.astUnitQ[u]			:= stNone;
+		_stOut.astPcsP[u]			:= stNone;
+		_stOut.astPcsQ[u]			:= stNone;
 		_stOut.abNew[u]				:= FALSE;
 		_stOut.abWaitNewCmd[u]		:= FALSE;
 		_stOut.aeRefuse[u]			:= E_CmdRefuse.None;
 	END_IF
 END_FOR
-q_astUnitP		:= _stOut.astUnitP;
-q_astUnitQ		:= _stOut.astUnitQ;
+q_astPcsP		:= _stOut.astPcsP;
+q_astPcsQ		:= _stOut.astPcsQ;
 q_astGrpP		:= _stOut.astGrpP;
 q_astGrpQ		:= _stOut.astGrpQ;
 q_abNew			:= _stOut.abNew;

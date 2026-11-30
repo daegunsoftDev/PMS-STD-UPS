@@ -17,8 +17,8 @@ VAR_OUTPUT
 	q_asCfgRxTime		: ARRAY[1..GVL_MQTT.CONFIG_TOPIC_COUNT] OF STRING(23);
 	q_anCmdRxCount		: ARRAY[1..GVL_MQTT.COMMAND_TOPIC_COUNT] OF UDINT;	// 새 수신 횟수 (헤더 TimeStamp가 바뀐 메시지)
 	q_anCfgRxCount		: ARRAY[1..GVL_MQTT.CONFIG_TOPIC_COUNT] OF UDINT;
-	q_anCfgRxRecords	: ARRAY[1..GVL_MQTT.CONFIG_TOPIC_COUNT] OF UDINT;	// 토픽별 마지막 새 메시지에서 실제로 받은 레코드 수 [21번 수정 2026-11-09: 추가]
-	q_bConnected		: BOOL;		// 브로커에 접속됨 (FB_IotMqttClient.bConnected) [9번 수정 2026-11-09: 추가]
+	q_anCfgRxRecords	: ARRAY[1..GVL_MQTT.CONFIG_TOPIC_COUNT] OF UDINT;	// 토픽별 마지막 새 메시지에서 실제로 받은 레코드 수
+	q_bConnected		: BOOL;		// 브로커에 접속됨 (FB_IotMqttClient.bConnected)
 END_VAR
 VAR
 	_sSiteId			: STRING;
@@ -68,7 +68,7 @@ END_VAR]]></Declaration>
 END_IF
 
 _fbClient.Execute(_bConnect);
-q_bConnected := _fbClient.bConnected;	// [9번 수정 2026-11-09: 추가]
+q_bConnected := _fbClient.bConnected;	
 
 (* 구독: 모든 토픽이 성공할 때까지 매 스캔 시도. 연결이 끊기면 다시 구독 *)
 IF NOT _fbClient.bConnected THEN

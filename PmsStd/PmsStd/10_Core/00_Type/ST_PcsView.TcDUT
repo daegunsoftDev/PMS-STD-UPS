@@ -1,0 +1,15 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <DUT Name="ST_PcsView" Id="{998242a0-d8f7-47c8-8ac6-7b5392a02736}">
+    <Declaration><![CDATA[TYPE ST_PcsView :		// PCS 하나 기준 값 (FB_PcsView). PCS마다 둔 제어 모드 관리자(FB_CtrlModeMgr.i_nPcs ≠ 0)가 봄
+STRUCT
+	nPcs			: UINT;
+	bAvail			: BOOL;				// 가용 (FB_PcsAvail)
+	stView			: ST_PccView;		// PCS 기준. 정격·가용 한도·출력 = 이 PCS, 배터리 한도·용량 = 연결 버스 값을 버스 가용 PCS 정격 비율로 나눈 몫, SOC = 연결 DC 버스, 접속점(stPcc)·상태 = 소속 그룹 그대로
+	fPccPOut		: REAL;				// kW, 소속 그룹 PCS 출력 합 (실측). 접속점 몫 계산용 (접속점 부하 = 접속점 출력 + 접속점 P)
+	fPccQOut		: REAL;				// kvar
+	fRatingShare	: REAL;				// 0~1, 소속 그룹 가용 P 한도 합 중 이 PCS 몫. 가용이 아니면 0
+END_STRUCT
+END_TYPE]]></Declaration>
+  </DUT>
+</TcPlcObject>

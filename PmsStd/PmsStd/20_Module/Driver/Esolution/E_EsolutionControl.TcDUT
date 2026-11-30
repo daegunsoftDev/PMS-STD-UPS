@@ -7,7 +7,7 @@ TYPE E_EsolutionControl : (
 	SystemContactor := 12,	// 40013 Rack Contactor Control (맵 v1.4 이름): 1이면 랙 8개가 40001과 상관없이 한꺼번에 붙음
 	ChargeContactor := 13,
 	DischargeContactor := 14,
-	ResetSystem := 30	// 40031 Reset System: 1이면 비상차단 해제 (명세 WR-BAT-01 v2.34)
+	ResetSystem := 30	// 40031 Reset System: 1이면 비상차단 해제 (명세 WR-BAT-01)
 ) INT;
 END_TYPE]]></Declaration></DUT>
 </TcPlcObject>

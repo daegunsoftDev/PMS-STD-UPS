@@ -1,0 +1,16 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <DUT Name="ST_CtrlFeedback" Id="{7d810f29-b72a-4d2c-abdd-c18caf1f7b3d}">
+    <Declaration><![CDATA[TYPE ST_CtrlFeedback :		// 알고리즘에 넘기는 지난 스캔 결과 (ST_CtrlModeView.stFb). 적분·기준값을 쓰는 알고리즘이 봄. 값은 관리자가 맡은 범위 기준 (그룹 단위면 그룹, PCS 단위면 그 PCS)
+STRUCT
+	bPHeld		: BOOL;			// 이 알고리즘의 P가 최종으로 나감 (단일 운전이면 늘 TRUE. FALSE면 적분은 멈추고, 다시 쥘 때 fPFinal에서 이어 감)
+	bQHeld		: BOOL;
+	bPFinal		: BOOL;			// 관리자가 낸 최종 P 있음
+	fPFinal		: REAL;			// kW, 관리자가 낸 최종 P (전환 램프 뒤, 보호·제한 전. 실제 출력은 ST_PccView.fPOut)
+	bQFinal		: BOOL;
+	fQFinal		: REAL;			// kvar
+END_STRUCT
+END_TYPE
+]]></Declaration>
+  </DUT>
+</TcPlcObject>

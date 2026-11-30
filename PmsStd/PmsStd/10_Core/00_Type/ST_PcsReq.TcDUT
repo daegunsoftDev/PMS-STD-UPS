@@ -4,7 +4,7 @@
     <Declaration><![CDATA[TYPE ST_PcsReq :		// 지령원의 PCS 상태 요청
 STRUCT
 	eCmd		: E_PcsCmd;		// None = 요청 없음. 새 요청일 때 1스캔만
-	nUnit		: UINT;			// 대상 유닛. 0 = 지령원 대상 그룹 전체
+	nPcs		: UINT;			// 대상 PCS. 0 = 지령원 대상 그룹 전체
 END_STRUCT
 END_TYPE]]></Declaration>
   </DUT>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <POU Name="FB_TestLimitNan" Id="{ca5d6ede-15f4-4033-8d8a-a721bc3b0313}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_TestLimitNan EXTENDS FB_PcsLimit		// 시험용 PCS 제한 모듈: 사용자 한도 + 입력을 켜면 P 상한을 NaN으로 냄 (PRG_TestPcsMode 64~69)
+// 설정 점검(FB_SettingGuard)이 막는 설정 경로를 지나 모듈 결과에서 NaN이 나오는 경우를 만든다. 현장 등록에 넣지 않음
+VAR_INPUT
+	i_bNanP		: BOOL;		// TRUE면 P 제한을 켜고 상한을 NaN으로
+END_VAR
+VAR
+	nNanBits	: DWORD := 16#7FC00000;
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[]]></ST>
+    </Implementation>
+    <Method Name="M_Evaluate" Id="{e0f7b98a-12d5-4675-9dcc-3f80b273dbda}">
+      <Declaration><![CDATA[METHOD M_Evaluate : ST_LimitOut
+VAR_INPUT
+	i_stView	: ST_PcsLimitView;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[M_Evaluate := SUPER^.M_Evaluate(i_stView := i_stView);
+IF i_bNanP THEN
+	M_Evaluate.stP.bActive	:= TRUE;
+	MEMCPY(destAddr := ADR(M_Evaluate.stP.fMax), srcAddr := ADR(nNanBits), n := SIZEOF(nNanBits));	// 비트로 넣음 (대입·비교하지 않음)
+	M_Evaluate.stP.fMin		:= -100.0;
+END_IF]]></ST>
+      </Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

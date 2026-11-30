@@ -1,0 +1,160 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <POU Name="FB_Pcs_Sim" Id="{a2c2e20a-978b-48c3-8cb3-937c2b3eb1ac}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_Pcs_Sim EXTENDS FB_DeviceBase IMPLEMENTS I_Pcs, I_PcsReport		// 가상 PCS (시험용). 보고 레코드는 P·Q 합, 운전·고장 비트, 리모트만 채움
+VAR_INPUT
+	i_tTau			: TIME := T#500MS;	// 출력 응답 시정수
+	i_bForceFault	: BOOL;				// 시험: 전 PCS 고장
+	i_bForceLocal	: BOOL;				// 시험: 로컬 모드 (PMS 제어 불가)
+	i_bForceCommLoss	: BOOL;			// 시험: 통신 끊김 (응답 안 함. i_tCommTimeout 뒤 통신 이상)
+	i_bIgnoreCmd	: BOOL;				// 시험: 상태 명령을 접수하되 상태는 바꾸지 않음 (P/Q 지령은 적용)
+	i_bFaultFlagOnly	: BOOL;			// 시험: 운전 상태는 그대로 두고 고장 표시만 켬 (해제도 이 입력으로 함)
+	i_bForceWriteFail	: BOOL;			// 시험: 쓰기(상태 명령·P/Q 지령)가 실패함. 지령은 적용하지 않고, 잇달아 실패하면 bWriteFail
+END_VAR
+VAR
+	_eState			: E_RunState;
+	_fPSet			: REAL;
+	_fQSet			: REAL;
+	_fbPLag			: FB_Lpf;
+	_fbQLag			: FB_Lpf;
+	_stPcs			: ST_PcsState;
+	_stReport		: ST_PcsPublish_V1;	// 보고 레코드 (I_PcsReport.Report)
+	_stNoReport		: ST_PcsPublish_V1;
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[]]></ST>
+    </Implementation>
+    <Method Name="M_Cycle" Id="{826d1a94-4d41-4076-ab7e-97dc1b144954}">
+      <Declaration><![CDATA[METHOD M_Cycle
+VAR
+	fPTarget		: REAL;
+	fQTarget		: REAL;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF M_IsReadTime() AND NOT i_bForceCommLoss THEN		// 읽기 주기마다 응답한 것으로 봄 (시험: 통신 끊김이면 응답 안 함)
+	M_MarkAlive();
+END_IF
+M_UpdateComm();
+
+IF _eState = E_RunState.Unknown THEN
+	_eState := E_RunState.Stop;
+END_IF
+IF i_bForceFault THEN
+	_eState := E_RunState.Fault;
+END_IF
+
+// 활성(운전·대기)이면 출력 지령으로 상태를 정함: 지령 0 = 대기, 0이 아니면 운전 (플라스포 방향 0 = 대기와 같게)
+IF _eState = E_RunState.Run OR _eState = E_RunState.Standby THEN
+	IF ABS(_fPSet) > 0.05 OR ABS(_fQSet) > 0.05 THEN
+		_eState := E_RunState.Run;
+	ELSE
+		_eState := E_RunState.Standby;
+	END_IF
+END_IF
+// 운전 중이면 지령을, 아니면 0을 1차 지연으로 따라감
+IF _eState = E_RunState.Run THEN
+	fPTarget := _fPSet;
+	fQTarget := _fQSet;
+ELSE
+	fPTarget := 0;
+	fQTarget := 0;
+END_IF
+_fbPLag(i_fIn := fPTarget, i_tTau := i_tTau);
+_fbQLag(i_fIn := fQTarget, i_tTau := i_tTau);
+
+_stPcs.bComm		:= _bComm;
+_stPcs.eRunState	:= _eState;
+_stPcs.bCtrlReady	:= NOT i_bForceLocal;
+_stPcs.bWriteFail	:= _bWriteFail;
+_stPcs.bFault		:= (_eState = E_RunState.Fault) OR i_bFaultFlagOnly;
+_stPcs.stP.fValue	:= _fbPLag.q_fOut;
+_stPcs.stP.bValid	:= TRUE;
+_stPcs.stQ.fValue	:= _fbQLag.q_fOut;
+_stPcs.stQ.bValid	:= TRUE;
+
+// 보고 레코드 (Status bit0 운전, bit1 고장. 통신이 끊기면 전체 0)
+_stReport := _stNoReport;
+IF _bComm THEN
+	_stReport.RemoteMode := SEL(i_bForceLocal, 1, 0);
+	_stReport.AcActivePower		:= _stReport.AcActivePower + _stPcs.stP.fValue;
+	_stReport.AcReactivePower	:= _stReport.AcReactivePower + _stPcs.stQ.fValue;
+	IF _eState = E_RunState.Run OR _eState = E_RunState.Standby THEN
+		_stReport.Status := _stReport.Status OR 1;
+	END_IF
+	IF _stPcs.bFault THEN
+		_stReport.Status := _stReport.Status OR 2;
+	END_IF
+END_IF]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="M_GetState" Id="{18258824-4ec7-4694-bb88-aa19d637f440}">
+      <Declaration><![CDATA[METHOD M_GetState : ST_PcsState]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[M_GetState := _stPcs;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="M_SetPower" Id="{665334e2-607e-4184-bd92-daac319df9b9}">
+      <Declaration><![CDATA[METHOD M_SetPower : BOOL
+VAR_INPUT
+	i_fP		: REAL;
+	i_fQ		: REAL;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[M_SetPower := TRUE;
+M_MarkWriteResult(i_bOk := NOT i_bForceWriteFail);
+IF i_bForceWriteFail THEN
+	RETURN;		// 시험: 쓰기 실패 (실제 드라이버처럼 받기는 하고 장비에 들어가지 않음)
+END_IF
+_fPSet := i_fP;
+_fQSet := i_fQ;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="M_SetStateCmd" Id="{da488b7f-1a8d-497d-8499-01246726d28b}">
+      <Declaration><![CDATA[METHOD M_SetStateCmd : BOOL
+VAR_INPUT
+	i_stCmd		: ST_PcsCmd;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[M_MarkWriteResult(i_bOk := NOT i_bForceWriteFail);
+IF i_bForceWriteFail THEN
+	M_SetStateCmd := TRUE;
+	RETURN;		// 시험: 쓰기 실패
+END_IF
+
+CASE i_stCmd.eCmd OF
+	E_PcsCmd.Run:
+		IF NOT i_bIgnoreCmd AND _eState <> E_RunState.Fault THEN _eState := E_RunState.Run; END_IF
+
+	E_PcsCmd.Standby:		// 활성 + 출력 0 (플라스포: 106 = 1, 103 = 0, 107 = 0)
+		IF NOT i_bIgnoreCmd AND _eState <> E_RunState.Fault THEN
+			_eState	:= E_RunState.Standby;
+			_fPSet	:= 0.0;
+			_fQSet	:= 0.0;
+		END_IF
+
+	E_PcsCmd.Stop,
+	E_PcsCmd.EStop:
+		IF NOT i_bIgnoreCmd AND _eState <> E_RunState.Fault THEN _eState := E_RunState.Stop; END_IF
+
+	E_PcsCmd.Reset:
+		IF NOT i_bIgnoreCmd AND _eState = E_RunState.Fault AND NOT i_bForceFault THEN _eState := E_RunState.Stop; END_IF
+ELSE
+	RETURN;		// 배터리 명령 등은 PCS가 받지 않음
+END_CASE
+
+M_SetStateCmd := TRUE;]]></ST>
+      </Implementation>
+    </Method>
+    <Property Name="Report" Id="{234cac27-ff94-4104-bfb3-144814a00d49}">
+      <Declaration><![CDATA[PROPERTY Report : ST_PcsPublish_V1		// 보고 레코드 (I_PcsReport)]]></Declaration>
+      <Get Name="Get" Id="{e2dbd4cf-593e-49c3-9f71-b6e20d91ca0a}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[Report := _stReport;]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+  </POU>
+</TcPlcObject>

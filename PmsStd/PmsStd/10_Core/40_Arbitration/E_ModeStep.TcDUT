@@ -7,7 +7,7 @@ TYPE E_ModeStep :
 (
 	Idle		:= 0,	// 전환 없음
 	Zero		:= 1,	// 출력 0, 지연 중
-	WaitStop	:= 2	// Standby 보냄, Run이 아니게 되기를 기다림
+	WaitStop	:= 2	// Run이 아니게 되거나 실측 |P|·|Q|가 0 근처가 되기를 기다림 (명령은 보내지 않음)
 ) INT;
 END_TYPE]]></Declaration>
   </DUT>

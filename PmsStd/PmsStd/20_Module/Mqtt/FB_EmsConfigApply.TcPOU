@@ -1,14 +1,14 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
   <POU Name="FB_EmsConfigApply" Id="{a79a8fda-6ddf-48eb-8178-47c90c53e7a9}" SpecialFunc="None">
-    <Declaration><![CDATA[FUNCTION_BLOCK FB_EmsConfigApply		// EMS config(pcs·bat) → 운영 설정 (PlcTask. MAIN 액션 A_PassEmsCfg가 부름) [9-21 수정 2026-11-04: 추가]
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_EmsConfigApply		// EMS config(pcs·bat) → 운영 설정 (PlcTask. MAIN 액션 A_PassEmsCfg가 부름)
 (* - 입력 i_stCfg는 MAIN이 GVL_IF.g_stEmsCfg에서 일관되게 복사해 넘김. PCS·BMS 칸마다 번호(anPcsSeq·anBatSeq)가 바뀌면 새 레코드
-   - [21번 수정 2026-11-09] is_available = 0인 값은 기본값으로 반영 (원래: 바꾸지 않고 기존 값 유지 → EMS가 한도를 풀 수 없었음)
+   - is_available = 0인 값은 기본값으로 반영 (원래: 바꾸지 않고 기존 값 유지 → EMS가 한도를 풀 수 없었음)
        pcs 충전·방전 한도 0 → 그 방향 정격 (= 제한 없음). 두 방향 모두 0 → 그 PCS 유닛의 사용자 P 한도 끔 (bPEnable FALSE, 값은 ±정격)
        bat SOC 하한 0 → 0 %, 상한 0 → 100 % (감발 폭 fBand·재개 마진은 HMI 설정 그대로)
-   - [UPS 2026-11-10] UPS 현장의 config/bat 레코드는 103.Config BAT UPS_V1 형식 (SocMin·SocMax = REAL, is_available 없음. UPS_MQTT_INTERFACE.md).
+   - UPS 현장의 config/bat 레코드는 103.Config BAT UPS_V1 형식 (SocMin·SocMax = REAL, is_available 없음. UPS_MQTT_INTERFACE.md).
        그래서 bat 값은 받은 BMS(_abBatRx)만 계산에 넣고 항상 '있음'으로 봄. 아직 못 받은 BMS는 기본값(0 %·100 %)과 같아 결과에 영향 없음. pcs 쪽은 STD 그대로
-   - pcs: 충전·방전 전력 한도 (kW) → 사용자 한도 stUnitLimit. 그 PCS의 유닛들에 정격 비율로 나눔, 충전은 fPMin (−). PvMarginRate는 쓰지 않음 (사양 대기)
+   - pcs: 충전·방전 전력 한도 (kW) → 사용자 한도 stPcsLimit (코어 11-26: 유닛 → PCS). 그 PCS에, 충전은 fPMin (−). PvMarginRate는 쓰지 않음 (사양 대기)
    - bat: SOC 최소·최대 (%) → SOC 정책 stSocLimit. 배터리 그룹 전체 한 세트라 받은 BMS 값(기본값 포함) 중 가장 엄격한 값 (하한 = 가장 큰 값, 상한 = 가장 작은 값)
    - 범위 검사를 먼저 하고 통과한 값만 씀 (SOC는 FB_SocLimit.M_CheckSet과 같은 F_SocLimitSetErr). 버리면 q_bRejected (이벤트 로그 '잘못된 설정 값')
    - 쓴 값은 GVL_PERSIST라 재시작 뒤에도 남음. 설정 보호(FB_SettingGuard)가 한 번 더 지킴. 바꾸면 q_bApplied (이벤트 로그 '운영 설정 바뀜')
@@ -17,11 +17,11 @@
 VAR_INPUT
 	i_bValid		: BOOL;			// 이번 스캔에 i_stCfg를 일관되게 복사함
 	i_stCfg			: ST_IfEmsCfg;
-	i_astUnitCfg	: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF ST_UnitCfg;	// 유닛 ← PCS 번호, 정격
+	i_astPcsCfg	: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_PcsCfg;	// PCS 정격 (코어 11-26: 유닛 → PCS)
 END_VAR
 VAR_IN_OUT
 	iq_stSocLimit	: ST_SocLimitSet;	// GVL_PERSIST.g_stModuleSet.stSocLimit
-	iq_stUnitLimit	: ST_UnitLimitSet;	// GVL_PERSIST.g_stModuleSet.stUnitLimit
+	iq_stPcsLimit	: ST_PcsLimitSet;	// GVL_PERSIST.g_stModuleSet.stPcsLimit
 END_VAR
 VAR_OUTPUT
 	q_bApplied		: BOOL;			// 이번 스캔에 설정을 바꿈 (1스캔)
@@ -34,7 +34,7 @@ VAR_OUTPUT
 END_VAR
 VAR CONSTANT
 	MAX_KW			: REAL := 1.0E6;	// kW. 이보다 큰 한도는 이상값
-	SOC_MIN_DEFAULT	: REAL := 0.0;		// %, bat SocMin is_available 0일 때 [21번 수정 2026-11-09: 추가]
+	SOC_MIN_DEFAULT	: REAL := 0.0;		// %, bat SocMin is_available 0일 때
 	SOC_MAX_DEFAULT	: REAL := 100.0;	// %, bat SocMax is_available 0일 때
 END_VAR
 VAR
@@ -45,7 +45,7 @@ VAR
 	_astBatBefore	: ARRAY[1..GVL_PARAM.BMS_COUNT] OF ST_BatConfig_Rx;
 	_abBatRx		: ARRAY[1..GVL_PARAM.BMS_COUNT] OF BOOL;	// [UPS] 그 BMS 레코드를 한 번이라도 받아 둠 (REAL 형식이라 빈 칸을 is_available로 못 가림)
 	_abBatRxBefore	: ARRAY[1..GVL_PARAM.BMS_COUNT] OF BOOL;
-	_stUnit			: ST_UnitLimitSet;
+	_stPcs			: ST_PcsLimitSet;
 	_stSoc			: ST_SocLimitSet;
 	_sErr			: WSTRING(63);
 	p				: UINT;
@@ -71,7 +71,7 @@ END_IF
 _stCfg := i_stCfg;
 
 (* PCS: 충전·방전 전력 한도 → 그 PCS 유닛들의 사용자 한도 (정격 비율) *)
-_stUnit := iq_stUnitLimit;
+_stPcs := iq_stPcsLimit;
 bAny := FALSE;
 FOR p := 1 TO GVL_PARAM.PCS_COUNT DO
 	IF i_stCfg.anPcsSeq[p] <> _anPcsSeq[p] THEN
@@ -81,30 +81,30 @@ FOR p := 1 TO GVL_PARAM.PCS_COUNT DO
 		fCh		:= UDINT_TO_REAL(i_stCfg.astPcs[p].ChargePowerLimit.value);
 		fDis	:= UDINT_TO_REAL(i_stCfg.astPcs[p].DisChargePowerLimit.value);
 		fSum := 0.0;
-		FOR u := 1 TO GVL_PARAM.UNIT_COUNT DO
-			IF i_astUnitCfg[u].nPcs = p AND F_RealOk(i_astUnitCfg[u].fPRated) THEN
-				fSum := fSum + i_astUnitCfg[u].fPRated;
+		FOR u := 1 TO GVL_PARAM.PCS_COUNT DO
+			IF u = p AND F_RealOk(i_astPcsCfg[u].fPRated) THEN
+				fSum := fSum + i_astPcsCfg[u].fPRated;
 			END_IF
 		END_FOR
 		IF (bCh AND fCh > MAX_KW) OR (bDis AND fDis > MAX_KW) THEN
 			M_Reject(F_TxtNum("EMS config pcs 전력 한도 범위 밖: PCS ", p));
 		ELSIF NOT (fSum > 0.0) THEN
-			M_Reject(F_TxtNum("EMS config pcs 유닛 없음(정격 합 0): PCS ", p));
+			M_Reject(F_TxtNum("EMS config pcs PCS 없음(정격 합 0): PCS ", p));
 		ELSE
-			// [21번 수정 2026-11-09: is_available 0인 방향은 정격(제한 없음), 둘 다 0이면 사용자 P 한도 끔.
+			// [21번 수정 is_available 0인 방향은 정격(제한 없음), 둘 다 0이면 사용자 P 한도 끔.
 			//   원래: 둘 다 0이면 아무것도 안 바꿈, 한쪽만 0이면 그 방향은 기존 값 유지 (처음 켤 때만 정격)]
-			FOR u := 1 TO GVL_PARAM.UNIT_COUNT DO
-				IF i_astUnitCfg[u].nPcs = p THEN
-					_stUnit.astUnit[u].bPEnable	:= bCh OR bDis;
+			FOR u := 1 TO GVL_PARAM.PCS_COUNT DO
+				IF u = p THEN
+					_stPcs.astPcs[u].bPEnable	:= bCh OR bDis;
 					IF bDis THEN
-						_stUnit.astUnit[u].fPMax := fDis * MAX(i_astUnitCfg[u].fPRated, 0.0) / fSum;
+						_stPcs.astPcs[u].fPMax := fDis * MAX(i_astPcsCfg[u].fPRated, 0.0) / fSum;
 					ELSE
-						_stUnit.astUnit[u].fPMax := MAX(i_astUnitCfg[u].fPRated, 0.0);
+						_stPcs.astPcs[u].fPMax := MAX(i_astPcsCfg[u].fPRated, 0.0);
 					END_IF
 					IF bCh THEN
-						_stUnit.astUnit[u].fPMin := -(fCh * MAX(i_astUnitCfg[u].fPRated, 0.0) / fSum);
+						_stPcs.astPcs[u].fPMin := -(fCh * MAX(i_astPcsCfg[u].fPRated, 0.0) / fSum);
 					ELSE
-						_stUnit.astUnit[u].fPMin := -MAX(i_astUnitCfg[u].fPRated, 0.0);
+						_stPcs.astPcs[u].fPMin := -MAX(i_astPcsCfg[u].fPRated, 0.0);
 					END_IF
 				END_IF
 			END_FOR
@@ -112,8 +112,8 @@ FOR p := 1 TO GVL_PARAM.PCS_COUNT DO
 		END_IF
 	END_IF
 END_FOR
-IF bAny AND MEMCMP(ADR(_stUnit), ADR(iq_stUnitLimit), SIZEOF(_stUnit)) <> 0 THEN
-	iq_stUnitLimit := _stUnit;
+IF bAny AND MEMCMP(ADR(_stPcs), ADR(iq_stPcsLimit), SIZEOF(_stPcs)) <> 0 THEN
+	iq_stPcsLimit := _stPcs;
 	M_Applied("EMS config: PCS 충·방전 전력 한도");
 END_IF
 
@@ -140,7 +140,7 @@ FOR b := 1 TO GVL_PARAM.BMS_COUNT DO
 	END_IF
 END_FOR
 IF bNewBat THEN
-	// [21번 수정 2026-11-09: is_available 0이면 기본값(하한 0 %, 상한 100 %)으로 보고 가장 엄격한 값을 고름. 기본값은 다른 BMS 값보다 엄격하지 않으므로
+	// [21번 수정 is_available 0이면 기본값(하한 0 %, 상한 100 %)으로 보고 가장 엄격한 값을 고름. 기본값은 다른 BMS 값보다 엄격하지 않으므로
 	//   값을 하나도 안 받은 BMS(빈 칸)는 결과에 영향이 없음. 원래: is_available 0은 계산에서 빼고, 하나도 없으면 기존 값 유지]
 	fMin := SOC_MIN_DEFAULT;
 	fMax := SOC_MAX_DEFAULT;
@@ -192,7 +192,7 @@ q_nApplied	:= q_nApplied + 1;]]></ST>
       <Declaration><![CDATA[METHOD M_BuildEcho		// 실제 설정 → q_stEcho (MAIN이 설정 보호 뒤에 부름)
 VAR_IN_OUT CONSTANT
 	iq_stSocLimit	: ST_SocLimitSet;
-	iq_stUnitLimit	: ST_UnitLimitSet;
+	iq_stPcsLimit	: ST_PcsLimitSet;
 END_VAR
 VAR
 	p			: UINT;
@@ -209,22 +209,22 @@ END_VAR]]></Declaration>
 	bUnit	:= FALSE;
 	fMaxSum	:= 0.0;
 	fMinSum	:= 0.0;
-	FOR u := 1 TO GVL_PARAM.UNIT_COUNT DO
-		IF i_astUnitCfg[u].nPcs = p THEN
+	FOR u := 1 TO GVL_PARAM.PCS_COUNT DO
+		IF u = p THEN
 			bUnit := TRUE;
-			IF iq_stUnitLimit.astUnit[u].bPEnable AND F_RealOk(iq_stUnitLimit.astUnit[u].fPMax) AND F_RealOk(iq_stUnitLimit.astUnit[u].fPMin) THEN
-				fMaxSum := fMaxSum + iq_stUnitLimit.astUnit[u].fPMax;
-				fMinSum := fMinSum + iq_stUnitLimit.astUnit[u].fPMin;
+			IF iq_stPcsLimit.astPcs[u].bPEnable AND F_RealOk(iq_stPcsLimit.astPcs[u].fPMax) AND F_RealOk(iq_stPcsLimit.astPcs[u].fPMin) THEN
+				fMaxSum := fMaxSum + iq_stPcsLimit.astPcs[u].fPMax;
+				fMinSum := fMinSum + iq_stPcsLimit.astPcs[u].fPMin;
 			ELSE
 				bAll := FALSE;
 			END_IF
 		END_IF
 	END_FOR
-	q_stEcho.astPcs[p - 1].DeviceId := UINT_TO_UDINT(p);	// 번호 1부터 [1부터 2026-11-10]
+	q_stEcho.astPcs[p - 1].DeviceId := UINT_TO_UDINT(p);	// 번호 1부터
 	IF bUnit AND bAll THEN
 		q_stEcho.astPcs[p - 1].DisChargePowerLimit.value		:= DINT_TO_UDINT(MAX(F_RealToDint(fMaxSum), 0));
 		q_stEcho.astPcs[p - 1].DisChargePowerLimit.is_available	:= 1;
-		q_stEcho.astPcs[p - 1].ChargePowerLimit.value			:= DINT_TO_UDINT(MAX(F_RealToDint(-fMinSum), 0));
+		q_stEcho.astPcs[p - 1].ChargePowerLimit.value			:= DINT_TO_UDINT(MAX(-F_RealToDint(fMinSum), 0));	// F_RealToDint는 주소로 받아 식(-fMinSum)을 못 넘김 → 결과에 부호
 		q_stEcho.astPcs[p - 1].ChargePowerLimit.is_available		:= 1;
 	ELSE
 		q_stEcho.astPcs[p - 1].DisChargePowerLimit.value		:= 0;
@@ -236,7 +236,7 @@ END_VAR]]></Declaration>
 	q_stEcho.astPcs[p - 1].PvMarginRate.is_available	:= 0;
 END_FOR
 FOR b := 1 TO GVL_PARAM.BMS_COUNT DO
-	q_stEcho.astBat[b - 1].DeviceId					:= UINT_TO_UDINT(b);	// 번호 1부터 [1부터 2026-11-10]
+	q_stEcho.astBat[b - 1].DeviceId					:= UINT_TO_UDINT(b);	// 번호 1부터
 	q_stEcho.astBat[b - 1].SocMin					:= iq_stSocLimit.fSocMin;	// [UPS] REAL 형식 (원래 SocMin.value + is_available 1)
 	q_stEcho.astBat[b - 1].SocMax					:= iq_stSocLimit.fSocMax;
 END_FOR]]></ST>

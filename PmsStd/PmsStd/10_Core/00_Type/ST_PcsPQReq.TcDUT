@@ -1,0 +1,14 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <DUT Name="ST_PcsPQReq" Id="{76f58a11-46ed-4305-bebf-b1a40d257e79}">
+    <Declaration><![CDATA[TYPE ST_PcsPQReq :
+STRUCT
+	bPSetActive	: BOOL;
+	fPSet		: REAL;		// kW, PCS 출력
+	bQSetActive	: BOOL;
+	fQSet		: REAL;		// kvar
+	bNew		: BOOL;		// 이 PCS 값이 이번 스캔에 새로 들어옴 (같은 값을 다시 보내도). Manual은 PCS마다 마지막 새 값을 따름 (FB_Select)
+END_STRUCT
+END_TYPE]]></Declaration>
+  </DUT>
+</TcPlcObject>

@@ -1,36 +1,38 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
   <POU Name="FB_Select" Id="{bd7405eb-bcd1-4f97-98b0-ef9236c86570}" SpecialFunc="None">
-    <Declaration><![CDATA[FUNCTION_BLOCK FB_Select		// 지령원 중에서 유닛별 값과 그룹 값을 고름 (지령원 P·Q 제한은 모두 겹침). Auto 경로·Manual 경로로 나눠 냄 (고르는 규칙은 같음)
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_Select		// 지령원 중에서 PCS별 값과 그룹 값을 고름 (지령원 P·Q 제한은 모두 겹침). Auto 경로·Manual 경로로 나눠 냄 (고르는 규칙은 같음)
 // 이상값을 뺀 후보를 고르기 정책(그룹마다 I_SelectPolicy, 비우면 코어 기본 FB_SelectStd)에 넘김. 정책이 낸 값도 이상값이면 버림
 VAR_IN_OUT
-	iq_aipSelPolicy	: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF I_SelectPolicy;	// 그룹별 고르기 정책 (GVL_SITE.g_aipSelectPolicy)
+	iq_aipSelPolicy	: ARRAY[1..GVL_PARAM.PCC_COUNT] OF I_SelectPolicy;	// 그룹별 고르기 정책 (GVL_SITE.g_aipSelectPolicy)
 END_VAR
 VAR_IN_OUT CONSTANT
 	iq_astSrcOut	: ARRAY[1..GVL_PARAM.SOURCE_COUNT] OF ST_SourceOutput;
 	iq_anSrcModule	: ARRAY[1..GVL_PARAM.SOURCE_COUNT] OF UINT;
 	iq_astReg		: ARRAY[1..GVL_PARAM.SOURCE_COUNT] OF ST_SourceReg;
-	iq_aeOpMode		: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF E_OpMode;
-	iq_astUnitCfg	: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF ST_UnitCfg;
-	iq_astGroupSet	: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF ST_GroupSet;
-	iq_astView		: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF ST_GroupView;	// 그룹 유닛 정격 합 (이상값 한도)
+	iq_aeOpMode		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF E_OpMode;
+	iq_astPcsCfg	: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_PcsCfg;
+	iq_astPccSet	: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_PccSet;
+	iq_astView		: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_PccView;	// 그룹 PCS 정격 합 (이상값 한도)
 	iq_stFilter		: ST_CmdFilterSet;
+	iq_abNewReq		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF BOOL;		// 이번 스캔에 접수된 상태 요청 있음 (FB_StateArbiter, 고르기보다 먼저 접수)
+	iq_aeReq		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF E_PcsCmd;	// 그 요청. 대기·정지·비상정지면 Manual PCS 출력 0
 END_VAR
 VAR_OUTPUT
 	(* Auto 경로 *)
-	q_astAutoUnitP	: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF ST_Pick;		// Auto 유닛의 유닛별 P 값 (kW, 유닛 출력). Manual 유닛은 비활성
-	q_astAutoUnitQ	: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF ST_Pick;
-	q_astAutoGrpP	: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF ST_Pick;		// kW, 접속점 기준
-	q_astAutoGrpQ	: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF ST_Pick;
-	q_astAutoGrpPLim: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF ST_Range;		// Auto 지령원들이 낸 P 제한 (접속점 기준)
+	q_astAutoPcsP	: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_Pick;		// Auto PCS별 P 값 (kW, PCS 출력). Manual PCS는 비활성
+	q_astAutoPcsQ	: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_Pick;
+	q_astAutoGrpP	: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_Pick;		// kW, 접속점 기준
+	q_astAutoGrpQ	: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_Pick;
+	q_astAutoGrpPLim: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_Range;		// Auto 지령원들이 낸 P 제한 (접속점 기준)
 	(* Manual 경로 *)
-	q_astManualUnitP: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF ST_Pick;		// Manual 유닛의 유닛별 P 값. Auto 유닛은 비활성
-	q_astManualUnitQ: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF ST_Pick;
-	q_astManualGrpP	: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF ST_Pick;		// kW, 그룹 값 (그룹의 Manual 유닛에 나눔)
-	q_astManualGrpQ	: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF ST_Pick;
-	q_astManualGrpPLim: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF ST_Range;	// Manual 지령원들이 낸 P 제한
-	q_astAutoGrpQLim: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF ST_Range;		// Auto 지령원들이 낸 Q 제한 (접속점 기준)
-	q_astManualGrpQLim: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF ST_Range;	// Manual 지령원들이 낸 Q 제한
+	q_astManualPcsP: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_Pick;		// Manual PCS별 P 값. Auto PCS는 비활성
+	q_astManualPcsQ: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_Pick;
+	q_astManualGrpP	: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_Pick;		// kW, 그룹 값 (그룹의 Manual PCS에 나눔)
+	q_astManualGrpQ	: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_Pick;
+	q_astManualGrpPLim: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_Range;	// Manual 지령원들이 낸 P 제한
+	q_astAutoGrpQLim: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_Range;		// Auto 지령원들이 낸 Q 제한 (접속점 기준)
+	q_astManualGrpQLim: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_Range;	// Manual 지령원들이 낸 Q 제한
 	(* 이상값으로 무시한 지령원 *)
 	q_abBadValue	: ARRAY[1..GVL_PARAM.SOURCE_COUNT] OF BOOL;		// 이번 스캔에 이상값이 있었음
 	q_afBadValue	: ARRAY[1..GVL_PARAM.SOURCE_COUNT] OF REAL;		// 그 값 (진단용)
@@ -38,7 +40,13 @@ VAR_OUTPUT
 END_VAR
 VAR
 	_fbSelStd		: FB_SelectStd;		// 코어 기본 고르기 정책
-	_aipSelPolicy	: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF I_SelectPolicy;	// 사본 (메서드에서 씀)
+	_aipSelPolicy	: ARRAY[1..GVL_PARAM.PCC_COUNT] OF I_SelectPolicy;	// 사본 (메서드에서 씀)
+	(* Manual PCS별 값: 마지막 명령 *)
+	_anOwner		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF UINT;		// 따르는 지령원 칸 (0 = 없음)
+	_abZero			: ARRAY[1..GVL_PARAM.PCS_COUNT] OF BOOL;		// 마지막 명령이 대기·정지·비상정지: 다음 새 값까지 0
+	_abWasManual	: ARRAY[1..GVL_PARAM.PCS_COUNT] OF BOOL;		// 지난 스캔 Manual
+	_astLastP		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_Pick;	// 지난 스캔 Manual 출력 (따르는 지령원 값이 이상값이면 앞 값 유지)
+	_astLastQ		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_Pick;
 END_VAR
 VAR_TEMP
 	u				: UINT;
@@ -57,63 +65,138 @@ VAR_TEMP
 	stNone			: ST_Pick;
 	fLimP			: REAL;			// 이상값 한도 (0 = 검사 안 함)
 	fLimQ			: REAL;
-	stUnitP			: ST_Pick;		// 이번 유닛에서 고른 값 (운전 모드에 맞는 경로로 보냄)
-	stUnitQ			: ST_Pick;
+	stPcsP			: ST_Pick;		// 이번 PCS에서 고른 값 (운전 모드에 맞는 경로로 보냄)
+	stPcsQ			: ST_Pick;
+	bStopReq		: BOOL;			// 이번 스캔에 이 PCS에 대기·정지·비상정지 접수
+	bUsable			: BOOL;			// 이 지령원을 이 PCS 모드에서 받음
+	nNewSrc			: UINT;			// 이번 스캔에 새 PCS 값을 낸 지령원 (둘 이상이면 등급 높은 것)
+	nNewGrade		: UINT;
 END_VAR]]></Declaration>
     <Implementation>
       <ST><![CDATA[_aipSelPolicy := iq_aipSelPolicy;
 q_anPolicyBad := 0;
-(* 0) 이상값 한도 준비 *)
+(* 0) 이상값 표시 지움 *)
 FOR i := 1 TO GVL_PARAM.SOURCE_COUNT DO
 	q_abBadValue[i] := FALSE;
 END_FOR
 
-(* 1) 유닛별 값: 이 유닛의 운전 모드에 맞는 지령원 후보 (이상값은 뺌) → 정책 (기본: 등급이 가장 높은 것) *)
-FOR u := 1 TO GVL_PARAM.UNIT_COUNT DO
+(* 1) PCS별 값: 이 PCS의 운전 모드에 맞는 지령원 후보 (이상값은 뺌) → 정책 (기본: 등급이 가장 높은 것) *)
+FOR u := 1 TO GVL_PARAM.PCS_COUNT DO
 	stViewP			:= stViewNone;
-	stViewP.nGroup	:= iq_astUnitCfg[u].nGroup;
-	stViewP.nUnit	:= u;
+	stViewP.nPcc	:= iq_astPcsCfg[u].nPcc;
+	stViewP.nPcs	:= u;
 	stViewP.eOpMode	:= iq_aeOpMode[u];
 	stViewQ			:= stViewP;
 	stViewQ.bForQ	:= TRUE;
-	fLimP			:= SEL(iq_stFilter.bBadValue, 0.0, iq_astUnitCfg[u].fPRated * iq_stFilter.fBadFactor);
-	fLimQ			:= SEL(iq_stFilter.bBadValue, 0.0, iq_astUnitCfg[u].fQRated * iq_stFilter.fBadFactor);
+	fLimP			:= SEL(iq_stFilter.bBadValue, 0.0, iq_astPcsCfg[u].fPRated * iq_stFilter.fBadFactor);
+	fLimQ			:= SEL(iq_stFilter.bBadValue, 0.0, iq_astPcsCfg[u].fQRated * iq_stFilter.fBadFactor);
 	FOR i := 1 TO GVL_PARAM.SOURCE_COUNT DO
 		IF iq_astSrcOut[i].bValid
-			AND (iq_astReg[i].nGroup = 0 OR iq_astReg[i].nGroup = iq_astUnitCfg[u].nGroup)
+			AND (iq_astReg[i].nPcc = 0 OR iq_astReg[i].nPcc = iq_astPcsCfg[u].nPcc)
 			AND F_SourceAllowed(iq_astReg[i].ePowerMode, iq_aeOpMode[u]) THEN
-			IF iq_astSrcOut[i].astUnit[u].bPSetActive AND NOT F_CmdOk(iq_astSrcOut[i].astUnit[u].fPSet, fLimP) THEN
+			IF iq_astSrcOut[i].astPcs[u].bPSetActive AND NOT F_CmdOk(iq_astSrcOut[i].astPcs[u].fPSet, fLimP) THEN
 				q_abBadValue[i] := TRUE;
-				q_afBadValue[i] := iq_astSrcOut[i].astUnit[u].fPSet;
-			ELSIF iq_astSrcOut[i].astUnit[u].bPSetActive THEN
-				M_AddCand(stViewP, i, iq_anSrcModule[i], iq_astReg[i].nGrade, iq_astSrcOut[i].astUnit[u].fPSet, iq_astSrcOut[i].bNewSet);
+				q_afBadValue[i] := iq_astSrcOut[i].astPcs[u].fPSet;
+			ELSIF iq_astSrcOut[i].astPcs[u].bPSetActive THEN
+				M_AddCand(stViewP, i, iq_anSrcModule[i], iq_astReg[i].nGrade, iq_astSrcOut[i].astPcs[u].fPSet, iq_astSrcOut[i].bNewSet);
 			END_IF
-			IF iq_astSrcOut[i].astUnit[u].bQSetActive AND NOT F_CmdOk(iq_astSrcOut[i].astUnit[u].fQSet, fLimQ) THEN
+			IF iq_astSrcOut[i].astPcs[u].bQSetActive AND NOT F_CmdOk(iq_astSrcOut[i].astPcs[u].fQSet, fLimQ) THEN
 				q_abBadValue[i] := TRUE;
-				q_afBadValue[i] := iq_astSrcOut[i].astUnit[u].fQSet;
-			ELSIF iq_astSrcOut[i].astUnit[u].bQSetActive THEN
-				M_AddCand(stViewQ, i, iq_anSrcModule[i], iq_astReg[i].nGrade, iq_astSrcOut[i].astUnit[u].fQSet, iq_astSrcOut[i].bNewSet);
+				q_afBadValue[i] := iq_astSrcOut[i].astPcs[u].fQSet;
+			ELSIF iq_astSrcOut[i].astPcs[u].bQSetActive THEN
+				M_AddCand(stViewQ, i, iq_anSrcModule[i], iq_astReg[i].nGrade, iq_astSrcOut[i].astPcs[u].fQSet, iq_astSrcOut[i].bNewSet);
 			END_IF
 		END_IF
 	END_FOR
-	stUnitP := M_Pick(stViewP, fLimP);
-	stUnitQ := M_Pick(stViewQ, fLimQ);
+	stPcsP := M_Pick(stViewP, fLimP);
+	stPcsQ := M_Pick(stViewQ, fLimQ);
 	// 운전 모드에 맞는 경로로
-	q_astAutoUnitP[u]	:= stNone;
-	q_astAutoUnitQ[u]	:= stNone;
-	q_astManualUnitP[u]	:= stNone;
-	q_astManualUnitQ[u]	:= stNone;
+	q_astAutoPcsP[u]	:= stNone;
+	q_astAutoPcsQ[u]	:= stNone;
+	q_astManualPcsP[u]	:= stNone;
+	q_astManualPcsQ[u]	:= stNone;
 	IF iq_aeOpMode[u] = E_OpMode.Manual THEN
-		q_astManualUnitP[u]	:= stUnitP;
-		q_astManualUnitQ[u]	:= stUnitQ;
+		(* Manual: 등급이 아니라 마지막 명령을 따름 (운전원 명령은 들어온 순서대로).
+		   대기·정지·비상정지 = 0 (다음 새 값까지, 다시 오면 다시 씀), 새 PCS 값 = 그 지령원. 같은 스캔이면 정지 쪽 우선, 새 값끼리는 등급 *)
+		IF NOT _abWasManual[u] THEN
+			_anOwner[u]	:= 0;			// Manual로 막 들어옴: 새 명령을 기다림
+			_abZero[u]	:= FALSE;
+		END_IF
+		bStopReq := iq_abNewReq[u]
+			AND (iq_aeReq[u] = E_PcsCmd.Standby OR iq_aeReq[u] = E_PcsCmd.Stop OR iq_aeReq[u] = E_PcsCmd.EStop);
+		nNewSrc		:= 0;
+		nNewGrade	:= 0;
+		FOR i := 1 TO GVL_PARAM.SOURCE_COUNT DO
+			IF iq_astSrcOut[i].bValid
+				AND (iq_astReg[i].nPcc = 0 OR iq_astReg[i].nPcc = iq_astPcsCfg[u].nPcc)
+				AND F_SourceAllowed(iq_astReg[i].ePowerMode, iq_aeOpMode[u])
+				AND iq_astSrcOut[i].astPcs[u].bNew
+				AND (iq_astSrcOut[i].astPcs[u].bPSetActive OR iq_astSrcOut[i].astPcs[u].bQSetActive)
+				AND (NOT iq_astSrcOut[i].astPcs[u].bPSetActive OR F_CmdOk(iq_astSrcOut[i].astPcs[u].fPSet, fLimP))
+				AND (NOT iq_astSrcOut[i].astPcs[u].bQSetActive OR F_CmdOk(iq_astSrcOut[i].astPcs[u].fQSet, fLimQ))
+				AND (nNewSrc = 0 OR iq_astReg[i].nGrade < nNewGrade) THEN
+				nNewSrc		:= i;
+				nNewGrade	:= iq_astReg[i].nGrade;
+			END_IF
+		END_FOR
+		IF bStopReq THEN
+			_anOwner[u]	:= 0;
+			_abZero[u]	:= TRUE;
+		ELSIF nNewSrc > 0 THEN
+			_anOwner[u]	:= nNewSrc;
+			_abZero[u]	:= FALSE;
+		END_IF
+		// 따르던 지령원이 끊기거나 이 모드에서 못 받거나 값을 끄면 놓음 (FB_GateManual이 0을 씀)
+		i := _anOwner[u];
+		IF i >= 1 AND i <= GVL_PARAM.SOURCE_COUNT THEN
+			bUsable := iq_astSrcOut[i].bValid
+				AND (iq_astReg[i].nPcc = 0 OR iq_astReg[i].nPcc = iq_astPcsCfg[u].nPcc)
+				AND F_SourceAllowed(iq_astReg[i].ePowerMode, iq_aeOpMode[u]);
+			IF NOT bUsable OR NOT (iq_astSrcOut[i].astPcs[u].bPSetActive OR iq_astSrcOut[i].astPcs[u].bQSetActive) THEN
+				_anOwner[u] := 0;
+			END_IF
+		ELSE
+			_anOwner[u] := 0;
+		END_IF
+
+		i := _anOwner[u];
+		IF _abZero[u] THEN
+			// 0도 값이 있는 지령이라 그룹 값보다 우선 (그룹 몫에서 빠짐)
+			q_astManualPcsP[u].bActive	:= TRUE;
+			q_astManualPcsP[u].fValue	:= 0.0;
+			q_astManualPcsP[u].bNew		:= bStopReq;
+			q_astManualPcsQ[u]			:= q_astManualPcsP[u];
+		ELSIF i >= 1 THEN
+			IF iq_astSrcOut[i].astPcs[u].bPSetActive AND F_CmdOk(iq_astSrcOut[i].astPcs[u].fPSet, fLimP) THEN
+				q_astManualPcsP[u].bActive	:= TRUE;
+				q_astManualPcsP[u].fValue	:= iq_astSrcOut[i].astPcs[u].fPSet;
+				q_astManualPcsP[u].nModule	:= iq_anSrcModule[i];
+				q_astManualPcsP[u].bNew		:= iq_astSrcOut[i].astPcs[u].bNew;
+			ELSIF iq_astSrcOut[i].astPcs[u].bPSetActive THEN
+				q_astManualPcsP[u]			:= _astLastP[u];	// 이상값: 앞 값 유지 (q_abBadValue에 표시됨)
+				q_astManualPcsP[u].bNew		:= FALSE;
+			END_IF
+			IF iq_astSrcOut[i].astPcs[u].bQSetActive AND F_CmdOk(iq_astSrcOut[i].astPcs[u].fQSet, fLimQ) THEN
+				q_astManualPcsQ[u].bActive	:= TRUE;
+				q_astManualPcsQ[u].fValue	:= iq_astSrcOut[i].astPcs[u].fQSet;
+				q_astManualPcsQ[u].nModule	:= iq_anSrcModule[i];
+				q_astManualPcsQ[u].bNew		:= iq_astSrcOut[i].astPcs[u].bNew;
+			ELSIF iq_astSrcOut[i].astPcs[u].bQSetActive THEN
+				q_astManualPcsQ[u]			:= _astLastQ[u];
+				q_astManualPcsQ[u].bNew		:= FALSE;
+			END_IF
+		END_IF
+		_astLastP[u] := q_astManualPcsP[u];
+		_astLastQ[u] := q_astManualPcsQ[u];
 	ELSE
-		q_astAutoUnitP[u]	:= stUnitP;
-		q_astAutoUnitQ[u]	:= stUnitQ;
+		q_astAutoPcsP[u]	:= stPcsP;
+		q_astAutoPcsQ[u]	:= stPcsQ;
 	END_IF
+	_abWasManual[u] := iq_aeOpMode[u] = E_OpMode.Manual;
 END_FOR
 
 (* 2) 그룹 값: 운전 모드(Auto / Manual)마다 따로 후보를 모아 정책으로 고름 (기본: eSelP·eSelQ). 지령원 P·Q 제한은 모두 모음 *)
-FOR g := 1 TO GVL_PARAM.GROUP_COUNT DO
+FOR g := 1 TO GVL_PARAM.PCC_COUNT DO
 	FOR k := 1 TO 2 DO
 		IF k = 1 THEN
 			eMode := E_OpMode.Auto;
@@ -121,12 +204,12 @@ FOR g := 1 TO GVL_PARAM.GROUP_COUNT DO
 			eMode := E_OpMode.Manual;
 		END_IF
 		stViewP			:= stViewNone;
-		stViewP.nGroup	:= g;
+		stViewP.nPcc	:= g;
 		stViewP.eOpMode	:= eMode;
-		stViewP.eSel	:= iq_astGroupSet[g].eSelP;
+		stViewP.eSel	:= iq_astPccSet[g].eSelP;
 		stViewQ			:= stViewP;
 		stViewQ.bForQ	:= TRUE;
-		stViewQ.eSel	:= iq_astGroupSet[g].eSelQ;
+		stViewQ.eSel	:= iq_astPccSet[g].eSelQ;
 		stRng	:= F_RangeOpen();
 		stQRng	:= F_RangeOpen();
 		fLimP	:= SEL(iq_stFilter.bBadValue, 0.0, iq_astView[g].fPRatedSum * iq_stFilter.fBadFactor);
@@ -134,7 +217,7 @@ FOR g := 1 TO GVL_PARAM.GROUP_COUNT DO
 
 		FOR i := 1 TO GVL_PARAM.SOURCE_COUNT DO
 			IF iq_astSrcOut[i].bValid
-				AND (iq_astReg[i].nGroup = 0 OR iq_astReg[i].nGroup = g)
+				AND (iq_astReg[i].nPcc = 0 OR iq_astReg[i].nPcc = g)
 				AND F_SourceAllowed(iq_astReg[i].ePowerMode, eMode) THEN
 				IF iq_astSrcOut[i].bPSetActive AND NOT F_CmdOk(iq_astSrcOut[i].fPSet, fLimP) THEN
 					q_abBadValue[i] := TRUE;
@@ -148,7 +231,7 @@ FOR g := 1 TO GVL_PARAM.GROUP_COUNT DO
 				ELSIF iq_astSrcOut[i].bQSetActive THEN
 					M_AddCand(stViewQ, i, iq_anSrcModule[i], iq_astReg[i].nGrade, iq_astSrcOut[i].fQSet, iq_astSrcOut[i].bNewSet);
 				END_IF
-				// [결함 13 수정 2026-11-04: 지령원 P·Q 제한값이 숫자가 아니면 이상값으로 보고 그 제한은 안 씀 (범위 계산 비교에서 FPU 예외)]
+				// 지령원 P·Q 제한값이 숫자가 아니면 이상값으로 보고 그 제한은 안 씀 (범위 계산 비교에서 FPU 예외)
 				IF iq_astSrcOut[i].bPLimActive AND NOT (F_RealOk(iq_astSrcOut[i].fPMax) AND F_RealOk(iq_astSrcOut[i].fPMin)) THEN
 					q_abBadValue[i] := TRUE;
 					q_afBadValue[i] := SEL(F_RealOk(iq_astSrcOut[i].fPMax), iq_astSrcOut[i].fPMax, iq_astSrcOut[i].fPMin);
@@ -160,7 +243,7 @@ FOR g := 1 TO GVL_PARAM.GROUP_COUNT DO
 					stLim.nReason	:= 0;
 					stRng := F_RangeAdd(stRng, stLim, iq_anSrcModule[i]);
 				END_IF
-				IF iq_astSrcOut[i].bQLimActive AND NOT (F_RealOk(iq_astSrcOut[i].fQMax) AND F_RealOk(iq_astSrcOut[i].fQMin)) THEN	// [결함 13 수정 2026-11-04]
+				IF iq_astSrcOut[i].bQLimActive AND NOT (F_RealOk(iq_astSrcOut[i].fQMax) AND F_RealOk(iq_astSrcOut[i].fQMin)) THEN
 					q_abBadValue[i] := TRUE;
 					q_afBadValue[i] := SEL(F_RealOk(iq_astSrcOut[i].fQMax), iq_astSrcOut[i].fQMax, iq_astSrcOut[i].fQMin);
 				ELSIF iq_astSrcOut[i].bQLimActive THEN
@@ -224,8 +307,8 @@ END_VAR]]></Declaration>
         <ST><![CDATA[IF i_stView.nCand = 0 THEN
 	RETURN;
 END_IF
-IF i_stView.nGroup >= 1 AND i_stView.nGroup <= GVL_PARAM.GROUP_COUNT AND_THEN _aipSelPolicy[i_stView.nGroup] <> 0 THEN
-	M_Pick := _aipSelPolicy[i_stView.nGroup].M_Select(i_stView := i_stView);
+IF i_stView.nPcc >= 1 AND i_stView.nPcc <= GVL_PARAM.PCC_COUNT AND_THEN _aipSelPolicy[i_stView.nPcc] <> 0 THEN
+	M_Pick := _aipSelPolicy[i_stView.nPcc].M_Select(i_stView := i_stView);
 ELSE
 	M_Pick := _fbSelStd.M_Select(i_stView := i_stView);
 END_IF

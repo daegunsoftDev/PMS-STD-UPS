@@ -3,13 +3,13 @@
   <POU Name="FB_ConfigCheck" Id="{0623a3c7-957b-4047-9b24-052035c95e8d}" SpecialFunc="None">
     <Declaration><![CDATA[FUNCTION_BLOCK FB_ConfigCheck		// 매 스캔 고정 설정(GVL_SITE 구성·모듈 ID)을 점검. 운전 중 바꾸는 설정은 FB_SettingGuard가 되돌리고, 되돌릴 정상값이 없을 때만 여기서 오류. 오류가 있으면 q_bConfigOk = FALSE → 장비 쓰기 전부 차단. 오류 문구(앞 10건)를 내고, 기록은 FB_EventLog
 VAR_IN_OUT CONSTANT
-	iq_astUnitCfg	: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF ST_UnitCfg;
+	iq_astPcsCfg	: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_PcsCfg;
 	iq_astBmsCfg	: ARRAY[1..GVL_PARAM.BMS_COUNT] OF ST_BmsCfg;
-	iq_astGroupCfg	: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF ST_GroupCfg;
+	iq_astPccCfg	: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_PccCfg;
 	iq_astPointCfg	: ARRAY[1..GVL_PARAM.POINT_COUNT] OF ST_PointCfg;
 END_VAR
 VAR_IN_OUT CONSTANT
-	iq_abUnitInstalled	: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF BOOL;	// FB_ModuleList: 미설치 유닛은 정격 점검에서 뺌
+	iq_abPcsInstalled	: ARRAY[1..GVL_PARAM.PCS_COUNT] OF BOOL;	// FB_ModuleList: 미설치 PCS는 정격 점검에서 뺌
 END_VAR
 VAR_INPUT
 	i_bModuleSetTooBig	: BOOL;		// 현장 모듈 설정 묶음이 GVL_PARAM.MODULE_SET_BYTES보다 큼 (바로 저장·되돌리기 안 됨)
@@ -20,7 +20,7 @@ VAR_INPUT
 END_VAR
 VAR_IN_OUT
 	iq_aipModule	: ARRAY[1..GVL_PARAM.MODULE_MAX] OF I_Module;	// 등록된 모듈 전부 (FB_ModuleList): 모듈 ID 겹침·0 점검
-	iq_aipCtrlMode	: ARRAY[1..GVL_PARAM.CTRL_MODE_COUNT] OF I_ControlMode;	// 제어 모드 (GVL_SITE.g_aipCtrlMode1). 모듈 목록에 없어 따로 점검 [2번 수정 2026-11-09: 추가]
+	iq_aipCtrlMode	: ARRAY[1..GVL_PARAM.CTRL_MODE_COUNT] OF I_ControlMode;	// 제어 알고리즘 (GVL_SITE.g_aipCtrlMode1). 모듈 목록에 없어 따로 점검
 END_VAR
 VAR_OUTPUT
 	q_bConfigOk		: BOOL;			// 설정 오류 없음. FALSE면 디스패처·보조 출력·시퀀서 명령을 막음
@@ -46,24 +46,17 @@ FOR k := 1 TO 10 DO
 END_FOR
 
 
-FOR i := 1 TO GVL_PARAM.UNIT_COUNT DO
-	IF iq_astUnitCfg[i].nPcs < 1 OR iq_astUnitCfg[i].nPcs > GVL_PARAM.PCS_COUNT THEN M_AddConfigError(F_TxtNum("UNIT_CFG nPcs 범위 밖: 유닛 ", i)); END_IF
-	IF iq_astUnitCfg[i].nSub < 1 OR iq_astUnitCfg[i].nSub > GVL_PARAM.MAX_SUB THEN M_AddConfigError(F_TxtNum("UNIT_CFG nSub 범위 밖: 유닛 ", i)); END_IF
-	IF iq_astUnitCfg[i].nBatGroup > GVL_PARAM.BAT_COUNT THEN M_AddConfigError(F_TxtNum("UNIT_CFG nBatGroup 범위 밖: 유닛 ", i)); END_IF
-	IF iq_astUnitCfg[i].nGroup < 1 OR iq_astUnitCfg[i].nGroup > GVL_PARAM.GROUP_COUNT THEN M_AddConfigError(F_TxtNum("UNIT_CFG nGroup 범위 밖: 유닛 ", i)); END_IF
-	IF iq_abUnitInstalled[i] AND iq_astUnitCfg[i].fPRated <= 0 THEN		// 미설치 유닛(PCS 칸 빈 것)은 정격을 안 봄
-		 M_AddConfigError(F_TxtNum("UNIT_CFG fPRated 0 이하: 유닛 ", i)); END_IF
-	FOR k := i + 1 TO GVL_PARAM.UNIT_COUNT DO
-		IF iq_astUnitCfg[i].nPcs = iq_astUnitCfg[k].nPcs AND iq_astUnitCfg[i].nSub = iq_astUnitCfg[k].nSub THEN
-			M_AddConfigError(F_TxtNum("UNIT_CFG 같은 PCS·nSub 중복: 유닛 ", k));
-		END_IF
-	END_FOR
+FOR i := 1 TO GVL_PARAM.PCS_COUNT DO
+	IF iq_astPcsCfg[i].nDcBus > GVL_PARAM.DCBUS_COUNT THEN M_AddConfigError(F_TxtNum("PCS_CFG nDcBus 범위 밖: PCS ", i)); END_IF
+	IF iq_astPcsCfg[i].nPcc < 1 OR iq_astPcsCfg[i].nPcc > GVL_PARAM.PCC_COUNT THEN M_AddConfigError(F_TxtNum("PCS_CFG nPcc 범위 밖: PCS ", i)); END_IF
+	IF iq_abPcsInstalled[i] AND iq_astPcsCfg[i].fPRated <= 0 THEN		// 미설치 PCS(PCS 칸 빈 것)은 정격을 안 봄
+		 M_AddConfigError(F_TxtNum("PCS_CFG fPRated 0 이하: PCS ", i)); END_IF
 END_FOR
 FOR i := 1 TO GVL_PARAM.BMS_COUNT DO
-	IF iq_astBmsCfg[i].nBatGroup < 1 OR iq_astBmsCfg[i].nBatGroup > GVL_PARAM.BAT_COUNT THEN M_AddConfigError(F_TxtNum("BMS_CFG nBatGroup 범위 밖: BMS ", i)); END_IF
+	IF iq_astBmsCfg[i].nDcBus < 1 OR iq_astBmsCfg[i].nDcBus > GVL_PARAM.DCBUS_COUNT THEN M_AddConfigError(F_TxtNum("BMS_CFG nDcBus 범위 밖: BMS ", i)); END_IF
 END_FOR
-FOR i := 1 TO GVL_PARAM.GROUP_COUNT DO
-	IF iq_astGroupCfg[i].nPccPoint > GVL_PARAM.POINT_COUNT THEN M_AddConfigError(F_TxtNum("GROUP_CFG nPccPoint 범위 밖: 그룹 ", i)); END_IF
+FOR i := 1 TO GVL_PARAM.PCC_COUNT DO
+	IF iq_astPccCfg[i].nPoint > GVL_PARAM.POINT_COUNT THEN M_AddConfigError(F_TxtNum("PCC_CFG nPoint 범위 밖: 그룹 ", i)); END_IF
 END_FOR
 FOR i := 1 TO GVL_PARAM.POINT_COUNT DO
 	FOR k := 1 TO GVL_PARAM.POINT_TERM_MAX DO
@@ -91,7 +84,7 @@ FOR i := 1 TO n DO
 		END_IF
 	END_FOR
 END_FOR
-// [2번 수정 2026-11-09: 추가] 제어 모드 ID: 0 (코어 예약), 제어 모드끼리 겹침, 등록 모듈과 겹침. 제어 모드는 지령원(관리자) 안의 부품이라 FB_ModuleList에 없어 원래 점검하지 않았음
+// 제어 모드 ID: 0 (코어 예약), 제어 모드끼리 겹침, 등록 모듈과 겹침. 제어 모드는 지령원(관리자) 안의 부품이라 FB_ModuleList에 없어 따로 점검
 FOR i := 1 TO GVL_PARAM.CTRL_MODE_COUNT DO
 	anModeId[i] := 0;
 	IF iq_aipCtrlMode[i] <> 0 THEN

@@ -14,6 +14,9 @@ VAR_INPUT
 	i_astDeviceTable	: ARRAY[1..GVL_MQTT.DEVICE_TOPIC_COUNT] OF ST_MqttPubEntry;	// 장치 토픽 표 (FB_MqttMain.A_InitPublishTable)
 	i_astConfigTable	: ARRAY[1..GVL_MQTT.CONFIG_TOPIC_COUNT] OF ST_MqttPubEntry;	// config echo 토픽 표
 END_VAR
+VAR_OUTPUT
+	q_bConnected		: BOOL;		// 발행 접속이 브로커에 붙어 있음 (FB_IotMqttClient.bConnected). 브로커 끊김 감시용 (명세 RD-MQTT-01)
+END_VAR
 VAR
 	_sSiteId			: STRING;
 	_sClientId			: STRING;
@@ -66,6 +69,7 @@ END_VAR]]></Declaration>
 END_IF
 
 _fbClient.Execute(_bConnect);
+q_bConnected := _fbClient.bConnected;
 
 IF _fbClient.bConnected AND i_bPublish THEN
 	_tonPeriod(IN := TRUE);
@@ -73,22 +77,22 @@ IF _fbClient.bConnected AND i_bPublish THEN
 		_tonPeriod(IN := FALSE);
 		FOR _i := 1 TO GVL_MQTT.DEVICE_TOPIC_COUNT DO
 			IF i_astDeviceTable[_i].nDeviceCount > 0 THEN
-			_bPublished := _fbClient.Publish(sTopic := _asDeviceTopic[_i],
-						pPayload := i_astDeviceTable[_i].pStaging,
-						nPayloadSize := i_astDeviceTable[_i].nStagingSize,
-						eQos := TcIotMqttQos.AtMostOnceDelivery,
-						bRetain := FALSE,
-						bQueue := FALSE);
+				_bPublished := _fbClient.Publish(sTopic := _asDeviceTopic[_i],
+							pPayload := i_astDeviceTable[_i].pStaging,
+							nPayloadSize := i_astDeviceTable[_i].nStagingSize,
+							eQos := TcIotMqttQos.AtMostOnceDelivery,
+							bRetain := FALSE,
+							bQueue := FALSE);
 			END_IF
 		END_FOR
 		FOR _i := 1 TO GVL_MQTT.CONFIG_TOPIC_COUNT DO
 			IF i_astConfigTable[_i].nDeviceCount > 0 THEN
-			_bPublished := _fbClient.Publish(sTopic := _asConfigTopic[_i],
-						pPayload := i_astConfigTable[_i].pStaging,
-						nPayloadSize := i_astConfigTable[_i].nStagingSize,
-						eQos := TcIotMqttQos.AtMostOnceDelivery,
-						bRetain := FALSE,
-						bQueue := FALSE);
+				_bPublished := _fbClient.Publish(sTopic := _asConfigTopic[_i],
+							pPayload := i_astConfigTable[_i].pStaging,
+							nPayloadSize := i_astConfigTable[_i].nStagingSize,
+							eQos := TcIotMqttQos.AtMostOnceDelivery,
+							bRetain := FALSE,
+							bQueue := FALSE);
 			END_IF
 		END_FOR
 	END_IF

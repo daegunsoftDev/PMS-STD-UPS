@@ -1516,6 +1516,16 @@
 				<Hide GUID="{3A2032AE-A209-430B-A964-F99ED76A8510}"/>
 				<Hide GUID="{909DFF81-538C-4951-AF5B-DAF9B853D6BF}"/>
 			</Hides>
+			<EventId>
+				<Name Id="13">CtrlModeHolder</Name>
+				<DisplayName TxtId=""><![CDATA[{0} 통합 운전 출력: P {1}→{2}, Q {3}→{4}]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="12">CtrlModeWarn</Name>
+				<DisplayName TxtId=""><![CDATA[제어 모드 {0}: {1} 설정 경고 - {2}]]></DisplayName>
+				<Severity>Warning</Severity>
+			</EventId>
 		</DataType>
 		<DataType>
 			<Name GUID="{FF7843C5-2B89-4D1D-866B-D4BEBE8FA9E0}" PersistentType="true">PmsOutput</Name>
@@ -1552,7 +1562,7 @@
 			</EventId>
 			<EventId>
 				<Name Id="7">BrokerLost</Name>
-				<DisplayName TxtId=""><![CDATA[MQTT 브로커 끊김: {0} ({1} 넘게 접속 안 됨) - Auto 유닛을 Manual로 바꿈]]></DisplayName>
+				<DisplayName TxtId=""><![CDATA[MQTT 브로커 끊김: {0} ({1} 넘게 접속 안 됨)]]></DisplayName>
 				<Severity>Warning</Severity>
 			</EventId>
 			<Hides>
@@ -1560,6 +1570,11 @@
 				<Hide GUID="{0A19D6EA-E6E8-4C43-8FC2-519DB732A9E4}"/>
 				<Hide GUID="{43376233-27CF-4D7C-9C5F-8015E0198759}"/>
 			</Hides>
+			<EventId>
+				<Name Id="8">LimitBadValue</Name>
+				<DisplayName TxtId=""><![CDATA[제한값 이상(NaN·무한대): {0} (모듈 {1}, {2}) - 그 제한은 안 씀]]></DisplayName>
+				<Severity>Warning</Severity>
+			</EventId>
 		</DataType>
 		<DataType>
 			<Name GUID="{DB94A6C2-7214-4957-B058-4C623720DA47}" PersistentType="true">PmsSystem</Name>
@@ -1816,19 +1831,9 @@
 				<Severity>Info</Severity>
 			</EventId>
 			<EventId>
-				<Name Id="3">AckPending</Name>
-				<DisplayName TxtId=""><![CDATA[UPS {0} Fault 원인 해소, 운영자 확인 대기: {1}]]></DisplayName>
-				<Severity>Warning</Severity>
-			</EventId>
-			<EventId>
 				<Name Id="4">CommLost</Name>
 				<DisplayName TxtId=""><![CDATA[{1} {0} 통신장애 - 끊긴 동안 사고·고장 판정은 마지막 값 유지]]></DisplayName>
 				<Severity>Warning</Severity>
-			</EventId>
-			<EventId>
-				<Name Id="5">FaultAck</Name>
-				<DisplayName TxtId=""><![CDATA[UPS {0} Fault 확인: 내림 {1} / 남음 {2}]]></DisplayName>
-				<Severity>Info</Severity>
 			</EventId>
 			<EventId>
 				<Name Id="6">RespCmd</Name>
@@ -1849,6 +1854,16 @@
 				<Name Id="9">BypassBlocked</Name>
 				<DisplayName TxtId=""><![CDATA[UPS {0} 대응: 바이패스 이상으로 바이패스 절체 안 함 - 인버터 유지 (바이패스가 정상이 되면 절체)]]></DisplayName>
 				<Severity>Error</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="10">CfgNotApplied</Name>
+				<DisplayName TxtId=""><![CDATA[UPS {0} 설정 적용 안 됨: {1}]]></DisplayName>
+				<Severity>Warning</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="11">CloseRejected</Name>
+				<DisplayName TxtId=""><![CDATA[UPS {0} 대응 중: EMS BAT {1} 닫기 거절 - 대응이 연 컨택터 (원인이 풀린 뒤 다시 보내면 닫음)]]></DisplayName>
+				<Severity>Warning</Severity>
 			</EventId>
 		</DataType>
 	</DataTypes>
@@ -1883,7 +1898,7 @@
 		</System>
 		<Plc>
 			<Project GUID="{F6DC6991-4D29-4407-8E00-5D3363987721}" Name="PmsStd" PrjFilePath="PmsStd\PmsStd.plcproj" TmcFilePath="PmsStd\PmsStd.tmc" ReloadTmc="true" AmsPort="851" FileArchiveSettings="#x000e" SymbolicMapping="true">
-				<Instance Id="#x08502000" TcSmClass="TComPlcObjDef" KeepUnrestoredLinks="2" TmcPath="PmsStd\PmsStd.tmc" TmcHash="{723FB08A-7795-6E50-E043-A036EC68DD7D}">
+				<Instance Id="#x08502000" TcSmClass="TComPlcObjDef" KeepUnrestoredLinks="2" TmcPath="PmsStd\PmsStd.tmc" TmcHash="{87BB1B3E-45C0-67C4-AF7F-A45F83EFC05E}">
 					<Name>PmsStd Instance</Name>
 					<CLSID ClassFactory="TcPlc30">{08500001-0000-0000-F000-000000000064}</CLSID>
 					<Vars VarGrpType="1">

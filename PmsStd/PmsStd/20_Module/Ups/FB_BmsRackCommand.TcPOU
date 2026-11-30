@@ -1,0 +1,49 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
+  <POU Name="FB_BmsRackCommand" Id="{ef1a87d1-ddd3-4017-8f37-968a442a96e8}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_BmsRackCommand		// BMS 랙 하나 닫기·열기: EMS BAT 명령 11·12 → MAIN BMS 쓰기 중계에 요청
+(* 인터페이스 100.Command BAT CommandType 11 랙 닫기 / 12 랙 열기 (Value = 랙 번호), 명세 WR-BAT-01
+   - 장비에 쓰지 않는다. q_bWriteReq·q_nRack·q_bClose를 MAIN BMS 쓰기 중계가 드라이버 M_SetRack에 넘기고 결과를 돌려준다
+   - 랙 선택표(40001) 계산, 실제 랙 상태 바탕, 랙 번호 범위·마지막 랙 열기 거절은 드라이버(M_SetRack)가 한다 (BadRequest)
+   - 드라이버 결과 처리는 FB_CmdWriteRetry (바쁘면 5초 동안 다시, 그 밖의 거절은 그 결과로 끝)
+   - 사고·고장 대응이 BMS 컨택터 전부 열기를 요구하는 동안 랙 닫기는 거절 (BadRequest, q_bCloseRejected, 명세 SQ-05) *)
+VAR_INPUT
+	i_stCmd			: ST_BatRackCmd;	// EMS 랙 명령 (번호가 바뀌면 새 명령)
+	i_bAccepted		: BOOL;				// 지난 스캔 요청을 드라이버가 받음
+	i_eDriverResult	: E_UpsResult;		// 지난 스캔 드라이버 결과 (넘기지 못했으면 Busy)
+	i_bCloseBlocked	: BOOL;				// 사고·고장 대응이 BMS 컨택터 전부 열기를 요구하는 중 (FB_UpsSafetyResponse.q_wNeeded b1)
+END_VAR
+VAR_OUTPUT
+	q_bWriteReq		: BOOL;				// 드라이버에 쓰기 요청 중
+	q_nRack			: UINT;				// 랙 번호 (1부터)
+	q_bClose		: BOOL;				// TRUE = 닫기, FALSE = 열기
+	q_eResult		: E_UpsResult;		// 마지막 명령 결과 (None = 처리 중)
+	q_nLastSeq		: UDINT;			// 마지막으로 처리한 명령 번호
+	q_bCloseRejected	: BOOL;			// 이 스캔에 사고·고장 대응 때문에 랙 닫기를 거절함 (1스캔). 기록용
+END_VAR
+VAR
+	_fbWrite		: FB_CmdWriteRetry;
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[q_bCloseRejected := FALSE;
+// 1) 지난 스캔 쓰기 요청의 결과
+_fbWrite(i_bAccepted := i_bAccepted, i_eDriverResult := i_eDriverResult);
+
+// 2) 새 명령 (처리 중인 요청이 있으면 버리고 새 명령으로)
+IF i_stCmd.nSeq <> q_nLastSeq AND i_stCmd.nSeq <> 0 THEN
+	q_nLastSeq := i_stCmd.nSeq;
+	q_nRack := i_stCmd.nRack;
+	q_bClose := i_stCmd.bClose;
+	_fbWrite.M_Start();
+	IF q_bClose AND i_bCloseBlocked THEN
+		_fbWrite.M_Reject(i_eResult := E_UpsResult.BadRequest);
+		q_bCloseRejected := TRUE;
+	END_IF
+END_IF
+q_bWriteReq := _fbWrite.q_bReq;
+q_eResult := _fbWrite.q_eResult;
+]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

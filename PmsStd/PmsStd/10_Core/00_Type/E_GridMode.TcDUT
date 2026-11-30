@@ -3,7 +3,7 @@
   <DUT Name="E_GridMode" Id="{774cf249-6145-4064-a838-0dc06e1e7ece}">
     <Declaration><![CDATA[{attribute 'qualified_only'}
 {attribute 'strict'}
-TYPE E_GridMode :		// PCS 계통 제어 방식 (유닛 속성. Auto/Manual처럼 경로를 가르지 않음)
+TYPE E_GridMode :		// PCS 계통 제어 방식 (PCS 속성. Auto/Manual처럼 경로를 가르지 않음)
 (
 	Unknown		:= 0,	// 모름
 	Gfl			:= 1,	// 계통 추종 (Grid Following, 기본)

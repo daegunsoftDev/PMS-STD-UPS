@@ -4,7 +4,7 @@
     <Declaration><![CDATA[TYPE ST_BatReq :		// 지령원의 배터리 요청
 STRUCT
 	eCmd		: E_BatCmd;		// Close / Open만 씀. None = 요청 없음. 새 요청일 때 1스캔만
-	nBatGroup	: UINT;			// 대상 배터리 그룹. 0 = 전체
+	nBms		: UINT;			// 대상 BMS. 0 = 전체
 END_STRUCT
 END_TYPE]]></Declaration>
   </DUT>

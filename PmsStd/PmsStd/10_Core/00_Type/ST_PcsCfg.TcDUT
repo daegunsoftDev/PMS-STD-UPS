@@ -1,0 +1,14 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <DUT Name="ST_PcsCfg" Id="{0141b6e7-c56a-44ee-8c62-7e3dd1866aa2}">
+    <Declaration><![CDATA[TYPE ST_PcsCfg :
+STRUCT
+	nDcBus	: UINT := 1;		// 연결된 DC 버스. BMS는 BMS_CFG.nDcBus으로 같은 그룹에 속함. 0 = 연결 없음
+	nPcc		: UINT := 1;		// 소속 접속점
+	fPRated		: REAL;				// kW
+	fQRated		: REAL;				// kvar
+	fSRated		: REAL;				// kVA
+END_STRUCT
+END_TYPE]]></Declaration>
+  </DUT>
+</TcPlcObject>

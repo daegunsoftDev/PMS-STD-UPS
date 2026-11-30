@@ -1,57 +1,90 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
   <POU Name="FB_CtrlModeMgr" Id="{8fc273f4-6255-432d-b3fa-20a8b941671f}" SpecialFunc="None">
-    <Declaration><![CDATA[FUNCTION_BLOCK FB_CtrlModeMgr EXTENDS FB_SourceBase		// 제어 모드 관리자: 등록한 제어 모드(I_ControlMode) 중 하나만 켜고 전환을 맡음. 코어에는 지령원 하나로 보임
-// 등록: GVL_SITE.g_aipSource 한 칸 + GVL_PERSIST.g_astSourceReg 같은 칸 (ePowerMode := Auto → Auto 유닛에만 적용). 상태 요청(Run·Stop 등)·제한은 내지 않음
-// 요청(i_nModeReq = 모드 칸 번호, 0 = 모드 없음)이 바뀌면: 진입 검사 → 지금 모드 M_Exit → (출력 0 → 지연) → 진입 검사 다시 → 새 모드 M_Enter. 시작한 전환은 끝까지 진행
-// 진입 검사에 걸리면 지금 모드를 그대로 둠. 켜진 모드가 스스로 끝내면(bExitReq) 대체 모드(i_stSet.nFallback)로
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_CtrlModeMgr EXTENDS FB_SourceBase		// 제어 모드 관리자: 등록한 제어 알고리즘(I_ControlMode)을 단일 운전 또는 통합 운전으로 돌리고 출력 하나를 냄. 코어에는 지령원 하나로 보임
+// 등록: GVL_SITE.g_aipSource 한 칸 + GVL_PERSIST.g_astSourceReg 같은 칸 (ePowerMode := Auto → Auto PCS에만 적용). 제한은 내지 않음
+// 요청(i_nModeReq): 0 = 없음 (지령을 내지 않음), 1~CTRL_MODE_COUNT = 그 칸 알고리즘 하나만 (단일 운전), GVL_PARAM.CTRL_COMBINED = 통합 운전
+// 통합 운전: 사용(i_stSet.astAlgo[k].bEnable)하는 알고리즘을 모두 매 스캔 계산. 켜진(M_Detect) 것 중 값을 낸 것에서 우선순위(nGrade)가 가장 높은 것의 값을 그대로 냄
+//   P·Q 축은 따로 고름. 고른 것이 없으면 0을 냄. 상태 요청과 스스로 끝냄(bExitReq)은 출력을 쥔 알고리즘 것만 씀 (스스로 끝낸 것은 사용을 껐다 켤 때까지 쉼)
+// 요청이 바뀌면: 진입 검사 → 지금 운전 끝냄 → (출력 0 → 지연) → 진입 검사 다시 → 새 운전 시작. 시작한 전환은 끝까지 진행
+// 진입 검사에 걸리면 지금 운전을 그대로 둠. 단일 운전 모드가 스스로 끝내면 대체(i_stSet.nFallback)로
 // 처리한 요청값은 다시 처리하지 않음 (거부·스스로 끝남 뒤 저절로 다시 들어가지 않게). 같은 값을 다시 시도하려면 i_bRetry
-// 단위: i_nUnit = 0 → 그룹 하나를 맡음 (그룹 지령 fPSet, 모드는 그룹 값을 봄. 그룹이 2개 이상이면 그룹마다 인스턴스, 등록표 nGroup)
-//       i_nUnit = n → 유닛(PCS) n만 맡음 (유닛별 값 astUnit[n], 모드는 FB_UnitView 유닛 값을 봄). PCS마다 관리자 하나 + 모드 인스턴스 한 세트 + 설정 한 세트
-//       유닛 단위의 접속점 값은 i_stSet.ePccShare (같은 접속점을 여러 유닛이 쓰면 몫으로 나눔). 접속점이 따로면 유닛마다 제어 그룹을 따로 둠 (GVL_SITE.GROUP_CFG)
-// 모드는 FB_ModuleList에 없으므로 설정 점검(M_CheckSet)은 이 FB가 대신 부름
+// 전환 램프: 출력을 내는 쪽(모드·알고리즘)이 바뀌면 지난 최종 값에서 새 값까지 i_stSet.fSwitchRateP·Q로 옮겨 감 (그룹 값만. PCS별 값은 바로)
+//   통합 운전에서 더 높은 순위 알고리즘이 출력을 쥘 때는 램프 없이 바로 (드룹 등 급한 쪽이 늦지 않게). 낮은 쪽으로 넘어가거나 놓을 때·단일 운전 전환은 램프
+// 단위: i_nPcs = 0 → 그룹 하나를 맡음 (그룹 지령 fPSet, 알고리즘은 그룹 값을 봄. 그룹이 2개 이상이면 그룹마다 인스턴스, 등록표 nPcc)
+//       i_nPcs = n → PCS n만 맡음 (PCS별 값 astPcs[n], 알고리즘은 FB_PcsView PCS 값을 봄)
+//       PCS 단위의 접속점 값은 i_stSet.ePccShare (같은 접속점을 여러 PCS가 쓰면 몫으로 나눔)
+// PCS별 값을 내는 알고리즘(bPcsOut): 단일 운전이면 PCS 칸으로, 통합 운전이면 맡은 PCS 합을 그룹 값으로 씀
+// 알고리즘은 FB_ModuleList에 없으므로 설정 점검(M_CheckSet)은 이 FB가 대신 부름
 VAR_INPUT
-	i_aipMode	: ARRAY[1..GVL_PARAM.CTRL_MODE_COUNT] OF I_ControlMode;	// 등록한 제어 모드 (MAIN 액션 A_PassModuleSet이 GVL_SITE.g_aipCtrlModeN을 매 스캔 넘김). 빈 칸 = 0
-	i_stSet		: ST_CtrlModeSet;	// 전환 설정 (A_PassModuleSet이 GVL_PERSIST.g_stModuleSet 칸을 매 스캔 넘김)
-	i_nModeReq	: UINT;				// 요청 모드 칸 번호. 0 = 모드 없음 (지령을 내지 않음)
+	i_aipMode	: ARRAY[1..GVL_PARAM.CTRL_MODE_COUNT] OF I_ControlMode;	// 등록한 알고리즘 (MAIN 액션 A_PassModuleSet이 GVL_SITE.g_aipCtrlModeN을 매 스캔 넘김). 빈 칸 = 0
+	i_stSet		: ST_CtrlModeSet;	// 설정 (A_PassModuleSet이 GVL_PERSIST.g_stModuleSet 칸을 매 스캔 넘김)
+	i_nModeReq	: UINT;				// 요청. 0 = 없음, 칸 번호 = 단일 운전, GVL_PARAM.CTRL_COMBINED = 통합 운전
 	i_bRetry	: BOOL;				// 같은 요청값을 다시 처리 (쓰면 한 번 처리하고 FALSE로 돌아감)
-	i_stTime	: ST_LocalTime;		// 현지 시각 (MAIN 액션 A_PassModuleSet이 매 스캔 넘김). 시간표를 쓰는 모드가 봄
-	i_nUnit		: UINT;				// 0 = 그룹 단위. 1~ = 이 유닛(PCS) 단위. 선언에서 정함 (GVL_SITE)
-	i_pUnitView	: POINTER TO ARRAY[1..GVL_PARAM.UNIT_COUNT] OF ST_UnitView;	// 유닛 단위일 때: MAIN.fbUnitView.q_astView 주소 (A_PassModuleSet이 매 스캔 넘김). 0 = 연결 안 됨
+	i_stTime	: ST_LocalTime;		// 현지 시각 (MAIN 액션 A_PassModuleSet이 매 스캔 넘김). 시간표를 쓰는 알고리즘이 봄
+	i_nPcs		: UINT;				// 0 = 그룹 단위. 1~ = 이 PCS 단위. 선언에서 정함 (GVL_SITE)
+	i_pPcsView	: POINTER TO ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_PcsView;	// PCS 단위일 때: MAIN.fbPcsView.q_astView 주소 (A_PassModuleSet이 매 스캔 넘김). 0 = 연결 안 됨
 END_VAR
 VAR_OUTPUT
-	q_nActive		: UINT;					// 켜진 모드 칸 번호. 0 = 없음 (전환 중에도 0)
-	q_sActive		: STRING(31);			// 켜진 모드 이름 (ModuleName)
+	q_nActive		: UINT;					// 지금 운전: 0 = 없음 (전환 중에도 0), 칸 번호 = 단일 운전, CTRL_COMBINED = 통합 운전
+	q_sActive		: STRING(31);			// 단일 운전 모드 이름 (ModuleName). 통합 운전이면 'Combined'
 	q_eStep			: E_CtrlModeStep;		// 관리자 단계
-	q_nTarget		: UINT;					// 전환 중 목표 칸 번호 (Leaving일 때만, 0 = 모드 없음으로 가는 중)
+	q_nTarget		: UINT;					// 전환 중 목표 요청값 (Leaving일 때만, 0 = 없음으로 가는 중)
 	q_eRefuse		: E_CtrlModeRefuse;		// 마지막으로 처리한 요청의 결과 (None = 접수)
 	q_nRefuseReason	: UINT;					// NotReady일 때 그 모드의 이유 코드 (M_ModeReasonText)
-	q_nExitSlot		: UINT;					// 마지막으로 스스로 끝낸 모드 칸 번호
+	q_nExitSlot		: UINT;					// 마지막으로 스스로 끝낸 알고리즘 칸 번호
 	q_nExitReason	: UINT;					// 그 이유 코드 (M_ModeReasonText)
-	q_bChanged		: BOOL;					// 켜진 모드가 바뀐 스캔 (1스캔, 기록용)
-	q_bRefusedNow	: BOOL;					// 이번 스캔에 요청을 거부함 (1스캔, 기록용). 칸 q_nRefuseSlot, 결과 q_eRefuse·q_nRefuseReason [7번 수정 2026-11-09: 추가]
-	q_nRefuseSlot	: UINT;					// 마지막으로 거부한 요청 칸 번호
-	q_bExitedNow	: BOOL;					// 이번 스캔에 켜진 모드가 스스로 끝남 (1스캔, 기록용). 칸 q_nExitSlot, 이유 q_nExitReason [7번 수정 2026-11-09: 추가]
-	q_fPccP			: REAL;					// kW, 모드가 본 접속점 P (공급 +). 유닛 단위면 ePccShare를 적용한 값
+	q_bChanged		: BOOL;					// 운전이 바뀐 스캔 (1스캔, 기록용)
+	q_bRefusedNow	: BOOL;					// 이번 스캔에 요청을 거부함 (1스캔, 기록용). 요청 q_nRefuseSlot, 결과 q_eRefuse·q_nRefuseReason
+	q_nRefuseSlot	: UINT;					// 마지막으로 거부한 요청값
+	q_bExitedNow	: BOOL;					// 이번 스캔에 알고리즘이 스스로 끝남 (1스캔, 기록용). 칸 q_nExitSlot, 이유 q_nExitReason
+	q_fPccP			: REAL;					// kW, 알고리즘이 본 접속점 P (수전 +). PCS 단위면 ePccShare를 적용한 값
+	q_nPHolder		: UINT;					// 지금 P를 낸 알고리즘 칸 번호. 0 = 없음 (통합 운전에서 고른 것이 없어 0을 낼 때도 0)
+	q_nQHolder		: UINT;
+	q_bHolderChanged	: BOOL;				// 이번 스캔에 P·Q를 낸 알고리즘이 바뀜 (1스캔, 기록용)
+	q_bPRamp		: BOOL;					// P 전환 램프 중
+	q_bQRamp		: BOOL;
+	(* 통합 운전 *)
+	q_abRun			: ARRAY[1..GVL_PARAM.CTRL_MODE_COUNT] OF BOOL;	// 도는 중 (사용 + 진입 검사 통과, 스스로 끝내 쉬는 중 아님)
+	q_anWarn		: ARRAY[1..GVL_PARAM.CTRL_MODE_COUNT] OF UINT;	// 도는 알고리즘(단일 운전 칸 또는 통합 운전 q_abRun)의 설정 경고 코드 (M_Warn, 0 = 없음, 문구 M_ModeReasonText). 로그 알람
+	q_abOn			: ARRAY[1..GVL_PARAM.CTRL_MODE_COUNT] OF BOOL;	// 켜짐 (도는 중 + M_Detect). 값을 내면 출력 후보
+	q_anRefuse		: ARRAY[1..GVL_PARAM.CTRL_MODE_COUNT] OF UINT;	// 사용하는데 진입 검사에 걸린 이유 코드 (0 = 없음, 그 알고리즘의 M_ReasonText)
 END_VAR
 VAR
 	_nHandledReq	: UINT;				// 처리를 끝낸 요청값 (요청이 이것과 다를 때만 새로 처리)
-	_nActive		: UINT;				// 켜진 모드 칸 번호
+	_nActive		: UINT;				// 지금 운전 (0, 칸 번호, CTRL_COMBINED)
 	_nTarget		: UINT;				// 진행 중인 전환의 목표 (끝날 때까지 고정)
-	_bLeaveP		: BOOL;				// 전환 중 P를 0으로 냄 (이전 모드가 P를 내던 경우만)
+	_bLeaveP		: BOOL;				// 전환 중 P를 0으로 냄 (이전 운전이 P를 내던 경우만)
 	_bLeaveQ		: BOOL;				// 전환 중 Q를 0으로 냄
-	_bPrevP			: BOOL;				// 켜진 모드가 지난 스캔에 P를 냄
+	_bPrevP			: BOOL;				// 단일 운전 모드가 지난 스캔에 P를 냄
 	_bPrevQ			: BOOL;
 	_tonZero		: TON;
-	_stModeOut		: ST_CtrlModeOut;	// 켜진 모드의 이번 스캔 결과
-	_stModeView		: ST_CtrlModeView;	// 모드에 넘기는 값 (이번 스캔)
-	(* [16번 수정 2026-11-09: 추가] 유닛별 값을 내는 모드(bUnitOut)의 전환 중 0 *)
-	_bPrevUnitOut	: BOOL;				// 켜진 모드가 지난 스캔에 유닛별 값을 냄
-	_abPrevUnitP	: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF BOOL;
-	_abPrevUnitQ	: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF BOOL;
-	_bLeaveUnit		: BOOL;				// 전환 중 유닛 칸으로 0을 냄 (이전 모드가 유닛별 값을 내던 경우)
-	_abLeaveUnitP	: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF BOOL;
-	_abLeaveUnitQ	: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF BOOL;
+	_stModeOut		: ST_CtrlModeOut;	// 단일 운전 모드의 이번 스캔 결과
+	_stModeView		: ST_CtrlModeView;	// 알고리즘에 넘기는 값 (이번 스캔)
+	_bPrevPcsOut	: BOOL;				// 단일 운전 모드가 지난 스캔에 PCS별 값을 냄
+	_abPrevPcsP	: ARRAY[1..GVL_PARAM.PCS_COUNT] OF BOOL;
+	_abPrevPcsQ	: ARRAY[1..GVL_PARAM.PCS_COUNT] OF BOOL;
+	_bLeavePcs		: BOOL;				// 전환 중 PCS 칸으로 0을 냄 (이전 모드가 PCS별 값을 내던 경우)
+	_abLeavePcsP	: ARRAY[1..GVL_PARAM.PCS_COUNT] OF BOOL;
+	_abLeavePcsQ	: ARRAY[1..GVL_PARAM.PCS_COUNT] OF BOOL;
+	(* 통합 운전 *)
+	_abRun			: ARRAY[1..GVL_PARAM.CTRL_MODE_COUNT] OF BOOL;	// M_Enter 했음
+	_abLocked		: ARRAY[1..GVL_PARAM.CTRL_MODE_COUNT] OF BOOL;	// 스스로 끝냄: 사용을 껐다 켜거나 통합 운전을 다시 시작할 때까지 쉼
+	_astAlgoOut		: ARRAY[1..GVL_PARAM.CTRL_MODE_COUNT] OF ST_CtrlModeOut;	// 알고리즘마다 이번 스캔 결과
+	(* 지난 스캔 (피드백·전환 램프) *)
+	_nPHolder		: UINT;				// P를 낸 알고리즘 칸
+	_nQHolder		: UINT;
+	_nPSrc			: UINT;				// P를 낸 쪽 (전환 램프 판단: 단일 = 칸, 통합 = SRC_COMBINED + 칸, 그 밖 0)
+	_nQSrc			: UINT;
+	_bPFinal		: BOOL;				// 최종 그룹 값
+	_fPFinal		: REAL;
+	_bQFinal		: BOOL;
+	_fQFinal		: REAL;
+	_fPRamp			: REAL;				// 전환 램프 값 (q_bPRamp일 때)
+	_fQRamp			: REAL;
+END_VAR
+VAR CONSTANT
+	SRC_COMBINED	: UINT := 1000;		// 전환 램프용: 통합 운전에서 낸 쪽 번호 (단일 운전 칸 번호와 겹치지 않게)
 END_VAR]]></Declaration>
     <Implementation>
       <ST><![CDATA[]]></ST>
@@ -62,26 +95,42 @@ VAR
 	stNoMode	: ST_CtrlModeOut;
 	stOld		: ST_SourceOutput;	// 지난 스캔 낸 값 (새 지령 판단)
 	bNew		: BOOL;
-	stNoReq		: ST_UnitReq;
+	stNoReq		: ST_PcsPQReq;
+	stNoFb		: ST_CtrlFeedback;
 	k			: UINT;
 	nCode		: UINT;
 	nFallback	: UINT;
 	bOk			: BOOL;
+	bExited		: BOOL;				// 단일 운전 모드가 이번 스캔에 스스로 끝냄
+	stFinal		: ST_CtrlModeOut;	// 이번 스캔 낼 값
+	nPHolder	: UINT;
+	nQHolder	: UINT;
+	nPSrc		: UINT;
+	nQSrc		: UINT;
+	fStep		: REAL;				// 전환 램프 한 스캔 폭
 END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[q_bChanged	:= FALSE;
 q_bRefusedNow	:= FALSE;
 q_bExitedNow	:= FALSE;
-IF i_nUnit = 0 THEN
-	_stModeView.stGroup	:= _stView;		// FB_SourceBase가 이번 스캔 채운 대상 그룹 값
+IF i_nPcs = 0 THEN
+	_stModeView.stPcc	:= _stView;		// FB_SourceBase가 이번 스캔 채운 대상 그룹 값
 ELSE
-	_stModeView.stGroup	:= M_UnitView();	// 이 유닛 값 (접속점은 ePccShare 몫)
+	_stModeView.stPcc	:= M_PcsView();	// 이 PCS 값 (접속점은 ePccShare 몫)
 END_IF
 _stModeView.stTime	:= i_stTime;
-q_fPccP := _stModeView.stGroup.stPcc.stMeas.stP.fValue;
+_stModeView.stFb	:= stNoFb;
+_stModeView.stFb.bPHeld		:= TRUE;		// 단일 운전 모드는 늘 쥠 (통합 운전은 M_AlgoView가 칸마다 채움)
+_stModeView.stFb.bQHeld		:= TRUE;
+_stModeView.stFb.bPFinal	:= _bPFinal;
+_stModeView.stFb.fPFinal	:= _fPFinal;
+_stModeView.stFb.bQFinal	:= _bQFinal;
+_stModeView.stFb.fQFinal	:= _fQFinal;
+q_fPccP := _stModeView.stPcc.stMeter.stMeas.stP.fValue;
 
-// 0) 켜진 모드가 등록에서 빠졌으면 (온라인 변경) 모드 없음으로
+// 0) 켜진 모드가 등록에서 빠졌으면 (온라인 변경) 없음으로
 IF q_eStep = E_CtrlModeStep.Active AND NOT M_Valid(i_nSlot := _nActive) THEN
+	M_StopCombined();
 	_nActive	:= 0;
 	q_eStep		:= E_CtrlModeStep.Idle;
 	q_bChanged	:= TRUE;
@@ -98,14 +147,11 @@ IF q_eStep <> E_CtrlModeStep.Leaving AND (i_nModeReq <> _nHandledReq OR i_bRetry
 			q_nRefuseSlot	:= i_nModeReq;
 			q_bRefusedNow	:= TRUE;
 		ELSE
-			nCode := 0;
-			IF i_nModeReq <> 0 THEN
-				nCode := i_aipMode[i_nModeReq].M_CheckEnter(i_stView := _stModeView);
-			END_IF
+			nCode := M_CheckEnterSlot(i_nSlot := i_nModeReq);
 			IF nCode = 0 THEN
 				M_StartSwitch(i_nTarget := i_nModeReq);
 			ELSE
-				q_eRefuse		:= E_CtrlModeRefuse.NotReady;	// 지금 모드는 그대로
+				q_eRefuse		:= E_CtrlModeRefuse.NotReady;	// 지금 운전은 그대로
 				q_nRefuseReason	:= nCode;
 				q_nRefuseSlot	:= i_nModeReq;
 				q_bRefusedNow	:= TRUE;
@@ -115,13 +161,13 @@ IF q_eStep <> E_CtrlModeStep.Leaving AND (i_nModeReq <> _nHandledReq OR i_bRetry
 	i_bRetry := FALSE;		// 처리한 뒤에만 지움 (전환 중에 온 재시도는 끝난 뒤 처리)
 END_IF
 
-// 2) 전환 중: 0으로 둔 시간이 지나면 진입 검사를 다시 하고 새 모드로 (지연 동안 조건이 바뀌었을 수 있음)
+// 2) 전환 중: 0으로 둔 시간이 지나면 진입 검사를 다시 하고 새 운전으로 (지연 동안 조건이 바뀌었을 수 있음)
 _tonZero(IN := q_eStep = E_CtrlModeStep.Leaving, PT := i_stSet.tZeroDelay);
 IF q_eStep = E_CtrlModeStep.Leaving AND _tonZero.Q THEN
 	bOk := TRUE;
 	IF _nTarget <> 0 THEN
 		IF M_Valid(i_nSlot := _nTarget) THEN
-			nCode := i_aipMode[_nTarget].M_CheckEnter(i_stView := _stModeView);
+			nCode := M_CheckEnterSlot(i_nSlot := _nTarget);
 			IF nCode <> 0 THEN
 				bOk				:= FALSE;
 				q_eRefuse		:= E_CtrlModeRefuse.NotReady;
@@ -144,130 +190,375 @@ IF q_eStep = E_CtrlModeStep.Leaving AND _tonZero.Q THEN
 	END_IF
 END_IF
 
-// 3) 켜진 모드 계산. 스스로 끝내면 대체 모드로
-IF q_eStep = E_CtrlModeStep.Active THEN
+// 3) 계산. 단일 운전 모드가 스스로 끝내면 대체로
+stFinal		:= stNoMode;
+nPHolder	:= 0;
+nQHolder	:= 0;
+nPSrc		:= 0;
+nQSrc		:= 0;
+IF q_eStep = E_CtrlModeStep.Active AND _nActive = GVL_PARAM.CTRL_COMBINED THEN
+	stFinal := M_RunCombined();
+	nPHolder	:= _nPHolder;
+	nQHolder	:= _nQHolder;
+	nPSrc		:= SRC_COMBINED + nPHolder;
+	nQSrc		:= SRC_COMBINED + nQHolder;
+ELSIF q_eStep = E_CtrlModeStep.Active THEN
 	_bPrevP		:= _stModeOut.bPSetActive;		// 지난 스캔에 내던 쪽 (끝내는 스캔에 지령을 비워도 0으로 둘 수 있게)
 	_bPrevQ		:= _stModeOut.bQSetActive;
-	_bPrevUnitOut	:= _stModeOut.bUnitOut;
-	FOR k := 1 TO GVL_PARAM.UNIT_COUNT DO
-		_abPrevUnitP[k]	:= _stModeOut.bUnitOut AND _stModeOut.astUnit[k].bPSetActive;
-		_abPrevUnitQ[k]	:= _stModeOut.bUnitOut AND _stModeOut.astUnit[k].bQSetActive;
+	_bPrevPcsOut	:= _stModeOut.bPcsOut;
+	FOR k := 1 TO GVL_PARAM.PCS_COUNT DO
+		_abPrevPcsP[k]	:= _stModeOut.bPcsOut AND _stModeOut.astPcs[k].bPSetActive;
+		_abPrevPcsQ[k]	:= _stModeOut.bPcsOut AND _stModeOut.astPcs[k].bQSetActive;
 	END_FOR
 	_stModeOut	:= i_aipMode[_nActive].M_Calc(i_stView := _stModeView);
-	IF _stModeOut.bExitReq THEN
+	bExited		:= _stModeOut.bExitReq;
+	IF bExited THEN
 		q_nExitSlot		:= _nActive;
 		q_nExitReason	:= _stModeOut.nReason;
 		q_bExitedNow	:= TRUE;
 		nFallback		:= 0;
 		IF i_stSet.nFallback <> _nActive AND M_Valid(i_nSlot := i_stSet.nFallback) THEN
-			IF i_aipMode[i_stSet.nFallback].M_CheckEnter(i_stView := _stModeView) = 0 THEN
+			IF M_CheckEnterSlot(i_nSlot := i_stSet.nFallback) = 0 THEN
 				nFallback := i_stSet.nFallback;
 			END_IF
 		END_IF
 		M_StartSwitch(i_nTarget := nFallback);
-		// 대체 모드로 바로 들어갔으면 이번 스캔 값을 냄 (그 모드의 bExitReq는 다음 스캔에 봄)
-		IF q_eStep = E_CtrlModeStep.Active THEN
+	END_IF
+	IF q_eStep = E_CtrlModeStep.Active AND _nActive = GVL_PARAM.CTRL_COMBINED THEN
+		stFinal := M_RunCombined();		// 대체가 통합 운전이면 이번 스캔부터
+		nPHolder	:= _nPHolder;
+		nQHolder	:= _nQHolder;
+		nPSrc		:= SRC_COMBINED + nPHolder;
+		nQSrc		:= SRC_COMBINED + nQHolder;
+	ELSIF q_eStep = E_CtrlModeStep.Active THEN
+		IF bExited THEN		// 대체 모드로 바로 들어갔으면 그 모드 값 (그 모드의 bExitReq는 다음 스캔에 봄)
 			_stModeOut := i_aipMode[_nActive].M_Calc(i_stView := _stModeView);
 		END_IF
+		stFinal := _stModeOut;
+		nPHolder	:= _nActive;
+		nQHolder	:= _nActive;
+		nPSrc		:= _nActive;
+		nQSrc		:= _nActive;
 	END_IF
-ELSIF q_eStep = E_CtrlModeStep.Idle THEN
+END_IF
+IF q_eStep = E_CtrlModeStep.Idle THEN
 	_stModeOut	:= stNoMode;
 	_bPrevP		:= FALSE;
 	_bPrevQ		:= FALSE;
-	_bPrevUnitOut	:= FALSE;
-	FOR k := 1 TO GVL_PARAM.UNIT_COUNT DO
-		_abPrevUnitP[k]	:= FALSE;
-		_abPrevUnitQ[k]	:= FALSE;
+	_bPrevPcsOut	:= FALSE;
+	FOR k := 1 TO GVL_PARAM.PCS_COUNT DO
+		_abPrevPcsP[k]	:= FALSE;
+		_abPrevPcsQ[k]	:= FALSE;
 	END_FOR
+ELSIF q_eStep = E_CtrlModeStep.Leaving THEN
+	// 이전 운전이 내던 쪽만 0을 냄 (비우면 그 사이 등급이 낮은 지령원 값이 들어옴)
+	stFinal.bPcsOut := _bLeavePcs;
+	IF _bLeavePcs THEN
+		FOR k := 1 TO GVL_PARAM.PCS_COUNT DO
+			stFinal.astPcs[k].bPSetActive	:= _abLeavePcsP[k];
+			stFinal.astPcs[k].bQSetActive	:= _abLeavePcsQ[k];
+		END_FOR
+	ELSE
+		stFinal.bPSetActive	:= _bLeaveP;
+		stFinal.bQSetActive	:= _bLeaveQ;
+	END_IF
+END_IF
+IF NOT stFinal.bPSetActive THEN
+	nPHolder := 0;
+END_IF
+IF NOT stFinal.bQSetActive THEN
+	nQHolder := 0;
+END_IF
+IF stFinal.bPcsOut THEN		// PCS별 값이면 그룹 값을 쓰지 않음
+	stFinal.bPSetActive	:= FALSE;
+	stFinal.fPSet		:= 0.0;
+	stFinal.bQSetActive	:= FALSE;
+	stFinal.fQSet		:= 0.0;
+	nPHolder := _nActive;
+	nQHolder := _nActive;
 END_IF
 
-// 4) 출력: P·Q 지령만 (제한·상태 요청은 내지 않음). 그룹 단위 = 그룹 지령, 유닛 단위 = 그 유닛 칸만
-//    [16번 수정 2026-11-09: 모드가 유닛별 값을 내면(bUnitOut, 스탠다드 스케줄) 접속점 그룹 단위에서도 유닛 칸으로 냄 (접속점 그룹 지령은 비움).
-//     유닛 단위면 맡은 유닛 칸만. 원래는 모드의 접속점 그룹 값(fPSet·fQSet)만 냄]
+// 4) 전환 램프 (그룹 값만): 낸 쪽이 바뀐 스캔부터 지난 최종 값에서 새 값까지 설정 속도로. 새 값에 닿거나 새 값이 없어지면 끝
+fStep := i_stSet.fSwitchRateP * F_CycleSec();
+IF NOT stFinal.bPSetActive OR NOT (fStep > 0.0) THEN
+	q_bPRamp := FALSE;
+ELSIF nPSrc <> _nPSrc AND _bPFinal THEN
+	q_bPRamp := NOT M_Outranks(i_nNew := nPSrc, i_nOld := _nPSrc);	// 더 높은 순위가 쥐면 바로 (진행 중 램프도 끝냄)
+	_fPRamp	 := _fPFinal;
+END_IF
+IF q_bPRamp THEN
+	IF ABS(stFinal.fPSet - _fPRamp) <= fStep THEN
+		q_bPRamp := FALSE;		// 닿음: 이번 스캔부터 새 값 그대로
+	ELSE
+		_fPRamp			:= _fPRamp + LIMIT(-fStep, stFinal.fPSet - _fPRamp, fStep);
+		stFinal.fPSet	:= _fPRamp;
+	END_IF
+END_IF
+fStep := i_stSet.fSwitchRateQ * F_CycleSec();
+IF NOT stFinal.bQSetActive OR NOT (fStep > 0.0) THEN
+	q_bQRamp := FALSE;
+ELSIF nQSrc <> _nQSrc AND _bQFinal THEN
+	q_bQRamp := NOT M_Outranks(i_nNew := nQSrc, i_nOld := _nQSrc);
+	_fQRamp	 := _fQFinal;
+END_IF
+IF q_bQRamp THEN
+	IF ABS(stFinal.fQSet - _fQRamp) <= fStep THEN
+		q_bQRamp := FALSE;
+	ELSE
+		_fQRamp			:= _fQRamp + LIMIT(-fStep, stFinal.fQSet - _fQRamp, fStep);
+		stFinal.fQSet	:= _fQRamp;
+	END_IF
+END_IF
+
+// 5) 출력: P·Q 지령 + 상태 요청 (제한은 내지 않음). 그룹 단위 = 그룹 지령 (PCS별 값이면 PCS 칸), PCS 단위 = 그 PCS 칸만
 // 지난 스캔 값 (FB_SourceBase가 끊김·사용 안 함으로 비웠으면 빈 값과 비교 → 다시 켜질 때 새 지령)
 stOld := _stOut;
-// 모두 비우고 맡은 칸만 씀 (i_nUnit을 온라인으로 바꿔도 이전 칸이 남지 않게). 범위 밖이면 아무것도 안 냄 (설정 점검 오류)
+// 모두 비우고 맡은 칸만 씀 (i_nPcs을 온라인으로 바꿔도 이전 칸이 남지 않게). 범위 밖이면 아무것도 안 냄 (설정 점검 오류)
 _stOut.bPSetActive	:= FALSE;
 _stOut.fPSet		:= 0.0;
 _stOut.bQSetActive	:= FALSE;
 _stOut.fQSet		:= 0.0;
-FOR k := 1 TO GVL_PARAM.UNIT_COUNT DO
-	_stOut.astUnit[k] := stNoReq;
+FOR k := 1 TO GVL_PARAM.PCS_COUNT DO
+	_stOut.astPcs[k] := stNoReq;
 END_FOR
-CASE q_eStep OF
-	E_CtrlModeStep.Active:
-		IF _stModeOut.bUnitOut THEN
-			FOR k := 1 TO GVL_PARAM.UNIT_COUNT DO
-				IF i_nUnit = 0 OR i_nUnit = k THEN
-					_stOut.astUnit[k] := _stModeOut.astUnit[k];
-				END_IF
-			END_FOR
-		ELSIF i_nUnit = 0 THEN
-			_stOut.bPSetActive	:= _stModeOut.bPSetActive;
-			_stOut.fPSet		:= _stModeOut.fPSet;
-			_stOut.bQSetActive	:= _stModeOut.bQSetActive;
-			_stOut.fQSet		:= _stModeOut.fQSet;
-		ELSIF i_nUnit <= GVL_PARAM.UNIT_COUNT THEN
-			_stOut.astUnit[i_nUnit].bPSetActive	:= _stModeOut.bPSetActive;
-			_stOut.astUnit[i_nUnit].fPSet		:= _stModeOut.fPSet;
-			_stOut.astUnit[i_nUnit].bQSetActive	:= _stModeOut.bQSetActive;
-			_stOut.astUnit[i_nUnit].fQSet		:= _stModeOut.fQSet;
+IF stFinal.bPcsOut THEN
+	FOR k := 1 TO GVL_PARAM.PCS_COUNT DO
+		IF i_nPcs = 0 OR i_nPcs = k THEN
+			_stOut.astPcs[k] := stFinal.astPcs[k];
 		END_IF
-	E_CtrlModeStep.Leaving:
-		// 이전 모드가 내던 쪽만 0을 냄 (비우면 그 사이 등급이 낮은 지령원 값이 들어옴)
-		IF _bLeaveUnit THEN
-			FOR k := 1 TO GVL_PARAM.UNIT_COUNT DO
-				IF i_nUnit = 0 OR i_nUnit = k THEN
-					_stOut.astUnit[k].bPSetActive	:= _abLeaveUnitP[k];
-					_stOut.astUnit[k].bQSetActive	:= _abLeaveUnitQ[k];
-				END_IF
-			END_FOR
-		ELSIF i_nUnit = 0 THEN
-			_stOut.bPSetActive	:= _bLeaveP;
-			_stOut.bQSetActive	:= _bLeaveQ;
-		ELSIF i_nUnit <= GVL_PARAM.UNIT_COUNT THEN
-			_stOut.astUnit[i_nUnit].bPSetActive	:= _bLeaveP;
-			_stOut.astUnit[i_nUnit].bQSetActive	:= _bLeaveQ;
-		END_IF
-END_CASE
-// [결함 13 수정 2026-11-04: 값 비교를 비트로 (모드 출력이 NaN이어도 여기서 멈추지 않고, 고르기(F_CmdOk)에서 이상값으로 거름)]
+	END_FOR
+END_IF
+IF i_nPcs = 0 THEN
+	_stOut.bPSetActive	:= stFinal.bPSetActive;
+	_stOut.fPSet		:= stFinal.fPSet;
+	_stOut.bQSetActive	:= stFinal.bQSetActive;
+	_stOut.fQSet		:= stFinal.fQSet;
+ELSIF i_nPcs <= GVL_PARAM.PCS_COUNT AND NOT stFinal.bPcsOut THEN
+	_stOut.astPcs[i_nPcs].bPSetActive	:= stFinal.bPSetActive;
+	_stOut.astPcs[i_nPcs].fPSet		:= stFinal.fPSet;
+	_stOut.astPcs[i_nPcs].bQSetActive	:= stFinal.bQSetActive;
+	_stOut.astPcs[i_nPcs].fQSet		:= stFinal.fQSet;
+END_IF
+// 상태 요청 (FB_SourceBase가 매 스캔 비움 → 낸 스캔에만). PCS 단위면 대상을 그 PCS로
+IF i_nPcs <= GVL_PARAM.PCS_COUNT THEN
+	_stOut.stPcsReq := stFinal.stPcsReq;
+	IF i_nPcs <> 0 AND _stOut.stPcsReq.nPcs = 0 THEN
+		_stOut.stPcsReq.nPcs := i_nPcs;
+	END_IF
+END_IF
+// 값 비교는 비트로 (알고리즘 출력이 NaN이어도 여기서 멈추지 않고, 고르기(F_CmdOk)에서 이상값으로 거름)
 bNew := _stOut.bPSetActive <> stOld.bPSetActive OR F_RealChanged(_stOut.fPSet, stOld.fPSet)
 	OR _stOut.bQSetActive <> stOld.bQSetActive OR F_RealChanged(_stOut.fQSet, stOld.fQSet);
-FOR k := 1 TO GVL_PARAM.UNIT_COUNT DO
-	bNew := bNew OR _stOut.astUnit[k].bPSetActive <> stOld.astUnit[k].bPSetActive OR F_RealChanged(_stOut.astUnit[k].fPSet, stOld.astUnit[k].fPSet)
-		OR _stOut.astUnit[k].bQSetActive <> stOld.astUnit[k].bQSetActive OR F_RealChanged(_stOut.astUnit[k].fQSet, stOld.astUnit[k].fQSet);
+FOR k := 1 TO GVL_PARAM.PCS_COUNT DO
+	bNew := bNew OR _stOut.astPcs[k].bPSetActive <> stOld.astPcs[k].bPSetActive OR F_RealChanged(_stOut.astPcs[k].fPSet, stOld.astPcs[k].fPSet)
+		OR _stOut.astPcs[k].bQSetActive <> stOld.astPcs[k].bQSetActive OR F_RealChanged(_stOut.astPcs[k].fQSet, stOld.astPcs[k].fQSet);
 END_FOR
 _stOut.bNewSet := bNew;
 
-// 5) 진단
+// 6) 다음 스캔 피드백
+_nPSrc		:= nPSrc;
+_nQSrc		:= nQSrc;
+_bPFinal	:= stFinal.bPSetActive;
+_fPFinal	:= stFinal.fPSet;
+_bQFinal	:= stFinal.bQSetActive;
+_fQFinal	:= stFinal.fQSet;
+
+// 7) 진단
 q_nActive := _nActive;
 q_sActive := '';
 IF q_eStep = E_CtrlModeStep.Active THEN
-	q_sActive := i_aipMode[_nActive].ModuleName;
+	IF _nActive = GVL_PARAM.CTRL_COMBINED THEN
+		q_sActive := 'Combined';
+	ELSE
+		q_sActive := i_aipMode[_nActive].ModuleName;
+	END_IF
 END_IF
 q_nTarget := 0;
 IF q_eStep = E_CtrlModeStep.Leaving THEN
 	q_nTarget := _nTarget;
 END_IF
+q_bHolderChanged	:= nPHolder <> q_nPHolder OR nQHolder <> q_nQHolder;
+q_nPHolder	:= nPHolder;
+q_nQHolder	:= nQHolder;
+q_abRun		:= _abRun;
+FOR k := 1 TO GVL_PARAM.CTRL_MODE_COUNT DO
+	q_anWarn[k] := 0;
+	IF (_abRun[k] OR _nActive = k) AND_THEN M_Valid(i_nSlot := k) THEN
+		q_anWarn[k] := i_aipMode[k].M_Warn();
+	END_IF
+END_FOR
 
-M_UpdateOutput := TRUE;		// 관리자는 늘 살아 있음 (만료 없음). 모드가 없으면 지령 없음]]></ST>
+M_UpdateOutput := TRUE;		// 관리자는 늘 살아 있음 (만료 없음). 운전이 없으면 지령 없음]]></ST>
       </Implementation>
     </Method>
-    <Method Name="M_UnitView" Id="{ce12cc17-8db6-4648-9a8b-cdde38515406}">
-      <Declaration><![CDATA[METHOD PRIVATE M_UnitView : ST_GroupView		// 유닛 단위: 이 유닛 값 (FB_UnitView)에 접속점 몫을 적용. 연결 안 됐으면 빈 값 (가용 유닛 0 → 모드 진입 안 됨)
+    <Method Name="M_RunCombined" Id="{19a97add-348d-40a8-a7ed-ad34b151908e}">
+      <Declaration><![CDATA[METHOD PRIVATE M_RunCombined : ST_CtrlModeOut		// 통합 운전 한 스캔: 사용하는 알고리즘 시작·멈춤 → 모두 계산 → 축마다 켜진 것 중 우선순위가 가장 높은 값. 고른 것이 없으면 0
 VAR
-	stUv		: ST_UnitView;
-	stNone		: ST_GroupView;
+	k			: UINT;
+	u			: UINT;
+	bWant		: BOOL;
+	nP			: UINT;					// P를 낼 칸 (0 = 없음)
+	nQ			: UINT;
+	stAlgoView	: ST_CtrlModeView;
+	stReq		: ST_PcsReq;
+	stNone		: ST_CtrlModeOut;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// 1) 시작·멈춤: 사용 + 스스로 끝내 쉬는 중 아님 → 진입 검사 통과하면 시작
+FOR k := 1 TO GVL_PARAM.CTRL_MODE_COUNT DO
+	IF NOT M_Valid(i_nSlot := k) THEN
+		// 등록에서 빠짐 (온라인 변경): 부르지 않고 상태만 지움
+		_abRun[k]		:= FALSE;
+		_abLocked[k]	:= FALSE;
+		q_anRefuse[k]	:= 0;
+	ELSE
+		IF NOT i_stSet.astAlgo[k].bEnable THEN
+			_abLocked[k] := FALSE;
+		END_IF
+		bWant := i_stSet.astAlgo[k].bEnable AND NOT _abLocked[k];
+		stAlgoView := M_AlgoView(i_nSlot := k);
+		IF bWant AND NOT _abRun[k] THEN
+			q_anRefuse[k] := i_aipMode[k].M_CheckEnter(i_stView := stAlgoView);	// 걸리면 매 스캔 다시 봄
+			IF q_anRefuse[k] = 0 THEN
+				i_aipMode[k].M_Enter(i_stView := stAlgoView);
+				_abRun[k] := TRUE;
+			END_IF
+		ELSIF NOT bWant THEN
+			q_anRefuse[k] := 0;
+			IF _abRun[k] THEN
+				i_aipMode[k].M_Exit();
+				_abRun[k] := FALSE;
+			END_IF
+		END_IF
+	END_IF
+END_FOR
+
+// 2) 모두 계산 → 켜짐. PCS별 값을 내는 알고리즘은 맡은 PCS 합을 그룹 값으로
+FOR k := 1 TO GVL_PARAM.CTRL_MODE_COUNT DO
+	_astAlgoOut[k] := stNone;
+	q_abOn[k] := FALSE;
+	IF _abRun[k] THEN
+		stAlgoView := M_AlgoView(i_nSlot := k);
+		_astAlgoOut[k] := i_aipMode[k].M_Calc(i_stView := stAlgoView);
+		q_abOn[k] := i_aipMode[k].M_Detect(i_stView := stAlgoView);
+		IF _astAlgoOut[k].bPcsOut THEN
+			_astAlgoOut[k].bPSetActive	:= FALSE;
+			_astAlgoOut[k].fPSet		:= 0.0;
+			_astAlgoOut[k].bQSetActive	:= FALSE;
+			_astAlgoOut[k].fQSet		:= 0.0;
+			FOR u := 1 TO GVL_PARAM.PCS_COUNT DO
+				IF i_nPcs = 0 OR i_nPcs = u THEN
+					IF _astAlgoOut[k].astPcs[u].bPSetActive THEN
+						_astAlgoOut[k].bPSetActive	:= TRUE;
+						_astAlgoOut[k].fPSet		:= _astAlgoOut[k].fPSet + _astAlgoOut[k].astPcs[u].fPSet;
+					END_IF
+					IF _astAlgoOut[k].astPcs[u].bQSetActive THEN
+						_astAlgoOut[k].bQSetActive	:= TRUE;
+						_astAlgoOut[k].fQSet		:= _astAlgoOut[k].fQSet + _astAlgoOut[k].astPcs[u].fQSet;
+					END_IF
+				END_IF
+			END_FOR
+		END_IF
+	END_IF
+END_FOR
+
+// 3) 축마다 고르기: 켜짐 + 값을 냄 중 우선순위 숫자가 가장 작은 것 (같으면 앞 칸)
+nP := 0;
+nQ := 0;
+FOR k := 1 TO GVL_PARAM.CTRL_MODE_COUNT DO
+	IF q_abOn[k] AND _astAlgoOut[k].bPSetActive THEN
+		IF nP = 0 THEN
+			nP := k;
+		ELSIF i_stSet.astAlgo[k].nGrade < i_stSet.astAlgo[nP].nGrade THEN
+			nP := k;
+		END_IF
+	END_IF
+	IF q_abOn[k] AND _astAlgoOut[k].bQSetActive THEN
+		IF nQ = 0 THEN
+			nQ := k;
+		ELSIF i_stSet.astAlgo[k].nGrade < i_stSet.astAlgo[nQ].nGrade THEN
+			nQ := k;
+		END_IF
+	END_IF
+END_FOR
+
+// 4) 결과: 고른 값 그대로, 없으면 0. 상태 요청은 고른 것만 (P·Q가 다르면 정지 쪽 하나)
+M_RunCombined.bPSetActive	:= TRUE;
+M_RunCombined.bQSetActive	:= TRUE;
+IF nP <> 0 THEN
+	M_RunCombined.fPSet := _astAlgoOut[nP].fPSet;
+	stReq := _astAlgoOut[nP].stPcsReq;
+END_IF
+IF nQ <> 0 THEN
+	M_RunCombined.fQSet := _astAlgoOut[nQ].fQSet;
+	IF _astAlgoOut[nQ].stPcsReq.eCmd <> E_PcsCmd.None
+		AND (stReq.eCmd = E_PcsCmd.None OR F_StateRank(_astAlgoOut[nQ].stPcsReq.eCmd) > F_StateRank(stReq.eCmd)) THEN
+		stReq := _astAlgoOut[nQ].stPcsReq;
+	END_IF
+END_IF
+M_RunCombined.stPcsReq := stReq;
+
+// 5) 스스로 끝냄: 고른 것만. 이번 스캔 값은 그대로 쓰고 멈춤 (사용을 껐다 켤 때까지 쉼)
+FOR k := 1 TO GVL_PARAM.CTRL_MODE_COUNT DO
+	IF (k = nP OR k = nQ) AND _astAlgoOut[k].bExitReq THEN
+		i_aipMode[k].M_Exit();
+		_abRun[k]		:= FALSE;
+		_abLocked[k]	:= TRUE;
+		q_nExitSlot		:= k;
+		q_nExitReason	:= _astAlgoOut[k].nReason;
+		q_bExitedNow	:= TRUE;
+	END_IF
+END_FOR
+
+_nPHolder	:= nP;
+_nQHolder	:= nQ;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="M_StopCombined" Id="{2b6b6a76-23e3-4e7b-a293-8ed7b66c3c18}">
+      <Declaration><![CDATA[METHOD PRIVATE M_StopCombined		// 통합 운전 끝: 도는 알고리즘을 모두 멈춤
+VAR
+	k			: UINT;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[FOR k := 1 TO GVL_PARAM.CTRL_MODE_COUNT DO
+	IF _abRun[k] AND M_Valid(i_nSlot := k) THEN
+		i_aipMode[k].M_Exit();
+	END_IF
+	_abRun[k]		:= FALSE;
+	_abLocked[k]	:= FALSE;
+	q_abOn[k]		:= FALSE;
+	q_anRefuse[k]	:= 0;
+END_FOR
+_nPHolder	:= 0;
+_nQHolder	:= 0;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="M_AlgoView" Id="{96ae866a-5259-4a7c-9bd1-53ae850b2567}">
+      <Declaration><![CDATA[METHOD PRIVATE M_AlgoView : ST_CtrlModeView		// 통합 운전에서 알고리즘에 넘기는 값: 그룹 값·시각 + 이 칸 피드백 (지난 스캔 출력을 냈나)
+VAR_INPUT
+	i_nSlot		: UINT;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[M_AlgoView := _stModeView;
+M_AlgoView.stFb.bPHeld	:= _nPHolder = i_nSlot;
+M_AlgoView.stFb.bQHeld	:= _nQHolder = i_nSlot;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="M_PcsView" Id="{ce12cc17-8db6-4648-9a8b-cdde38515406}">
+      <Declaration><![CDATA[METHOD PRIVATE M_PcsView : ST_PccView		// PCS 단위: 이 PCS 값 (FB_PcsView)에 접속점 몫을 적용. 연결 안 됐으면 빈 값 (가용 PCS 0)
+VAR
+	stUv		: ST_PcsView;
+	stNone		: ST_PccView;
 	fShare		: REAL;
 	fLoad		: REAL;
 END_VAR]]></Declaration>
       <Implementation>
-        <ST><![CDATA[M_UnitView := stNone;
-IF i_nUnit < 1 OR i_nUnit > GVL_PARAM.UNIT_COUNT OR i_pUnitView = 0 THEN
+        <ST><![CDATA[M_PcsView := stNone;
+IF i_nPcs < 1 OR i_nPcs > GVL_PARAM.PCS_COUNT OR i_pPcsView = 0 THEN
 	RETURN;		// 설정 점검(M_CheckSet)이 오류로 올림
 END_IF
-stUv		:= i_pUnitView^[i_nUnit];
-M_UnitView	:= stUv.stView;
+stUv		:= i_pPcsView^[i_nPcs];
+M_PcsView	:= stUv.stView;
 IF i_stSet.ePccShare = E_PccShare.Actual THEN
 	RETURN;		// 접속점 실측 그대로
 END_IF
@@ -276,46 +567,52 @@ IF i_stSet.ePccShare = E_PccShare.Fixed THEN
 ELSE
 	fShare := stUv.fRatingShare;
 END_IF
-// 모드는 부하를 '출력 - 접속점 P'로 셈. 이 유닛 몫 부하 = 몫 × (그룹 출력 - 접속점 P)가 되도록 접속점 P = 유닛 출력 - 몫 부하
-IF stUv.stView.stPcc.stMeas.stP.bValid THEN
-	fLoad := stUv.fGroupPOut - stUv.stView.stPcc.stMeas.stP.fValue;
-	M_UnitView.stPcc.stMeas.stP.fValue := stUv.stView.fPOut - fShare * fLoad;
+// 알고리즘은 부하를 '출력 + 접속점 P'로 셈 (접속점 P는 수전 +). 이 PCS 몫 부하 = 몫 × (접속점 출력 + 접속점 P)가 되도록 접속점 P = 몫 부하 - PCS 출력
+IF stUv.stView.stMeter.stMeas.stP.bValid THEN
+	fLoad := stUv.fPccPOut + stUv.stView.stMeter.stMeas.stP.fValue;
+	M_PcsView.stMeter.stMeas.stP.fValue := fShare * fLoad - stUv.stView.fPOut;
 END_IF
-IF stUv.stView.stPcc.stMeas.stQ.bValid THEN
-	fLoad := stUv.fGroupQOut - stUv.stView.stPcc.stMeas.stQ.fValue;
-	M_UnitView.stPcc.stMeas.stQ.fValue := stUv.stView.fQOut - fShare * fLoad;
+IF stUv.stView.stMeter.stMeas.stQ.bValid THEN
+	fLoad := stUv.fPccQOut + stUv.stView.stMeter.stMeas.stQ.fValue;
+	M_PcsView.stMeter.stMeas.stQ.fValue := fShare * fLoad - stUv.stView.fQOut;
 END_IF]]></ST>
       </Implementation>
     </Method>
     <Method Name="M_StartSwitch" Id="{d5f95ceb-2975-4279-abec-35f1e8d01430}">
-      <Declaration><![CDATA[METHOD PRIVATE M_StartSwitch		// 지금 모드를 끝내고 목표로 전환 시작 (0으로 둘 게 있으면 Leaving, 없으면 바로 진입)
+      <Declaration><![CDATA[METHOD PRIVATE M_StartSwitch		// 지금 운전을 끝내고 목표로 전환 시작 (0으로 둘 게 있으면 Leaving, 없으면 바로 시작)
 VAR_INPUT
-	i_nTarget	: UINT;		// 목표 칸 번호. 0 = 모드 없음. 0이 아니면 부르는 쪽이 진입 검사를 마침
+	i_nTarget	: UINT;		// 목표 요청값. 0 = 없음. 0이 아니면 부르는 쪽이 진입 검사를 마침
 END_VAR
 VAR
 	bWasActive	: BOOL;
-	bLeaveAnyUnit	: BOOL;		// 유닛 칸 중 0으로 둘 것이 있음
+	bLeaveAnyPcs	: BOOL;		// PCS 칸 중 0으로 둘 것이 있음
 	k			: UINT;
 END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[bWasActive := q_eStep = E_CtrlModeStep.Active;
-bLeaveAnyUnit := FALSE;
+bLeaveAnyPcs := FALSE;
 IF bWasActive THEN
-	i_aipMode[_nActive].M_Exit();
-	_bLeaveP	:= _stModeOut.bPSetActive OR _bPrevP;		// 이전 모드가 이번·지난 스캔에 내던 쪽
-	_bLeaveQ	:= _stModeOut.bQSetActive OR _bPrevQ;
-	// [16번 수정 2026-11-09: 유닛별 값을 내던 모드면 유닛 칸마다 같은 방식으로]
-	_bLeaveUnit	:= _stModeOut.bUnitOut OR _bPrevUnitOut;
-	FOR k := 1 TO GVL_PARAM.UNIT_COUNT DO
-		_abLeaveUnitP[k]	:= (_stModeOut.bUnitOut AND _stModeOut.astUnit[k].bPSetActive) OR _abPrevUnitP[k];
-		_abLeaveUnitQ[k]	:= (_stModeOut.bUnitOut AND _stModeOut.astUnit[k].bQSetActive) OR _abPrevUnitQ[k];
-		bLeaveAnyUnit		:= bLeaveAnyUnit OR _abLeaveUnitP[k] OR _abLeaveUnitQ[k];
-	END_FOR
+	IF _nActive = GVL_PARAM.CTRL_COMBINED THEN
+		M_StopCombined();
+		_bLeaveP	:= TRUE;		// 통합 운전은 늘 P·Q를 냄
+		_bLeaveQ	:= TRUE;
+		_bLeavePcs	:= FALSE;
+	ELSE
+		i_aipMode[_nActive].M_Exit();
+		_bLeaveP	:= _stModeOut.bPSetActive OR _bPrevP;		// 이전 모드가 이번·지난 스캔에 내던 쪽
+		_bLeaveQ	:= _stModeOut.bQSetActive OR _bPrevQ;
+		_bLeavePcs	:= _stModeOut.bPcsOut OR _bPrevPcsOut;	// PCS별 값을 내던 모드면 PCS 칸마다 같은 방식으로
+		FOR k := 1 TO GVL_PARAM.PCS_COUNT DO
+			_abLeavePcsP[k]	:= (_stModeOut.bPcsOut AND _stModeOut.astPcs[k].bPSetActive) OR _abPrevPcsP[k];
+			_abLeavePcsQ[k]	:= (_stModeOut.bPcsOut AND _stModeOut.astPcs[k].bQSetActive) OR _abPrevPcsQ[k];
+			bLeaveAnyPcs		:= bLeaveAnyPcs OR _abLeavePcsP[k] OR _abLeavePcsQ[k];
+		END_FOR
+	END_IF
 	_nActive	:= 0;
 	q_bChanged	:= TRUE;
 END_IF
 _nTarget := i_nTarget;
-IF bWasActive AND i_stSet.bZeroOnSwitch AND (_bLeaveP OR _bLeaveQ OR (_bLeaveUnit AND bLeaveAnyUnit)) THEN
+IF bWasActive AND i_stSet.bZeroOnSwitch AND (_bLeaveP OR _bLeaveQ OR (_bLeavePcs AND bLeaveAnyPcs)) THEN
 	_tonZero(IN := FALSE);		// 지연을 처음부터 셈
 	q_eStep := E_CtrlModeStep.Leaving;
 ELSE
@@ -324,53 +621,103 @@ END_IF]]></ST>
       </Implementation>
     </Method>
     <Method Name="M_EnterMode" Id="{734d6afd-8469-4078-bb1e-da5acc5e424a}">
-      <Declaration><![CDATA[METHOD PRIVATE M_EnterMode		// 모드 진입 (0 = 모드 없음으로)
+      <Declaration><![CDATA[METHOD PRIVATE M_EnterMode		// 운전 시작 (0 = 없음으로). 통합 운전은 알고리즘을 M_RunCombined에서 시작
 VAR_INPUT
-	i_nSlot		: UINT;		// 0이 아니면 등록된 칸이어야 함 (부르는 쪽이 확인)
+	i_nSlot		: UINT;		// 0이 아니면 등록된 칸이거나 CTRL_COMBINED여야 함 (부르는 쪽이 확인)
+END_VAR
+VAR
+	stNone		: ST_CtrlModeOut;
 END_VAR]]></Declaration>
       <Implementation>
-        <ST><![CDATA[_nTarget := 0;
+        <ST><![CDATA[_nTarget	:= 0;
+_stModeOut	:= stNone;		// 이전 단일 운전 결과가 다음 전환의 0 구간 판단에 남지 않게
 IF i_nSlot = 0 THEN
 	_nActive	:= 0;
 	q_eStep		:= E_CtrlModeStep.Idle;
 ELSE
-	i_aipMode[i_nSlot].M_Enter(i_stView := _stModeView);
+	IF i_nSlot <> GVL_PARAM.CTRL_COMBINED THEN
+		i_aipMode[i_nSlot].M_Enter(i_stView := _stModeView);
+	END_IF
 	_nActive	:= i_nSlot;
 	q_eStep		:= E_CtrlModeStep.Active;
 	q_bChanged	:= TRUE;
 END_IF]]></ST>
       </Implementation>
     </Method>
+    <Method Name="M_CheckEnterSlot" Id="{e20f9f57-e430-4367-bad4-f0272a77cd60}">
+      <Declaration><![CDATA[METHOD PRIVATE M_CheckEnterSlot : UINT		// 요청값의 진입 검사 (0 = 됨). 없음·통합 운전은 늘 됨 (통합은 알고리즘마다 따로 봄)
+VAR_INPUT
+	i_nSlot		: UINT;		// 0이 아니면 M_Valid여야 함
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[M_CheckEnterSlot := 0;
+IF i_nSlot <> 0 AND i_nSlot <> GVL_PARAM.CTRL_COMBINED THEN
+	M_CheckEnterSlot := i_aipMode[i_nSlot].M_CheckEnter(i_stView := _stModeView);
+END_IF]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="M_Outranks" Id="{fd1edde7-cf1b-4f02-ae0f-1d004b738bbc}">
+      <Declaration><![CDATA[METHOD PRIVATE M_Outranks : BOOL		// 전환 램프: 통합 운전에서 새로 낸 쪽이 이전 쪽보다 순위가 높은가 (등급이 작을수록, 같으면 앞 칸. 아무도 안 쥔 것은 가장 낮음)
+VAR_INPUT
+	i_nNew		: UINT;		// 낸 쪽 번호 (nPSrc: 단일 = 칸, 통합 = SRC_COMBINED + 칸, 그 밖 0)
+	i_nOld		: UINT;
+END_VAR
+VAR
+	kNew		: UINT;
+	kOld		: UINT;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[M_Outranks := FALSE;
+IF i_nNew < SRC_COMBINED OR i_nOld < SRC_COMBINED THEN
+	RETURN;		// 단일 운전이 끼면 순위를 따지지 않음 (운전 전환은 램프)
+END_IF
+kNew := i_nNew - SRC_COMBINED;
+kOld := i_nOld - SRC_COMBINED;
+IF kNew < 1 OR kNew > GVL_PARAM.CTRL_MODE_COUNT OR kOld > GVL_PARAM.CTRL_MODE_COUNT THEN
+	RETURN;		// 놓음(아무도 안 쥠) 또는 범위 밖
+END_IF
+IF kOld = 0 THEN
+	M_Outranks := TRUE;		// 아무도 안 쥐던 데서 쥠
+ELSE
+	M_Outranks := i_stSet.astAlgo[kNew].nGrade < i_stSet.astAlgo[kOld].nGrade
+		OR (i_stSet.astAlgo[kNew].nGrade = i_stSet.astAlgo[kOld].nGrade AND kNew < kOld);
+END_IF]]></ST>
+      </Implementation>
+    </Method>
     <Method Name="M_Valid" Id="{16f201ae-e661-4c4c-b352-9b70307ae7e4}">
-      <Declaration><![CDATA[METHOD PRIVATE M_Valid : BOOL		// 칸 번호가 범위 안이고 모드가 등록됨
+      <Declaration><![CDATA[METHOD PRIVATE M_Valid : BOOL		// 요청값이 등록된 칸이거나 통합 운전
 VAR_INPUT
 	i_nSlot		: UINT;
 END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[// AND는 단락 평가가 아니므로 범위를 먼저 따로 봄 (배열 범위 밖 접근 방지)
-M_Valid := FALSE;
+M_Valid := i_nSlot = GVL_PARAM.CTRL_COMBINED;
 IF i_nSlot >= 1 AND i_nSlot <= GVL_PARAM.CTRL_MODE_COUNT THEN
 	M_Valid := i_aipMode[i_nSlot] <> 0;
 END_IF]]></ST>
       </Implementation>
     </Method>
     <Method Name="M_CheckSet" Id="{074831f5-6041-400a-9831-efd0b86cfd0a}">
-      <Declaration><![CDATA[METHOD M_CheckSet : WSTRING(63)		// 대체 모드 칸 번호 + 등록한 모드마다 M_CheckSet (첫 오류 문구)
+      <Declaration><![CDATA[METHOD M_CheckSet : WSTRING(63)		// 관리자 설정 + 등록한 알고리즘마다 M_CheckSet (첫 오류 문구)
 VAR
 	i			: UINT;
 	sErr		: WSTRING(63);
 END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[M_CheckSet := "";
-IF i_nUnit > GVL_PARAM.UNIT_COUNT THEN
-	M_CheckSet := "제어 모드: i_nUnit이 유닛 수(UNIT_COUNT)보다 큼";
+IF GVL_PARAM.CTRL_COMBINED <= GVL_PARAM.CTRL_MODE_COUNT THEN
+	M_CheckSet := "제어 모드: CTRL_COMBINED가 칸 번호와 겹침 (CTRL_MODE_COUNT보다 커야 함)";
 	RETURN;
 END_IF
-IF i_nUnit <> 0 AND i_pUnitView = 0 THEN
-	M_CheckSet := "제어 모드: 유닛 단위인데 유닛 값(i_pUnitView) 연결 안 됨";
+IF i_nPcs > GVL_PARAM.PCS_COUNT THEN
+	M_CheckSet := "제어 모드: i_nPcs이 PCS 수(PCS_COUNT)보다 큼";
 	RETURN;
 END_IF
-IF NOT F_RealOk(i_stSet.fPccRatio) THEN	// [결함 13 수정 2026-11-04]
+IF i_nPcs <> 0 AND i_pPcsView = 0 THEN
+	M_CheckSet := "제어 모드: PCS 단위인데 PCS 값(i_pPcsView) 연결 안 됨";
+	RETURN;
+END_IF
+IF NOT F_RealOk(i_stSet.fPccRatio) THEN
 	M_CheckSet := "제어 모드: 접속점 몫 fPccRatio 숫자 아님";
 	RETURN;
 END_IF
@@ -378,8 +725,12 @@ IF i_stSet.ePccShare = E_PccShare.Fixed AND NOT (i_stSet.fPccRatio >= 0.0 AND i_
 	M_CheckSet := "제어 모드: 접속점 몫 fPccRatio는 0~1";
 	RETURN;
 END_IF
+IF NOT (F_RealOk(i_stSet.fSwitchRateP) AND F_RealOk(i_stSet.fSwitchRateQ)) OR i_stSet.fSwitchRateP < 0.0 OR i_stSet.fSwitchRateQ < 0.0 THEN
+	M_CheckSet := "제어 모드: 전환 램프 fSwitchRateP·Q는 0 이상 숫자";
+	RETURN;
+END_IF
 IF i_stSet.nFallback <> 0 AND NOT M_Valid(i_nSlot := i_stSet.nFallback) THEN
-	M_CheckSet := "제어 모드: 대체 모드 nFallback 칸이 비었거나 범위 밖";
+	M_CheckSet := "제어 모드: 대체 nFallback 칸이 비었거나 범위 밖";
 	RETURN;
 END_IF
 FOR i := 1 TO GVL_PARAM.CTRL_MODE_COUNT DO
@@ -394,13 +745,15 @@ END_FOR]]></ST>
       </Implementation>
     </Method>
     <Method Name="M_SlotName" Id="{4c731d77-75d5-4482-804b-b40b3e688427}">
-      <Declaration><![CDATA[METHOD M_SlotName : WSTRING(63)		// 모드 칸 번호 → 이름 (0 = 없음). 로그용 [7번 수정 2026-11-09: 추가]
+      <Declaration><![CDATA[METHOD M_SlotName : WSTRING(63)		// 요청값·칸 번호 → 이름 (0 = 없음, CTRL_COMBINED = 통합 운전). 로그·HMI용
 VAR_INPUT
 	i_nSlot		: UINT;
 END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[IF i_nSlot = 0 THEN
 	M_SlotName := "없음";
+ELSIF i_nSlot = GVL_PARAM.CTRL_COMBINED THEN
+	M_SlotName := "통합 운전";
 ELSIF M_Valid(i_nSlot := i_nSlot) THEN
 	M_SlotName := STRING_TO_WSTRING(i_aipMode[i_nSlot].ModuleName);
 ELSE
@@ -409,7 +762,7 @@ END_IF]]></ST>
       </Implementation>
     </Method>
     <Method Name="M_RefuseText" Id="{77c46007-9e0e-40e6-a1ae-5d62e7d7047a}">
-      <Declaration><![CDATA[METHOD M_RefuseText : WSTRING(63)		// 마지막 거부 이유 문구 (q_eRefuse·q_nRefuseSlot·q_nRefuseReason). 로그용 [7번 수정 2026-11-09: 추가]]]></Declaration>
+      <Declaration><![CDATA[METHOD M_RefuseText : WSTRING(63)		// 마지막 거부 이유 문구 (q_eRefuse·q_nRefuseSlot·q_nRefuseReason). 로그용]]></Declaration>
       <Implementation>
         <ST><![CDATA[CASE q_eRefuse OF
 	E_CtrlModeRefuse.BadSlot:
@@ -422,13 +775,13 @@ END_CASE]]></ST>
       </Implementation>
     </Method>
     <Method Name="M_ModeReasonText" Id="{09b25082-4ce8-4e8d-8dbf-e194aa61970b}">
-      <Declaration><![CDATA[METHOD M_ModeReasonText : WSTRING(63)		// 모드 칸의 이유 코드 → 문구 (q_nRefuseReason·q_nExitReason을 HMI·로그에 보일 때)
+      <Declaration><![CDATA[METHOD M_ModeReasonText : WSTRING(63)		// 알고리즘 칸의 이유 코드 → 문구 (q_nRefuseReason·q_nExitReason·q_anRefuse를 HMI·로그에 보일 때)
 VAR_INPUT
 	i_nSlot		: UINT;
 	i_nReason	: UINT;
 END_VAR]]></Declaration>
       <Implementation>
-        <ST><![CDATA[IF M_Valid(i_nSlot := i_nSlot) THEN
+        <ST><![CDATA[IF i_nSlot >= 1 AND i_nSlot <= GVL_PARAM.CTRL_MODE_COUNT AND_THEN i_aipMode[i_nSlot] <> 0 THEN
 	M_ModeReasonText := i_aipMode[i_nSlot].M_ReasonText(i_nReason := i_nReason);
 ELSE
 	M_ModeReasonText := WCONCAT("이유 ", TO_WSTRING(i_nReason));

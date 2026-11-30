@@ -7,7 +7,7 @@ VAR_IN_OUT
 END_VAR
 VAR_IN_OUT CONSTANT
 	iq_astReg		: ARRAY[1..GVL_PARAM.SOURCE_COUNT] OF ST_SourceReg;
-	iq_astView		: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF ST_GroupView;
+	iq_astView		: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_PccView;
 END_VAR
 VAR_OUTPUT
 	q_astOut		: ARRAY[1..GVL_PARAM.SOURCE_COUNT] OF ST_SourceOutput;
@@ -24,8 +24,8 @@ END_VAR]]></Declaration>
 FOR i := 1 TO GVL_PARAM.SOURCE_COUNT DO
 	IF iq_aipSource[i] <> 0 THEN
 		// 대상 그룹 값을 넘김 (모든 그룹 대상이거나 번호가 틀리면 그룹 1)
-		g := iq_astReg[i].nGroup;
-		IF g < 1 OR g > GVL_PARAM.GROUP_COUNT THEN
+		g := iq_astReg[i].nPcc;
+		IF g < 1 OR g > GVL_PARAM.PCC_COUNT THEN
 			g := 1;
 		END_IF
 		iq_aipSource[i].M_Cycle(i_stReg := iq_astReg[i], i_stView := iq_astView[g]);

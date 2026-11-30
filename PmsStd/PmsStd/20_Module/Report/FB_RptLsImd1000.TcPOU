@@ -2,8 +2,8 @@
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
   <POU Name="FB_RptLsImd1000" Id="{38ebcf39-b8e4-497f-a651-c500d054baf5}" SpecialFunc="None">
     <Declaration><![CDATA[FUNCTION_BLOCK FB_RptLsImd1000		// LS IMD1000 읽은 값 → IMD 보고값 (인터페이스\22. IMD.xlsx)
-(* 2026-11-09. 명세 DV-11·RD-IMD-01 (v1.8)
-   Status (사용자 결정 2026-11-09, 저항이 높은 경보부터)
+(* 명세 DV-11·RD-IMD-01
+   Status (사용자 결정, 저항이 높은 경보부터)
      b0 통신에러 = 통신 이상 또는 아직 못 읽음 (나머지 칸 0)
      b1 Pre-Warning = Pre Alarm#3 동작 (IR 210 b3, 초기값 100 kΩ)
      b2 Warning = Pre Alarm#1 OR #2 동작 (IR 210 b1·b2, 초기값 40·70 kΩ)

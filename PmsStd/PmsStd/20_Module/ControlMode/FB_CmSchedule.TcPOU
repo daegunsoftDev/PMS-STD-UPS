@@ -4,7 +4,7 @@
     <Declaration><![CDATA[FUNCTION_BLOCK FB_CmSchedule EXTENDS FB_CmTariffBase		// 제어 모드: 스케줄 (Messis SCHEDULE_MODE). 계절·요일 시간표의 P를 냄
 // 맞는 칸 없음·휴일·시각 무효 → 0. 충전(-)은 그대로, 방전(+)은 방전 허용 시간·역송 방지 (공통 설정). 칸은 자정을 넘지 않음
 VAR_INPUT
-	i_stTable	: ST_CmScheduleSet;		// 시간표 (A_PassModuleSet이 GVL_PERSIST.g_stModuleSet.stCmSchedule을 매 스캔 넘김)
+	i_stTable	: ST_CmScheduleSet;		// 시간표 (현장에서 선언하면 ST_ModuleSet 칸을 A_PassModuleSet이 매 스캔 넘김. 표준은 선언하지 않음)
 END_VAR]]></Declaration>
     <Implementation>
       <ST><![CDATA[]]></ST>

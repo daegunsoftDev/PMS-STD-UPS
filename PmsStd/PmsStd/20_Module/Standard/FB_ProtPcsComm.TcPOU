@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
   <POU Name="FB_ProtPcsComm" Id="{c34ac720-62fa-4abd-bd98-8f4ffd1662c7}" SpecialFunc="None">
-    <Declaration><![CDATA[FUNCTION_BLOCK FB_ProtPcsComm EXTENDS FB_ModuleBase IMPLEMENTS I_ProtectionRule		// 표준 보호: PCS 통신 끊김 (범위 Unit). 기본 등록. 빼면 이 보호 없음. 현장마다 다르면 복사해 이름을 바꿔 그 칸에 대신 등록
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_ProtPcsComm EXTENDS FB_ModuleBase IMPLEMENTS I_ProtectionRule		// 표준 보호: PCS 통신 끊김 (범위 Pcs). 기본 등록. 빼면 이 보호 없음. 현장마다 다르면 복사해 이름을 바꿔 그 칸에 대신 등록
 VAR
 END_VAR]]></Declaration>
     <Implementation>
@@ -13,7 +13,7 @@ VAR_INPUT
 	i_stView	: ST_ProtView;
 END_VAR]]></Declaration>
       <Implementation>
-        <ST><![CDATA[M_Evaluate := i_stView.eScope = E_ProtScope.Unit AND i_stView.bInstalled AND NOT i_stView.stUnit.bComm;]]></ST>
+        <ST><![CDATA[M_Evaluate := i_stView.eScope = E_ProtScope.Pcs AND i_stView.bInstalled AND NOT i_stView.stPcs.bComm;]]></ST>
       </Implementation>
     </Method>
   </POU>

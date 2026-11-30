@@ -23,7 +23,7 @@ VAR_INPUT
 	i_bPeerHandover	: BOOL;				// 상대가 Handover라고 알림 (EAP 정상일 때만)
 	i_bRoleConflict	: BOOL;				// 두 PLC 역할이 같음 (FB_RedPeerMonitor)
 	i_bReset		: BOOL;				// PLC가 멈췄다 이어짐: 상태를 Init부터 다시 정함 (멈춘 사이 상대가 Active를 넘겨받았을 수 있음)
-	i_bSyncDone		: BOOL := TRUE;		// 복귀 전에 상대에게서 받을 값 동기화가 끝났음 (4단계에서 연결. 지금은 항상 TRUE)
+	i_bSyncDone		: BOOL := TRUE;		// 복귀 전에 상대에게서 받을 값 동기화가 끝났음 (PRG_Redundancy가 FB_RedSync.q_bInSync를 넘김)
 END_VAR
 VAR_OUTPUT
 	q_eState		: E_RedState;

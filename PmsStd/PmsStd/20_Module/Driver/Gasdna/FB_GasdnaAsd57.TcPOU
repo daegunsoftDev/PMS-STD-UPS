@@ -3,7 +3,7 @@
   <POU Name="FB_GasdnaAsd57" Id="{9f22057b-3101-4eaf-9d9c-32703403c2c4}" SpecialFunc="None">
     <Declaration><![CDATA[FUNCTION_BLOCK FB_GasdnaAsd57 EXTENDS FB_DeviceBase IMPLEMENTS I_AuxDevice		// 가스디엔에이 ASD-57 열연복합 감지기 (Modbus RTU), 읽기 전용
 (* ---------------------------------------------------------------
-   기반 없음(신규). 맵: 프로토콜 맵 v3\ASD-5x(모드 버스 프로토콜)_ver1.1(22_0922).pdf, 결선: ASD-57_매뉴얼.pdf. 2026-11-10
+   기반 없음(신규). 맵: 프로토콜 맵 v3\ASD-5x(모드 버스 프로토콜)_ver1.1(22_0922).pdf, 결선: ASD-57_매뉴얼.pdf.
    통신: EL6022 채널 하나를 ModbusRtuMaster_KL6x22B로. 단자 연결(InData·OutData)은 XAE I/O 화면에서 사람이 함
          장비: RS-485 9600 bps 고정, 8N1, 국번 1~126 (출하 1). 흰 TX+, 파랑 TX-
          속도가 9600 고정이라 다른 속도 장비(지락계전기 출하 19200)와 한 채널에 묶지 않음

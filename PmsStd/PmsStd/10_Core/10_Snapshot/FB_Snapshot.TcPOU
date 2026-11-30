@@ -8,38 +8,37 @@ VAR_IN_OUT
 	iq_aipMeter		: ARRAY[1..GVL_PARAM.METER_COUNT] OF I_Meter;
 END_VAR
 VAR_IN_OUT CONSTANT
-	iq_astUnitCfg	: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF ST_UnitCfg;
+	iq_astPcsCfg	: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_PcsCfg;
 END_VAR
 VAR_OUTPUT
-	q_astUnit		: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF ST_UnitState;
+	q_astPcs		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_PcsState;
 	q_astBms		: ARRAY[1..GVL_PARAM.BMS_COUNT] OF ST_BatState;
 	q_astMeter		: ARRAY[1..GVL_PARAM.METER_COUNT] OF ST_MeterState;
 END_VAR
 VAR_TEMP
 	i				: UINT;
 	nPcs			: UINT;
-	stNoUnit		: ST_UnitState;		// 빈 칸: 통신 없음, 상태 Unknown
+	stNoPcs		: ST_PcsState;		// 빈 칸: 통신 없음, 상태 Unknown
 	stNoBms			: ST_BatState;
 	stNoMeter		: ST_MeterState;
-	k				: UINT;		// [결함 9 수정 2026-11-03: 추가]
+	k				: UINT;
 END_VAR]]></Declaration>
     <Implementation>
-      <ST><![CDATA[// 유닛: 구성표의 PCS 번호·PCS 안 번호로 찾음
-FOR i := 1 TO GVL_PARAM.UNIT_COUNT DO
-	nPcs := iq_astUnitCfg[i].nPcs;
-	IF nPcs >= 1 AND nPcs <= GVL_PARAM.PCS_COUNT AND_THEN iq_aipPcs[nPcs] <> 0 THEN
-		q_astUnit[i] := iq_aipPcs[nPcs].M_GetUnitState(iq_astUnitCfg[i].nSub);
-		q_astUnit[i].stP := M_FixVal(q_astUnit[i].stP);	// [결함 9 수정 2026-11-03: NaN·무한대 → 0·무효]
-		q_astUnit[i].stQ := M_FixVal(q_astUnit[i].stQ);
+      <ST><![CDATA[// PCS: 구성표의 PCS 번호·PCS 안 번호로 찾음
+FOR i := 1 TO GVL_PARAM.PCS_COUNT DO
+	IF iq_aipPcs[i] <> 0 THEN
+		q_astPcs[i] := iq_aipPcs[i].M_GetState();
+		q_astPcs[i].stP := M_FixVal(q_astPcs[i].stP);	// NaN·무한대 → 0·무효
+		q_astPcs[i].stQ := M_FixVal(q_astPcs[i].stQ);
 	ELSE
-		q_astUnit[i] := stNoUnit;
+		q_astPcs[i] := stNoPcs;
 	END_IF
 END_FOR
 
 FOR i := 1 TO GVL_PARAM.BMS_COUNT DO
 	IF iq_aipBms[i] <> 0 THEN
 		q_astBms[i] := iq_aipBms[i].BatState;
-		q_astBms[i].stSoc := M_FixVal(q_astBms[i].stSoc);	// [결함 9 수정 2026-11-03: NaN·무한대 → 0·무효, 한도는 0]
+		q_astBms[i].stSoc := M_FixVal(q_astBms[i].stSoc);	// NaN·무한대 → 0·무효, 한도는 0
 		q_astBms[i].stSoh := M_FixVal(q_astBms[i].stSoh);
 		IF NOT F_CmdOk(q_astBms[i].fPChgMax, 0.0) THEN q_astBms[i].fPChgMax := 0.0; END_IF
 		IF NOT F_CmdOk(q_astBms[i].fPDisMax, 0.0) THEN q_astBms[i].fPDisMax := 0.0; END_IF
@@ -51,7 +50,7 @@ END_FOR
 FOR i := 1 TO GVL_PARAM.METER_COUNT DO
 	IF iq_aipMeter[i] <> 0 THEN
 		q_astMeter[i] := iq_aipMeter[i].MeterState;
-		q_astMeter[i].stP := M_FixVal(q_astMeter[i].stP);	// [결함 9 수정 2026-11-03: NaN·무한대 → 0·무효]
+		q_astMeter[i].stP := M_FixVal(q_astMeter[i].stP);	// NaN·무한대 → 0·무효
 		q_astMeter[i].stQ := M_FixVal(q_astMeter[i].stQ);
 		q_astMeter[i].stV := M_FixVal(q_astMeter[i].stV);
 		FOR k := 1 TO 3 DO
@@ -64,7 +63,7 @@ FOR i := 1 TO GVL_PARAM.METER_COUNT DO
 END_FOR]]></ST>
     </Implementation>
     <Method Name="M_FixVal" Id="{4e0b5a6d-0b73-4385-ab44-5cc6792219b1}">
-      <Declaration><![CDATA[METHOD PRIVATE M_FixVal : ST_Val		// 장비 값이 NaN·무한대면 0·무효로 (뒤 계산·비교에 퍼지지 않게). [결함 9 수정 2026-11-03: 추가]
+      <Declaration><![CDATA[METHOD PRIVATE M_FixVal : ST_Val		// 장비 값이 NaN·무한대면 0·무효로 (뒤 계산·비교에 퍼지지 않게)
 VAR_INPUT
 	i_stVal	: ST_Val;
 END_VAR]]></Declaration>

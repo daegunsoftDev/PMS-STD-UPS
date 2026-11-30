@@ -29,7 +29,7 @@ STRUCT
 	fDischargeLimitKw : REAL; // 23. 방전 허용 전력 (kW)
 	fChargeCurrentLimitA : REAL; // 24. 충전 허용 전류 (A)
 	fDischargeCurrentLimitA : REAL; // 25. 방전 허용 전류 (A)
-// System Data 26~27 (맵 v1.4, 읽기 전용) [2026-11-13]
+// System Data 26~27 (맵 v1.4, 읽기 전용)
 	wSystemContactor : WORD; // 26. 시스템 컨택터 상태 (b0 충전, b1 방전. 1 = 붙음)
 	wRackContactor : WORD; // 27. 랙 컨택터 상태 (b0~b9 = 랙 1~10. 1 = 붙음)
 	bChargeContactorClosed : BOOL; // 충전 컨택터 붙음 (26 b0)

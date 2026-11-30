@@ -71,7 +71,7 @@ M_Judge := iq_bCond;]]></ST>
       <Declaration><![CDATA[METHOD M_CheckSet : WSTRING(63)		// 설정 점검: 해소 폭 (FB_RuleBit은 점검할 값 없음)]]></Declaration>
       <Implementation>
         <ST><![CDATA[M_CheckSet := "";
-IF NOT F_RealOk(i_stSet.fHyst) THEN	// [결함 13 수정 2026-11-04]
+IF NOT F_RealOk(i_stSet.fHyst) THEN
 	M_CheckSet := "해소 폭 fHyst 숫자 아님";
 ELSIF i_stSet.fHyst < 0.0 THEN
 	M_CheckSet := "해소 폭 fHyst 음수";

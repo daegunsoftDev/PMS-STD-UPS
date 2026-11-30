@@ -1,0 +1,174 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <POU Name="FB_CmFreqDroop" Id="{e280cbfc-8e47-4eb7-82b5-0dba4a1afca4}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_CmFreqDroop EXTENDS FB_CtrlModeBase		// 제어 알고리즘: 주파수 드룹 (P). 응동 시작 때 접속점 P를 기준으로 잡고, 접속점이 기준 + 드룹량이 되도록 출력을 냄 (개방루프)
+// 응동: 불감대를 벗어난 상태가 tOnDelay 이어지면 시작, 돌아온 상태가 tOffDelay 이어지면 끝 (FB_CondDetect). 통합 운전에서 출력을 쥘 조건(M_Detect)도 이것
+// 응동 중 출력 = 부하 추정 - 접속점 목표. 접속점 목표 = 기준 + fGain × (불감대 밖 편차), 부하 추정 = 실제 출력(fPOut) + 접속점 P (접속점 P는 수전 +)
+//   → 시작 순간 출력 = 그때 실제 출력 + 드룹량. 응동 중 부하가 바뀌면 출력이 따라가 접속점을 목표로 유지
+// 응동 아닐 때 0을 냄 (단일 운전이면 출력 0). 주파수나 접속점 P가 무효인 동안은 0을 내고 켜짐 조건(M_Detect)은 끔
+//   → 단일 운전은 0을 쥠, 통합 운전은 다음 순위로 넘어감. 응동은 끝내지 않고 계측이 돌아오면 다시 냄
+VAR_INPUT
+	i_stSet		: ST_CmFreqDroopSet;	// 설정 (A_PassModuleSet이 GVL_PERSIST.g_stModuleSet 칸을 매 스캔 넘김)
+END_VAR
+VAR
+	_fbDetect	: FB_CondDetect;
+	_bRef		: BOOL;		// 이번 응동의 기준을 잡았음
+	_fPccRef	: REAL;		// kW, 응동 시작 때 접속점 P (수전 +)
+	_bMeasBad	: BOOL;		// 이번 스캔 주파수·접속점 P 무효 (M_Detect를 끔)
+END_VAR
+VAR CONSTANT
+	RSN_NO_FREQ	: UINT := 1;	// P 안 냄: 접속점 주파수 무효
+	RSN_NO_PCC	: UINT := 2;	// P 안 냄: 응동 중 접속점 P 무효
+	RSN_ZERO_GAIN	: UINT := 3;	// 경고 (M_Warn): 이득 0이라 드룹량이 없음 (응동 중 접속점을 시작 값으로 유지만 함)
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[]]></ST>
+    </Implementation>
+    <Method Name="M_Enter" Id="{3ebeac32-2cb9-4eaa-92c3-2a580c037aed}">
+      <Declaration><![CDATA[METHOD M_Enter
+VAR_INPUT
+	i_stView	: ST_CtrlModeView;	// 그룹 값(stPcc)·현지 시각(stTime)·피드백(stFb). 관리자가 매 스캔 채움
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[SUPER^.M_Enter(i_stView := i_stView);
+_fbDetect(i_bValid := FALSE);		// 지난 응동 상태를 지움
+_bRef := FALSE;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="M_Calc" Id="{fdece9b4-8634-443d-94e8-9732cbbfe9fe}">
+      <Declaration><![CDATA[METHOD M_Calc : ST_CtrlModeOut
+VAR_INPUT
+	i_stView	: ST_CtrlModeView;	// 그룹 값(stPcc)·현지 시각(stTime)·피드백(stFb). 관리자가 매 스캔 채움
+END_VAR
+VAR
+	bFreqOk		: BOOL;
+	fDev		: REAL;		// Hz, 주파수 편차 (+ = 높음)
+	fOver		: REAL;		// Hz, 불감대를 넘은 만큼 (부호 유지)
+	fPcc		: REAL;		// kW, 접속점 P (수전 +)
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[bFreqOk := M_FreqOk(i_stView := i_stView);
+fDev := 0.0;
+IF bFreqOk THEN
+	fDev := i_stView.stPcc.stMeter.stMeas.stF.fValue - i_stSet.fFNom;
+END_IF
+_fbDetect(	i_bValid	:= bFreqOk,
+			i_bOut		:= ABS(fDev) > i_stSet.fDeadband,
+			i_bBack		:= ABS(fDev) <= i_stSet.fDeadband - i_stSet.fHyst,
+			i_tOnDelay	:= i_stSet.tOnDelay,
+			i_tOffDelay	:= i_stSet.tOffDelay);
+_bMeasBad := FALSE;
+IF NOT bFreqOk THEN
+	_bRef				:= FALSE;
+	_bMeasBad			:= TRUE;
+	M_Calc.bPSetActive	:= TRUE;		// 0을 쥠 (단일 운전). 통합 운전은 M_Detect가 꺼져 다음 순위
+	M_Calc.fPSet		:= 0.0;
+	M_Calc.nReason		:= RSN_NO_FREQ;
+	RETURN;
+END_IF
+IF NOT _fbDetect.q_bOn THEN
+	_bRef				:= FALSE;
+	M_Calc.bPSetActive	:= TRUE;
+	M_Calc.fPSet		:= 0.0;
+	RETURN;
+END_IF
+IF NOT M_PccOk(i_stView := i_stView) THEN
+	_bMeasBad			:= TRUE;
+	M_Calc.bPSetActive	:= TRUE;		// 0을 쥠 (단일 운전). 기준은 남김 (접속점이 돌아오면 같은 기준으로 이어 감)
+	M_Calc.fPSet		:= 0.0;
+	M_Calc.nReason		:= RSN_NO_PCC;
+	RETURN;
+END_IF
+fPcc := i_stView.stPcc.stMeter.stMeas.stP.fValue;
+IF NOT _bRef THEN
+	_fPccRef	:= fPcc;
+	_bRef		:= TRUE;
+END_IF
+fOver := 0.0;
+IF fDev > i_stSet.fDeadband THEN
+	fOver := fDev - i_stSet.fDeadband;
+ELSIF fDev < -i_stSet.fDeadband THEN
+	fOver := fDev + i_stSet.fDeadband;
+END_IF
+M_Calc.bPSetActive	:= TRUE;
+M_Calc.fPSet		:= (i_stView.stPcc.fPOut + fPcc) - (_fPccRef + i_stSet.fGain * fOver);		// 주파수 낮음 → 수전 줄임 (방전 늘림)]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="M_Detect" Id="{ee178bc4-e340-4976-b6af-ddebd7894418}">
+      <Declaration><![CDATA[METHOD M_Detect : BOOL		// 응동 중 (같은 스캔 M_Calc에서 갱신한 결과)
+VAR_INPUT
+	i_stView	: ST_CtrlModeView;	// 그룹 값(stPcc)·현지 시각(stTime)·피드백(stFb)
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[M_Detect := _fbDetect.q_bOn AND NOT _bMeasBad;	// 계측 무효면 통합 운전에서 출력을 쥐지 않음]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="M_FreqOk" Id="{3ae89e73-05cf-4286-9881-96a5fa794e89}">
+      <Declaration><![CDATA[METHOD PRIVATE M_FreqOk : BOOL		// 접속점 주파수를 쓸 수 있음 (통신·값 유효, 숫자)
+VAR_INPUT
+	i_stView	: ST_CtrlModeView;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[M_FreqOk := i_stView.stPcc.stMeter.stMeas.bComm
+	AND i_stView.stPcc.stMeter.stMeas.stF.bValid
+	AND F_RealOk(i_stView.stPcc.stMeter.stMeas.stF.fValue);]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="M_PccOk" Id="{1ddda02e-2340-4892-ad4a-ca4ae134e6e0}">
+      <Declaration><![CDATA[METHOD PRIVATE M_PccOk : BOOL		// 접속점 P와 실제 출력을 쓸 수 있음 (통신·값 유효, 숫자)
+VAR_INPUT
+	i_stView	: ST_CtrlModeView;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[M_PccOk := i_stView.stPcc.stMeter.stMeas.bComm
+	AND i_stView.stPcc.stMeter.stMeas.stP.bValid
+	AND F_RealOk(i_stView.stPcc.stMeter.stMeas.stP.fValue)
+	AND F_RealOk(i_stView.stPcc.fPOut);]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="M_CheckSet" Id="{8e0d636b-b07c-4bd1-bf91-32a525f84b57}">
+      <Declaration><![CDATA[METHOD M_CheckSet : WSTRING(63)		// 설정 점검: 숫자, 정격 주파수 > 0, 불감대·이득 0 이상, 히스테리시스 0 ~ 불감대]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[M_CheckSet := SUPER^.M_CheckSet();
+IF M_CheckSet <> "" THEN
+	RETURN;
+END_IF
+IF NOT (F_RealOk(i_stSet.fFNom) AND F_RealOk(i_stSet.fDeadband) AND F_RealOk(i_stSet.fHyst) AND F_RealOk(i_stSet.fGain)) THEN
+	M_CheckSet := "주파수 드룹: 설정 값 숫자 아님";
+ELSIF i_stSet.fFNom <= 0.0 THEN
+	M_CheckSet := "주파수 드룹: 정격 주파수 fFNom 0 이하";
+ELSIF i_stSet.fDeadband < 0.0 OR i_stSet.fGain < 0.0 THEN
+	M_CheckSet := "주파수 드룹: 불감대·이득은 0 이상";
+ELSIF i_stSet.fHyst < 0.0 OR i_stSet.fHyst > i_stSet.fDeadband THEN
+	M_CheckSet := "주파수 드룹: 히스테리시스 fHyst는 0 ~ 불감대";
+END_IF]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="M_Warn" Id="{0c7364d1-7e00-49d8-9bd1-f9ceb5117e94}">
+      <Declaration><![CDATA[METHOD M_Warn : UINT		// 이득이 0이면 경고 (기본값이 0이라 켜고 이득을 안 주면 응동해도 출력이 늘지 않음)]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[M_Warn := 0;
+IF F_RealOk(i_stSet.fGain) THEN		// 숫자가 아닌 이득은 설정 점검(M_CheckSet)이 막음
+	IF i_stSet.fGain = 0.0 THEN
+		M_Warn := RSN_ZERO_GAIN;
+	END_IF
+END_IF]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="M_ReasonText" Id="{845552d0-5915-476d-aa0f-8baa4f05f0f4}">
+      <Declaration><![CDATA[METHOD M_ReasonText : WSTRING(63)
+VAR_INPUT
+	i_nReason	: UINT;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[CASE i_nReason OF
+	RSN_NO_FREQ:	M_ReasonText := "주파수 드룹: 접속점 주파수 무효";
+	RSN_NO_PCC:		M_ReasonText := "주파수 드룹: 접속점 P 무효";
+	RSN_ZERO_GAIN:	M_ReasonText := "주파수 드룹: 이득 fGain 0 (드룹량 없음)";
+ELSE
+	M_ReasonText := WCONCAT("이유 ", TO_WSTRING(i_nReason));
+END_CASE]]></ST>
+      </Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

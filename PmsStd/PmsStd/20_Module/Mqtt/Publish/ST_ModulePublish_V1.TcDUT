@@ -5,7 +5,7 @@ STRUCT
 	BatIndex : UDINT;
 	RackIndex : UDINT;
 	DeviceIndex : UDINT;
-	ModuleVolatge1 : REAL; // V. 인터페이스 10. Module.xlsx 표기 유지 (2026-11-17)
+	ModuleVolatge1 : REAL; // V. 인터페이스 10. Module.xlsx 표기 유지
 	ModuleVolatge2 : REAL; // V. BMS 맵에 별도 값 없음: 0
 	ModuleVolatge3 : REAL; // V. BMS 맵에 별도 값 없음: 0
 	ModuleTemp1 : REAL;

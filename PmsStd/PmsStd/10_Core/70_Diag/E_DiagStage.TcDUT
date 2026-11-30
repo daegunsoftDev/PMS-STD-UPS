@@ -11,8 +11,8 @@ TYPE E_DiagStage :
 	Ramp		:= 3,	// 램프로 따라가는 중
 	PccLimit	:= 4,	// 접속점 제한
 	DeviceLimit	:= 5,	// 설비 제한 (정격·배터리·설비 기준 모듈)
-	UnitLimit	:= 6,	// 유닛 한도·분배
-	NoUnit		:= 7	// 그룹에 이 모드(Auto/Manual) 유닛이 없음 (정상, 로그 안 남김)
+	PcsLimit	:= 6,	// PCS 한도·분배
+	NoPcs		:= 7	// 그룹에 이 모드(Auto/Manual) PCS가 없음 (정상, 로그 안 남김)
 ) INT;
 END_TYPE]]></Declaration>
   </DUT>

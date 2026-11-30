@@ -1,0 +1,16 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <DUT Name="ST_CmFreqDroopSet" Id="{e3619ccb-38d4-45e9-af58-ef866c2e1671}">
+    <Declaration><![CDATA[TYPE ST_CmFreqDroopSet :		// FB_CmFreqDroop 설정 (GVL_PERSIST.g_stModuleSet 칸 → A_PassModuleSet)
+STRUCT
+	fFNom		: REAL := 60.0;		// Hz, 정격 주파수
+	fDeadband	: REAL := 0.036;	// Hz, 불감대. 이 폭을 넘은 만큼만 출력을 바꿈
+	fHyst		: REAL := 0.01;		// Hz, 응동을 끝낼 때는 불감대보다 이만큼 더 안쪽으로 돌아와야 함 (0 ~ fDeadband)
+	tOnDelay	: TIME := T#200MS;	// 벗어난 상태가 이만큼 이어지면 응동 시작
+	tOffDelay	: TIME := T#5S;		// 돌아온 상태가 이만큼 이어지면 응동 끝
+	fGain		: REAL := 0.0;		// kW/Hz, 주파수가 1 Hz 낮을 때 접속점 공급을 늘리는 양 (0 이상, 높으면 줄임). 0 = 응동 중 접속점을 시작 때 값으로 유지
+END_STRUCT
+END_TYPE
+]]></Declaration>
+  </DUT>
+</TcPlcObject>

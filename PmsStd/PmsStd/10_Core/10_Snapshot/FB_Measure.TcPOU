@@ -1,19 +1,19 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
   <POU Name="FB_Measure" Id="{6d9b2b46-91b6-4f3b-88d9-5f319f3b956b}" SpecialFunc="None">
-    <Declaration><![CDATA[FUNCTION_BLOCK FB_Measure		// 계측점 계산 + 제어 그룹마다 접속점 값·가상신호
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_Measure		// 계측점 계산 + 접속점마다 접속점 값·가상신호
 VAR_INPUT
 	i_bTestMode		: BOOL;			// 시험 모드에서만 가상신호를 씀 (GVL_SITE.TEST_MODE)
 END_VAR
 VAR_IN_OUT CONSTANT
 	iq_astMeter		: ARRAY[1..GVL_PARAM.METER_COUNT] OF ST_MeterState;
 	iq_astPointCfg	: ARRAY[1..GVL_PARAM.POINT_COUNT] OF ST_PointCfg;
-	iq_astGroupCfg	: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF ST_GroupCfg;
-	iq_astVirtual	: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF ST_VirtualSet;
+	iq_astPccCfg	: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_PccCfg;
+	iq_astVirtual	: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_VirtualSet;
 END_VAR
 VAR_OUTPUT
 	q_astPoint		: ARRAY[1..GVL_PARAM.POINT_COUNT] OF ST_MeterState;	// 계측점 (실측, 가상신호 적용 전)
-	q_astPcc		: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF ST_PccMeas;		// 그룹 접속점 (가상신호 적용 후)
+	q_astPcc		: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_PccMeas;		// 그룹 접속점 (가상신호 적용 후)
 END_VAR
 VAR_TEMP
 	nPointNo				: UINT;
@@ -62,9 +62,9 @@ FOR nPointNo := 1 TO GVL_PARAM.POINT_COUNT DO
 END_FOR
 
 (* 2) 그룹 접속점 + 가상신호 *)
-FOR g := 1 TO GVL_PARAM.GROUP_COUNT DO
-	nPointNo := iq_astGroupCfg[g].nPccPoint;
-	q_astPcc[g].bNoPoint := nPointNo = 0;	// [결함 7 수정 2026-11-03: 추가. 접속점 무효 보호가 '없음'을 무효로 보지 않게]
+FOR g := 1 TO GVL_PARAM.PCC_COUNT DO
+	nPointNo := iq_astPccCfg[g].nPoint;
+	q_astPcc[g].bNoPoint := nPointNo = 0;	// 접속점 무효 보호가 '없음'을 무효로 보지 않게
 	IF nPointNo >= 1 AND nPointNo <= GVL_PARAM.POINT_COUNT THEN
 		q_astPcc[g].stMeas := q_astPoint[nPointNo];
 	ELSE

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <Itf Name="I_PcsReport" Id="{6af96df4-34e5-40ca-8493-48287e6a76e3}">
+    <Declaration><![CDATA[INTERFACE I_PcsReport	// PCS 드라이버가 EMS 보고 레코드(MQTT pcs)를 냄. 코어 I_Pcs와 따로 둠 (보고 형식은 모듈 쪽)
+// 드라이버는 장비 값으로 채울 수 있는 칸만 채움. 코어 결과 칸(SystemOperationMode·PMSActivePower)과 DeviceIndex는 MAIN 액션 A_Report가 채움
+// 통신이 끊기면 레코드 전체 0]]></Declaration>
+    <Property Name="Report" Id="{c5d70d6a-4a06-445f-a397-ca82f614296c}">
+      <Declaration><![CDATA[PROPERTY Report : ST_PcsPublish_V1]]></Declaration>
+      <Get Name="Get" Id="{7a89e989-45e9-433c-b2d7-c64694a13a63}">
+        <Declaration><![CDATA[]]></Declaration>
+      </Get>
+    </Property>
+  </Itf>
+</TcPlcObject>

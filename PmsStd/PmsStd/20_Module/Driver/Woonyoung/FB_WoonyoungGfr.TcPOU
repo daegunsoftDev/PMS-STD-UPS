@@ -3,9 +3,9 @@
   <POU Name="FB_WoonyoungGfr" Id="{86a1a807-6fa7-4c6b-b739-b67a19b4a29c}" SpecialFunc="None">
     <Declaration><![CDATA[FUNCTION_BLOCK FB_WoonyoungGfr EXTENDS FB_DeviceBase IMPLEMENTS I_AuxDevice		// 운영(Woonyoung) WYGF-D08/12/16NC 디지털 지락검출계전기 (Modbus RTU), 읽기 전용
 (* ---------------------------------------------------------------
-   기반 없음(신규). 맵: 프로토콜 맵 v3\지락검출 계전기.pdf (사용설명서 PAC-00084 REV.5, 제5장). 2026-11-10
+   기반 없음(신규). 맵: 프로토콜 맵 v3\지락검출 계전기.pdf (사용설명서 PAC-00084 REV.5, 제5장).
    용도: AC 회로 누전(지락) 감시. ZCT 영상변류기 방식이라 배터리 DC 전로 지락은 못 봄 (DC는 IMD)
-   통신: EL6022 채널 하나를 ModbusRtuMaster_KL6x22B로 (사용자 2026-11-10). 단자 연결(InData·OutData)은 XAE I/O 화면에서 사람이 함
+   통신: EL6022 채널 하나를 ModbusRtuMaster_KL6x22B로 (사용자). 단자 연결(InData·OutData)은 XAE I/O 화면에서 사람이 함
          장비: RS-485 8N1, 국번 1~32 (공장 출하 OFF → 장비 Serial Setup에서 켜야 응답), 9600/19200/38400 (출하 19200)
    읽기: 읽기 주기마다 Input Register(FC4) 0부터 2 + 회로 수
      @MAP IR 0      U16  시스템 상태 (b8 시험 모드, b4 LPF, b3 고감도 ZCT, b2 자동복귀, b1 부저, b0 50Hz)

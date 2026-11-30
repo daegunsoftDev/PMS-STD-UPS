@@ -5,7 +5,7 @@
 {attribute 'strict'}
 TYPE E_DistBasis :
 (
-	Rating		:= 0,	// 유닛 정격 비율
+	Rating		:= 0,	// PCS 정격 비율
 	Soc			:= 1,	// 방전은 SOC 높은 쪽, 충전은 SOC 낮은 쪽이 많이 (P만. Q는 정격 비율)
 	Equal		:= 2	// 균등
 ) INT;

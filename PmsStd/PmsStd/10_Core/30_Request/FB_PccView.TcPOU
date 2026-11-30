@@ -1,0 +1,89 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <POU Name="FB_PccView" Id="{8ddf845e-d898-40f7-8a6a-5af5b5b4113d}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_PccView	// 접속점마다 모듈에 넘길 요약을 모음 (읽기 전용)
+// 가용 한도(정격·배터리)는 FB_EquipmentLimits 결과를 그대로 옮김 (여기서 다시 세지 않음). 여기서 세는 것: 정격 합(전체), 출력 합, 가용 PCS 수, SOC
+VAR_IN_OUT CONSTANT
+	iq_astPcc		: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_PccMeas;
+	iq_astPcs		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_PcsState;
+	iq_astAvail		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_PcsAvail;
+	iq_astPcsCfg	: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_PcsCfg;
+	iq_astDcBus	: ARRAY[1..GVL_PARAM.DCBUS_COUNT] OF ST_DcBusState;
+	iq_aePccState	: ARRAY[1..GVL_PARAM.PCC_COUNT] OF E_PccState;	// 시퀀서 그룹 상태 (지난 스캔)
+	iq_astPccEnv	: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_PccEnvelope;	// 그룹 설비 범위 (FB_EquipmentLimits)
+END_VAR
+VAR_OUTPUT
+	q_astView		: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_PccView;
+END_VAR
+VAR_TEMP
+	g				: UINT;
+	u				: UINT;
+	b				: UINT;
+	bSocFirst		: BOOL;
+	fSocW			: REAL;
+	fWSum			: REAL;
+	abBatIn			: ARRAY[1..GVL_PARAM.DCBUS_COUNT] OF BOOL;	// 이 접속점의 가용 PCS가 쓰는 DC 버스
+	stView				: ST_PccView;
+	stNone			: ST_PccView;
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[FOR g := 1 TO GVL_PARAM.PCC_COUNT DO
+	stView			:= stNone;
+	stView.nPcc	:= g;
+	stView.eState	:= iq_aePccState[g];
+	stView.stMeter	:= iq_astPcc[g];
+	FOR b := 1 TO GVL_PARAM.DCBUS_COUNT DO
+		abBatIn[b] := FALSE;
+	END_FOR
+
+	// PCS: 정격 합·출력 합(실측)은 전부, 가용 PCS 수
+	FOR u := 1 TO GVL_PARAM.PCS_COUNT DO
+		IF iq_astPcsCfg[u].nPcc = g THEN
+			stView.fPRatedSum	:= stView.fPRatedSum + iq_astPcsCfg[u].fPRated;
+			stView.fQRatedSum	:= stView.fQRatedSum + iq_astPcsCfg[u].fQRated;
+			IF iq_astPcs[u].stP.bValid THEN stView.fPOut := stView.fPOut + iq_astPcs[u].stP.fValue; END_IF
+			IF iq_astPcs[u].stQ.bValid THEN stView.fQOut := stView.fQOut + iq_astPcs[u].stQ.fValue; END_IF
+			IF iq_astAvail[u].bAvail THEN
+				stView.nPcsAvail	:= stView.nPcsAvail + 1;
+				b := iq_astPcsCfg[u].nDcBus;
+				IF b >= 1 AND b <= GVL_PARAM.DCBUS_COUNT THEN
+					abBatIn[b] := TRUE;
+				END_IF
+			END_IF
+		END_IF
+	END_FOR
+
+	// SOC: 가용 PCS가 쓰는 DC 버스만, 여러 PCS가 같은 그룹을 써도 한 번만 셈 (용량 가중)
+	bSocFirst	:= TRUE;
+	fSocW		:= 0;
+	fWSum		:= 0;
+	FOR b := 1 TO GVL_PARAM.DCBUS_COUNT DO
+		IF abBatIn[b] AND iq_astDcBus[b].bUsable THEN
+			stView.fCapacity := stView.fCapacity + iq_astDcBus[b].fCapacity;
+			IF iq_astDcBus[b].stSoc.bValid THEN
+				IF bSocFirst OR iq_astDcBus[b].stSocMin.fValue < stView.stSocMin.fValue THEN stView.stSocMin.fValue := iq_astDcBus[b].stSocMin.fValue; END_IF
+				IF bSocFirst OR iq_astDcBus[b].stSocMax.fValue > stView.stSocMax.fValue THEN stView.stSocMax.fValue := iq_astDcBus[b].stSocMax.fValue; END_IF
+				fSocW		:= fSocW + iq_astDcBus[b].stSoc.fValue * iq_astDcBus[b].fSocWeight;
+				fWSum		:= fWSum + iq_astDcBus[b].fSocWeight;
+				bSocFirst	:= FALSE;
+			END_IF
+		END_IF
+	END_FOR
+	IF fWSum > 0 THEN
+		stView.stSocAvg.fValue	:= fSocW / fWSum;
+		stView.stSocAvg.bValid	:= TRUE;
+		stView.stSocMin.bValid	:= TRUE;
+		stView.stSocMax.bValid	:= TRUE;
+	END_IF
+
+	// 가용 한도는 설비 한도 결과 (FB_EquipmentLimits)
+	stView.fPRatedAvail	:= iq_astPccEnv[g].stRating.fMax;
+	stView.fQRatedAvail	:= iq_astPccEnv[g].stQ.fMax;
+	stView.fSRatedAvail	:= iq_astPccEnv[g].fSMax;
+	stView.fPDisMax	:= iq_astPccEnv[g].stBattery.fMax;
+	stView.fPChgMax	:= -iq_astPccEnv[g].stBattery.fMin;
+	q_astView[g] := stView;
+END_FOR]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

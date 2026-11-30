@@ -9,7 +9,7 @@ VAR_INPUT
 	i_bReady			: BOOL := TRUE;		// 접속 시작 허가 (이중화: 역할이 정해진 뒤)
 END_VAR
 VAR_OUTPUT
-	q_abBrokerUse		: ARRAY[1..3] OF BOOL;	// 쓰는 브로커 (1 Cloud, 2 Local, 3 Azure = i_stSet bUse) [9번 수정 2026-11-09: 추가]
+	q_abBrokerUse		: ARRAY[1..3] OF BOOL;	// 쓰는 브로커 (1 Cloud, 2 Local, 3 Azure = i_stSet bUse)
 	q_abBrokerConn		: ARRAY[1..3] OF BOOL;	// 구독 클라이언트가 접속됨 (쓰지 않는 브로커·접속 시작 전은 FALSE)
 END_VAR
 VAR
@@ -25,6 +25,8 @@ VAR
 	anRxBatCommand		: ARRAY[0..(SIZEOF(ST_MqttCommandHeader) + SIZEOF(ST_MqttCommand_Rx) * GVL_PARAM.BMS_COUNT - 1)] OF BYTE;
 	anRxUpsCommand		: ARRAY[0..(SIZEOF(ST_MqttCommandHeader) + SIZEOF(ST_MqttCommand_Rx) * GVL_PARAM.UPS_COUNT - 1)] OF BYTE;
 	anRxProtectionConfig : ARRAY[0..(SIZEOF(ST_MqttCommandHeader) + SIZEOF(ST_ProtectionConfig_Rx) - 1)] OF BYTE;
+	nEchoUps : UINT;				// config/ups echo 기울기 REAL 바꾸기 (명세 임시)
+	pEchoSlope : POINTER TO REAL;	// echo 레코드 SlopeVoltagePerCell.value 자리 (4 B)
 
 	(* ---------- 브로커 ---------- *)
 	fbCloudSub			: FB_MqttSubscribe;
@@ -37,7 +39,7 @@ VAR
 
 	(* ---------- 시각 ---------- *)
 	fbLocalTime			: FB_LocalSystemTime := (sNetID := '', bEnable := TRUE);
-	sTimeStamp			: STRING(23);		// '2024-09-04 11:11:11.123' (보고 헤더·DB 저장 시각)
+	sTimeStamp			: STRING(23);		// '11:11:11.123' (보고 헤더·DB 저장 시각)
 
 	(* ---------- 수신 합산 (브로커 3개 → GVL_MQTT) ---------- *)
 	i					: UINT;
@@ -92,13 +94,14 @@ IF tonStartDelay.Q AND i_bReady THEN
 	A_MergeRxCount();
 	A_PublishLogger();
 END_IF
-// [9번 수정 2026-11-09: 추가] 브로커 접속 상태 (PRG_Mqtt → GVL_IF → MAIN FB_BrokerWatch)
+// 브로커 접속 상태 (PRG_Mqtt → GVL_IF → MAIN FB_BrokerWatch)
 q_abBrokerUse[1]	:= i_stSet.stCloud.bUse;
 q_abBrokerUse[2]	:= i_stSet.stLocal.bUse;
 q_abBrokerUse[3]	:= i_stSet.stAzure.bUse;
-q_abBrokerConn[1]	:= i_stSet.stCloud.bUse AND tonStartDelay.Q AND i_bReady AND fbCloudSub.q_bConnected;
-q_abBrokerConn[2]	:= i_stSet.stLocal.bUse AND tonStartDelay.Q AND i_bReady AND fbLocalSub.q_bConnected;
-q_abBrokerConn[3]	:= i_stSet.stAzure.bUse AND tonStartDelay.Q AND i_bReady AND fbAzureSub.q_bConnected;]]></ST>
+// 발행과 구독은 따로 접속(ClientId 다름) → 둘 다 붙어 있어야 접속으로 봄 (발행만 끊겨 EMS가 데이터를 못 받는데 알람이 없던 결함, 명세 RD-MQTT-01)
+q_abBrokerConn[1]	:= i_stSet.stCloud.bUse AND tonStartDelay.Q AND i_bReady AND fbCloudSub.q_bConnected AND fbCloudPub.q_bConnected;
+q_abBrokerConn[2]	:= i_stSet.stLocal.bUse AND tonStartDelay.Q AND i_bReady AND fbLocalSub.q_bConnected AND fbLocalPub.q_bConnected;
+q_abBrokerConn[3]	:= i_stSet.stAzure.bUse AND tonStartDelay.Q AND i_bReady AND fbAzureSub.q_bConnected AND fbAzurePub.q_bConnected;]]></ST>
     </Implementation>
     <Action Name="A_InitPublishTable" Id="{20178adb-5240-452e-ba16-a70b939ea5de}">
       <Implementation>
@@ -222,7 +225,7 @@ astPubConfigTable[2].nStagingSize    := SIZEOF(g_stBatConfigEcho);
 
 astPubConfigTable[3].sCategory       := 'config';
 astPubConfigTable[3].sTopic          := 'protection';
-astPubConfigTable[3].pDeviceSrc      := ADR(g_stProtectionConfigEcho.Record);	// [결함 12 수정 2026-11-04: 원래 g_stProtectionConfigWireIn]
+astPubConfigTable[3].pDeviceSrc      := ADR(g_stProtectionConfigEcho.Record);	
 astPubConfigTable[3].nDeviceElemSize := SIZEOF(ST_ProtectionConfig_Rx);
 astPubConfigTable[3].nDeviceCount    := 1;
 astPubConfigTable[3].pStaging        := ADR(g_stProtectionConfigEcho);
@@ -241,7 +244,7 @@ astSubCommandTable[1].nDeviceCapacity    := UINT_TO_UDINT(GVL_PARAM.PCS_COUNT);
 astSubCommandTable[1].pRxBuffer      := ADR(anRxPcsCommand);
 astSubCommandTable[1].nRxBufferSize  := SIZEOF(anRxPcsCommand);
 astSubCommandTable[1].nMaxRecords     := (SIZEOF(anRxPcsCommand) - SIZEOF(ST_MqttCommandHeader)) / SIZEOF(ST_MqttCommand_Rx);
-astSubCommandTable[1].nIndexOffset    := 0;	// 버전 2: DeviceIndex는 레코드 맨 앞 [2026-11-25]
+astSubCommandTable[1].nIndexOffset    := 0;	// 버전 2: DeviceIndex는 레코드 맨 앞
 
 astSubCommandTable[2].sCategory   := 'command';
 astSubCommandTable[2].sTopic      := 'bat';
@@ -264,7 +267,7 @@ astSubCommandTable[3].pRxBuffer      := ADR(anRxUpsCommand);
 astSubCommandTable[3].nRxBufferSize  := SIZEOF(anRxUpsCommand);
 astSubCommandTable[3].nMaxRecords     := (SIZEOF(anRxUpsCommand) - SIZEOF(ST_MqttCommandHeader)) / SIZEOF(ST_MqttCommand_Rx);
 astSubCommandTable[3].nIndexOffset    := 0;
-// UPS 번호도 1부터: F_MqttDistribute.DEVICE_ID_BASE가 모든 토픽에 적용 (원래 여기서 nDeviceIdBase := 1) [1부터 2026-11-10]
+// UPS 번호도 1부터: F_MqttDistribute.DEVICE_ID_BASE가 모든 토픽에 적용 (원래 여기서 nDeviceIdBase := 1)
 
 astSubConfigTable[4].sCategory := 'config';
 astSubConfigTable[4].sTopic := 'ups';
@@ -275,7 +278,7 @@ astSubConfigTable[4].nDeviceCapacity := UINT_TO_UDINT(GVL_PARAM.UPS_COUNT);
 astSubConfigTable[4].pRxBuffer := ADR(g_stUpsConfigWireIn);
 astSubConfigTable[4].nRxBufferSize := SIZEOF(g_stUpsConfigWireIn);
 astSubConfigTable[4].nMaxRecords := UINT_TO_UDINT(GVL_PARAM.UPS_COUNT);
-// UPS DeviceId 1부터: DEVICE_ID_BASE 적용 (원래 nDeviceIdBase := 1) [1부터 2026-11-10]
+// UPS DeviceId 1부터: DEVICE_ID_BASE 적용 (원래 nDeviceIdBase := 1)
 
 (*config*)
 astSubConfigTable[1].sCategory   := 'config';
@@ -304,14 +307,14 @@ astSubConfigTable[3].bIndexed    := FALSE;		// DeviceIndex 없는 단일 레코�
 astSubConfigTable[3].pDestArray  := ADR(g_stProtectionConfig);
 astSubConfigTable[3].nElementSize:= SIZEOF(ST_ProtectionConfig_Rx);
 astSubConfigTable[3].nDeviceCapacity    := 1;
-astSubConfigTable[3].pRxBuffer      := ADR(g_stProtectionConfigWireIn);	// [결함 12 수정 2026-11-04: pcs·bat처럼 수신 버퍼 = WireIn (헤더 Location·UserName을 echo에 씀). 원래 ADR(anRxProtectionConfig)]
-astSubConfigTable[3].nRxBufferSize  := SIZEOF(g_stProtectionConfigWireIn);	// [결함 12 수정 2026-11-04: 원래 SIZEOF(anRxProtectionConfig)]
-astSubConfigTable[3].nMaxRecords     := (SIZEOF(g_stProtectionConfigWireIn) - SIZEOF(ST_MqttCommandHeader)) / SIZEOF(ST_ProtectionConfig_Rx);	// [결함 12 수정 2026-11-04: 원래 SIZEOF(anRxProtectionConfig)] // 결과적으로 1]]></ST>
+astSubConfigTable[3].pRxBuffer      := ADR(g_stProtectionConfigWireIn);	
+astSubConfigTable[3].nRxBufferSize  := SIZEOF(g_stProtectionConfigWireIn);	
+astSubConfigTable[3].nMaxRecords     := (SIZEOF(g_stProtectionConfigWireIn) - SIZEOF(ST_MqttCommandHeader)) / SIZEOF(ST_ProtectionConfig_Rx);	// // 결과적으로 1]]></ST>
       </Implementation>
     </Action>
     <Action Name="A_MakeTimeStamp" Id="{1af242ef-6411-4b93-af32-ebb88dd51b0f}">
       <Implementation>
-        <ST><![CDATA[(* 현지 시각 → '2024-09-04 11:11:11.123' (F_MqttTimeText).
+        <ST><![CDATA[(* 현지 시각 → '11:11:11.123' (F_MqttTimeText).
    같이 현지 − UTC 차이를 구해 둔다 (로거 시각을 현지 시각으로 바꿀 때). 시간대는 15분 단위라 반올림.
    현지 시각을 아직 못 얻었으면(bValid FALSE) 지난 값 유지 *)
 IF fbLocalTime.bValid THEN
@@ -406,7 +409,15 @@ g_stUpsConfigEcho.Header.SiteID:=i_stSet.nSiteId;
 g_stUpsConfigEcho.Header.Location:=g_stUpsConfigWireIn.Header.Location;
 g_stUpsConfigEcho.Header.UserName:=g_stUpsConfigWireIn.Header.UserName;
 g_stUpsConfigEcho.Header.TimeStamp:=sTimeStamp;
-MEMCPY(destAddr:=ADR(g_stUpsConfigEcho.Records),srcAddr:=ADR(g_astUpsConfig),n:=SIZEOF(g_astUpsConfig));
+MEMCPY(destAddr:=ADR(g_stUpsConfigEcho.Records),srcAddr:=ADR(g_astUpsConfigActual),n:=SIZEOF(g_astUpsConfigActual));	// 명세: UPS 실제 설정값 (예전: 받은 값 g_astUpsConfig)
+// 명세 (임시, 회사 EMS가 DINT로 바꿀 때까지 GVL_MQTT.UPS_SLOPE_WIRE_REAL = TRUE): echo의 기울기를 REAL로 보냄.
+// 같은 칸의 값 4 B를 REAL 비트로 덮어씀 (칸 8 B·레코드 164 B 그대로). DINT −3을 REAL로 읽으면 NaN이 되어 EMS가 echo 전체를 버렸음
+IF GVL_MQTT.UPS_SLOPE_WIRE_REAL THEN
+	FOR nEchoUps := 0 TO GVL_PARAM.UPS_COUNT - 1 DO
+		pEchoSlope := ADR(g_stUpsConfigEcho.Records[nEchoUps].SlopeVoltagePerCell.value);
+		pEchoSlope^ := DINT_TO_REAL(g_astUpsConfigActual[nEchoUps].SlopeVoltagePerCell.value);
+	END_FOR
+END_IF
 
 (* --- config echo (PCS) --- *)
 g_stPcsConfigEcho.Header.HeaderVersion  := GVL_MQTT.HEADER_VERSION;
@@ -416,7 +427,7 @@ g_stPcsConfigEcho.Header.Location       := g_stPcsConfigWireIn.Header.Location;	
 g_stPcsConfigEcho.Header.SiteID         := i_stSet.nSiteId;
 g_stPcsConfigEcho.Header.UserName       := g_stPcsConfigWireIn.Header.UserName;	// 받은 값 그대로
 g_stPcsConfigEcho.Header.TimeStamp      := sTimeStamp;
-// [9-21 수정 2026-11-04: 받은 값 대신 실제 반영된 설정을 echo (MAIN FB_EmsConfigApply → GVL_IF → PRG_Mqtt). 아직 없으면 받은 값. 원래 이 줄만:
+// [9-21 수정 받은 값 대신 실제 반영된 설정을 echo (MAIN FB_EmsConfigApply → GVL_IF → PRG_Mqtt). 아직 없으면 받은 값. 원래 이 줄만:
 //   MEMCPY(destAddr := ADR(g_stPcsConfigEcho.Records), srcAddr := ADR(g_astPcsConfig), n := SIZEOF(g_astPcsConfig));]
 IF g_bConfigApplied THEN
 	MEMCPY(destAddr := ADR(g_stPcsConfigEcho.Records), srcAddr := ADR(g_astPcsConfigApplied), n := SIZEOF(g_astPcsConfigApplied));
@@ -432,7 +443,7 @@ g_stBatConfigEcho.Header.Location       := g_stBatConfigWireIn.Header.Location;
 g_stBatConfigEcho.Header.SiteID         := i_stSet.nSiteId;
 g_stBatConfigEcho.Header.UserName       := g_stBatConfigWireIn.Header.UserName;
 g_stBatConfigEcho.Header.TimeStamp      := sTimeStamp;
-// [9-21 수정 2026-11-04: 받은 값 대신 실제 반영된 설정을 echo (MAIN FB_EmsConfigApply → GVL_IF → PRG_Mqtt). 아직 없으면 받은 값. 원래 이 줄만:
+// [9-21 수정 받은 값 대신 실제 반영된 설정을 echo (MAIN FB_EmsConfigApply → GVL_IF → PRG_Mqtt). 아직 없으면 받은 값. 원래 이 줄만:
 //   MEMCPY(destAddr := ADR(g_stBatConfigEcho.Records), srcAddr := ADR(g_astBatConfig), n := SIZEOF(g_astBatConfig));]
 IF g_bConfigApplied THEN
 	MEMCPY(destAddr := ADR(g_stBatConfigEcho.Records), srcAddr := ADR(g_astBatConfigApplied), n := SIZEOF(g_astBatConfigApplied));
@@ -440,7 +451,7 @@ ELSE
 	MEMCPY(destAddr := ADR(g_stBatConfigEcho.Records), srcAddr := ADR(g_astBatConfig), n := SIZEOF(g_astBatConfig));
 END_IF
 
-(* --- config echo (Protection) --- [결함 12 수정 2026-11-04: 추가] *)
+(* --- config echo (Protection) --- *)
 g_stProtectionConfigEcho.Header.HeaderVersion  := GVL_MQTT.HEADER_VERSION;
 g_stProtectionConfigEcho.Header.CommandVersion := GVL_MQTT.COMMAND_VERSION;
 g_stProtectionConfigEcho.Header.DeviceCount    := 1;
@@ -510,19 +521,19 @@ FOR i := 1 TO GVL_MQTT.CONFIG_TOPIC_COUNT DO
 	IF fbCloudSub.q_anCfgRxCount[i] <> anPrevCfgCount[1, i] THEN
 		anPrevCfgCount[1, i]	:= fbCloudSub.q_anCfgRxCount[i];
 		g_asCfgRxTime[i]		:= fbCloudSub.q_asCfgRxTime[i];
-		g_anCfgRxRecords[i]		:= fbCloudSub.q_anCfgRxRecords[i];	// [21번 수정 2026-11-09]
+		g_anCfgRxRecords[i]		:= fbCloudSub.q_anCfgRxRecords[i];	
 		g_anCfgRxCount[i]		:= g_anCfgRxCount[i] + 1;
 	END_IF
 	IF fbLocalSub.q_anCfgRxCount[i] <> anPrevCfgCount[2, i] THEN
 		anPrevCfgCount[2, i]	:= fbLocalSub.q_anCfgRxCount[i];
 		g_asCfgRxTime[i]		:= fbLocalSub.q_asCfgRxTime[i];
-		g_anCfgRxRecords[i]		:= fbLocalSub.q_anCfgRxRecords[i];	// [21번 수정 2026-11-09]
+		g_anCfgRxRecords[i]		:= fbLocalSub.q_anCfgRxRecords[i];	
 		g_anCfgRxCount[i]		:= g_anCfgRxCount[i] + 1;
 	END_IF
 	IF fbAzureSub.q_anCfgRxCount[i] <> anPrevCfgCount[3, i] THEN
 		anPrevCfgCount[3, i]	:= fbAzureSub.q_anCfgRxCount[i];
 		g_asCfgRxTime[i]		:= fbAzureSub.q_asCfgRxTime[i];
-		g_anCfgRxRecords[i]		:= fbAzureSub.q_anCfgRxRecords[i];	// [21번 수정 2026-11-09]
+		g_anCfgRxRecords[i]		:= fbAzureSub.q_anCfgRxRecords[i];	
 		g_anCfgRxCount[i]		:= g_anCfgRxCount[i] + 1;
 	END_IF
 END_FOR]]></ST>

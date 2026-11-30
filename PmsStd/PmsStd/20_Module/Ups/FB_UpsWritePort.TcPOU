@@ -1,0 +1,111 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
+  <POU Name="FB_UpsWritePort" Id="{cdb26759-3218-44e5-97e0-80fad2e95619}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_UpsWritePort IMPLEMENTS I_Ups		// 요청원 하나의 UPS 쓰기 포트: 받은 쓰기를 세기와 함께 UPS 쓰기 중계(FB_UpsWriteRelay)로 넘김
+(* 요청원(FB_UpsSafetyResponse·FB_UpsCommand·FB_UpsConfigApply)은 i_ipUps로 이 포트를 받는다. 장비 통신(M_Cycle)은 하지 않는다.
+   MAIN이 매 스캔 i_pRelay·i_nPrio를 넣는다. 상태·이름은 중계가 가리키는 UPS 것을 그대로 돌려준다 *)
+VAR_INPUT
+	i_pRelay		: POINTER TO FB_UpsWriteRelay;	// UPS 쓰기 중계 (MAIN이 매 스캔 넣음)
+	i_nPrio			: UINT;							// 이 요청원의 세기: 1 사고 대응, 2 EMS 명령, 3 설정 쓰기
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[]]></ST>
+    </Implementation>
+    <Method Name="M_Cycle" Id="{68c33973-008a-4620-8c7f-71953fbc35e1}">
+      <Declaration><![CDATA[METHOD M_Cycle		// 하지 않음 (장비 통신은 드라이버가)
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="M_RequestCommand" Id="{878d087e-abdb-4900-be6f-2018bac5952a}">
+      <Declaration><![CDATA[METHOD M_RequestCommand : BOOL
+VAR_INPUT
+	i_eCommand	: E_UpsCommand;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF i_pRelay <> 0 THEN
+	M_RequestCommand := i_pRelay^.M_Command(i_nPrio := i_nPrio, i_eCmd := i_eCommand);
+END_IF
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="M_SetParameter" Id="{325ec5ee-f80a-4c7d-9912-2092f9feffaa}">
+      <Declaration><![CDATA[METHOD M_SetParameter : BOOL
+VAR_INPUT
+	i_nAddress	: WORD;
+	i_wRawValue	: WORD;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF i_pRelay <> 0 THEN
+	M_SetParameter := i_pRelay^.M_Parameter(i_nPrio := i_nPrio, i_nAddress := i_nAddress, i_wRawValue := i_wRawValue);
+END_IF
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="M_ReasonText" Id="{ec622631-8994-40a8-9dbd-0c7312d35127}">
+      <Declaration><![CDATA[METHOD M_ReasonText : WSTRING(63)
+VAR_INPUT
+	i_nReason	: UINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[M_ReasonText := "";
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="M_CheckSet" Id="{d8e17431-0e5b-499c-ad00-eeb11f9d6b20}">
+      <Declaration><![CDATA[METHOD M_CheckSet : WSTRING(63)
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[M_CheckSet := "";
+]]></ST>
+      </Implementation>
+    </Method>
+    <Property Name="ModuleId" Id="{9570c52d-83e0-45b0-8d1a-047c4aa188e2}">
+      <Declaration><![CDATA[PROPERTY ModuleId : UINT]]></Declaration>
+      <Get Name="Get" Id="{9abf7ccf-1a58-4d5c-a19d-a25cadd02c63}">
+        <Declaration><![CDATA[]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[IF i_pRelay <> 0 THEN
+	IF i_pRelay^.i_ipUps <> 0 THEN
+		ModuleId := i_pRelay^.i_ipUps.ModuleId;
+	END_IF
+END_IF
+]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+    <Property Name="ModuleName" Id="{c9495260-797a-4ac7-9d2b-9bdfa68b37c3}">
+      <Declaration><![CDATA[PROPERTY ModuleName : STRING(31)]]></Declaration>
+      <Get Name="Get" Id="{56be2508-dded-47a1-a849-278768011d4d}">
+        <Declaration><![CDATA[]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[IF i_pRelay <> 0 THEN
+	IF i_pRelay^.i_ipUps <> 0 THEN
+		ModuleName := i_pRelay^.i_ipUps.ModuleName;
+	END_IF
+END_IF
+]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+    <Property Name="UpsState" Id="{11764d74-beea-45c9-ad24-322e106a5047}">
+      <Declaration><![CDATA[PROPERTY UpsState : ST_UpsState]]></Declaration>
+      <Get Name="Get" Id="{e2373965-34b3-41eb-864a-94094067519c}">
+        <Declaration><![CDATA[]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[IF i_pRelay <> 0 THEN
+	IF i_pRelay^.i_ipUps <> 0 THEN
+		UpsState := i_pRelay^.i_ipUps.UpsState;
+	END_IF
+END_IF
+]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+  </POU>
+</TcPlcObject>

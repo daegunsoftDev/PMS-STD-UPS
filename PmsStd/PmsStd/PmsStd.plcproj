@@ -18,6 +18,177 @@
     <LibraryReferences>{b1bcb8f5-e02d-4037-bd51-4f7197da8c49}</LibraryReferences>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="10_Core\00_Type\E_PccState.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\00_Type\ST_CtrlAlgoReg.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\00_Type\ST_CtrlFeedback.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\00_Type\ST_DcBusLimitOut.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\00_Type\ST_DcBusLimitView.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\00_Type\ST_PccCfg.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\00_Type\ST_PccSet.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\00_Type\ST_PccView.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\00_Type\ST_PcsCfg.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\00_Type\ST_PcsLimitView.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\00_Type\ST_PcsPQReq.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\00_Type\ST_PcsState.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\00_Type\ST_PcsView.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\01_Interface\I_DcBusLimitRule.TcIO">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\01_Interface\I_PcsLimitRule.TcIO">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\02_Util\FB_CondDetect.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\20_Protection\FB_DcBus.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\20_Protection\FB_PcsAvail.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\20_Protection\ST_DcBusEnvelope.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\20_Protection\ST_DcBusState.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\20_Protection\ST_PccEnvelope.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\20_Protection\ST_PcsAvail.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\20_Protection\ST_PcsEnvelope.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\20_Protection\ST_PcsProt.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\30_Request\FB_PccView.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\30_Request\FB_PcsView.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\40_Arbitration\E_PcsRole.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\40_Arbitration\F_LimitCheck.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\50_Distribution\E_PcsLimitBy.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\50_Distribution\ST_PcsDiag.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\60_Dispatch\E_PcsSeq.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\60_Dispatch\FB_PccState.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="10_Core\60_Dispatch\FB_PcsSeq.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="20_Module\Common\FB_CmdWriteRetry.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="20_Module\Common\FB_PcsLimit.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="20_Module\Common\ST_PcsLimitItem.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="20_Module\Common\ST_PcsLimitSet.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="20_Module\ControlMode\FB_CmFreqDroop.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="20_Module\ControlMode\FB_CmZeroPower.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="20_Module\ControlMode\ST_CmFreqDroopSet.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="20_Module\Driver\Common\FB_MbReadBlocks.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="20_Module\Driver\Common\ST_MbReadBlock.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="20_Module\Driver\Plaspo\FB_Pcs_Plaspo_V1.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="20_Module\Driver\Plaspo\ST_Pcs_Plaspo_V1_Raw.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="20_Module\Report\F_MeterToPvRecord.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="20_Module\Report\I_BmsReport.TcIO">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="20_Module\Report\I_MeterReport.TcIO">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="20_Module\Report\I_PcsReport.TcIO">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="20_Module\Virtual\FB_Bms_Sim.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="20_Module\Virtual\FB_Meter_Sim.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="20_Module\Virtual\FB_Pcs_Sim.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="99_Test\FB_TestAlgo.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="99_Test\FB_TestLimitNan.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="99_Test\FB_TestTariff.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="99_Test\PRG_TestCtrlCombined.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="99_Test\PRG_TestManualOrder.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="99_Test\PRG_TestPcsMode.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
     <Compile Include="FastTask.TcTTO">
       <SubType>Code</SubType>
     </Compile>
@@ -28,21 +199,6 @@
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="10_Core\00_Type\ST_RuleTargetReg.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="10_Core\00_Type\ST_UnitLimitView.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="10_Core\00_Type\ST_BatLimitView.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="10_Core\00_Type\ST_BatLimitOut.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="10_Core\01_Interface\I_UnitLimitRule.TcIO">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="10_Core\01_Interface\I_BatLimitRule.TcIO">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="10_Core\00_Type\ST_GateView.TcDUT">
@@ -81,15 +237,6 @@
     <Compile Include="10_Core\50_Distribution\FB_DistStd.TcPOU">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="10_Core\20_Protection\ST_UnitEnvelope.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="10_Core\20_Protection\ST_BatEnvelope.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="10_Core\20_Protection\ST_GroupEnvelope.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
     <Compile Include="10_Core\20_Protection\FB_EquipmentLimits.TcPOU">
       <SubType>Code</SubType>
     </Compile>
@@ -114,22 +261,10 @@
     <Compile Include="10_Core\40_Arbitration\FB_PermitEval.TcPOU">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="10_Core\60_Dispatch\FB_GroupState.TcPOU">
-      <SubType>Code</SubType>
-    </Compile>
     <Compile Include="10_Core\60_Dispatch\FB_BatRequest.TcPOU">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="20_Module\Common\FB_BreakerCtrl.TcPOU">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="20_Module\Common\ST_UnitLimitSet.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="20_Module\Common\ST_UnitLimitItem.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="20_Module\Common\FB_UnitLimit.TcPOU">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="20_Module\Common\ST_BreakerSet.TcDUT">
@@ -225,16 +360,10 @@
     <Compile Include="10_Core\00_Type\ST_SeqSet.TcDUT">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="10_Core\60_Dispatch\E_UnitSeq.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
     <Compile Include="10_Core\60_Dispatch\E_SeqRefuse.TcDUT">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="10_Core\60_Dispatch\F_CmdReached.TcPOU">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="10_Core\60_Dispatch\FB_UnitSeq.TcPOU">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="10_Core\60_Dispatch\FB_BmsSeq.TcPOU">
@@ -247,9 +376,6 @@
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="10_Core\00_Type\E_DistBasis.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="10_Core\50_Distribution\E_UnitLimitBy.TcDUT">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="10_Core\00_Type\ST_CmdFilterSet.TcDUT">
@@ -282,9 +408,6 @@
     <Compile Include="10_Core\40_Arbitration\FB_Gate.TcPOU">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="10_Core\50_Distribution\ST_UnitDiag.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
     <Compile Include="10_Core\50_Distribution\ST_DistDiag.TcDUT">
       <SubType>Code</SubType>
     </Compile>
@@ -300,9 +423,6 @@
     <Compile Include="10_Core\00_Type\E_SelectMode.TcDUT">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="10_Core\00_Type\ST_GroupSet.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
     <Compile Include="10_Core\00_Type\ST_ManualPolicy.TcDUT">
       <SubType>Code</SubType>
     </Compile>
@@ -316,9 +436,6 @@
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="10_Core\02_Util\F_RampStep.TcPOU">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="10_Core\40_Arbitration\E_UnitRole.TcDUT">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="10_Core\40_Arbitration\ST_Pick.TcDUT">
@@ -369,9 +486,6 @@
     <Compile Include="10_Core\40_Arbitration\FB_ShapePath.TcPOU">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="10_Core\00_Type\ST_UnitReq.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
     <Compile Include="10_Core\00_Type\ST_BmsCfg.TcDUT">
       <SubType>Code</SubType>
     </Compile>
@@ -379,15 +493,6 @@
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="10_Core\20_Protection\ST_BmsAvail.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="10_Core\20_Protection\ST_BatGroupState.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="10_Core\20_Protection\FB_BatGroup.TcPOU">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="10_Core\30_Request\FB_GroupView.TcPOU">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="10_Core\30_Request\FB_SourceHub.TcPOU">
@@ -405,12 +510,6 @@
     <Compile Include="10_Core\00_Type\ST_ProtCfg.TcDUT">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="10_Core\20_Protection\ST_UnitProt.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="10_Core\20_Protection\ST_UnitAvail.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
     <Compile Include="10_Core\20_Protection\F_PcsRank.TcPOU">
       <SubType>Code</SubType>
     </Compile>
@@ -421,9 +520,6 @@
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="10_Core\20_Protection\FB_Protection.TcPOU">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="10_Core\20_Protection\FB_UnitAvail.TcPOU">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="10_Core\00_Type\ST_PointTerm.TcDUT">
@@ -444,9 +540,6 @@
     <Compile Include="90_Project\GVL_TEST.TcGVL">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="10_Core\00_Type\E_GroupState.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
     <Compile Include="10_Core\00_Type\E_LimitBasis.TcDUT">
       <SubType>Code</SubType>
     </Compile>
@@ -463,12 +556,6 @@
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="10_Core\00_Type\ST_BatState.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="10_Core\00_Type\ST_GroupCfg.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="10_Core\00_Type\ST_GroupView.TcDUT">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="10_Core\00_Type\ST_Limit.TcDUT">
@@ -544,12 +631,6 @@
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="10_Core\00_Type\ST_BatCmdMode.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="10_Core\00_Type\ST_UnitCfg.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="10_Core\00_Type\ST_UnitState.TcDUT">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="10_Core\00_Type\ST_Val.TcDUT">
@@ -738,6 +819,9 @@
     <Compile Include="20_Module\Mqtt\Config\ST_CommonConfig_REAL.TcDUT">
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="20_Module\Mqtt\Config\ST_CommonConfig_DINT.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
     <Compile Include="20_Module\Mqtt\Config\ST_CommonConfig_UDINT.TcDUT">
       <SubType>Code</SubType>
     </Compile>
@@ -805,18 +889,6 @@
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="20_Module\Report\FB_RptSebangUps.TcPOU">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="20_Module\Report\FB_RptPlaspoPcs.TcPOU">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="20_Module\Virtual\FB_BmsSim.TcPOU">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="20_Module\Virtual\FB_MeterSim.TcPOU">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="20_Module\Virtual\FB_PcsSim.TcPOU">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="20_Module\Virtual\FB_SrcTest.TcPOU">
@@ -915,25 +987,7 @@
     <Compile Include="99_Test\PRG_TestCtrlMode.TcPOU">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="99_Test\PRG_TestSchedLive.TcPOU">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="99_Test\PRG_TestPeakLive.TcPOU">
-      <SubType>Code</SubType>
-    </Compile>
     <Compile Include="10_Core\00_Type\E_PccShare.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="10_Core\00_Type\ST_UnitView.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="10_Core\30_Request\FB_UnitView.TcPOU">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="99_Test\PRG_TestUnitMode.TcPOU">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="99_Test\PRG_TestStdLive.TcPOU">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="99_Test\PRG_TestLogger.TcPOU">
@@ -969,9 +1023,6 @@
     <Compile Include="20_Module\ControlMode\ST_CmPeakCutSet.TcDUT">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="20_Module\ControlMode\ST_CmSchedPeakSet.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
     <Compile Include="20_Module\ControlMode\F_CmVelocity.TcPOU">
       <SubType>Code</SubType>
     </Compile>
@@ -987,16 +1038,7 @@
     <Compile Include="20_Module\ControlMode\FB_CmPeakCut.TcPOU">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="20_Module\ControlMode\FB_CmSchedPeak.TcPOU">
-      <SubType>Code</SubType>
-    </Compile>
     <Compile Include="20_Module\Common\FB_LocalClock.TcPOU">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="20_Module\Driver\Plaspo\ST_PlaspoPcsRaw.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="20_Module\Driver\Plaspo\FB_PlaspoPcs.TcPOU">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="20_Module\Virtual\PRG_SimLink.TcPOU">
@@ -1059,6 +1101,7 @@
   </ItemGroup>
   <ItemGroup>
     <Folder Include="10_Core" />
+    <Folder Include="20_Module\Driver\Common" />
     <Folder Include="10_Core\00_Type" />
     <Folder Include="10_Core\01_Interface" />
     <Folder Include="10_Core\02_Util" />
@@ -1285,24 +1328,12 @@
     </Compile>
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="20_Module\Mqtt\Config\ST_ScheduleWork_V1.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="20_Module\Mqtt\Config\ST_ScheduleHoliday_V1.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="20_Module\Mqtt\Config\ST_ScheduleDaily_V1.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="20_Module\Mqtt\Config\ST_ScheduleWeekly_V1.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
   </ItemGroup>
   <ItemGroup>
     <Compile Include="20_Module\Mqtt\ST_IfUpsConfigRx.TcDUT">
@@ -1310,33 +1341,6 @@
     </Compile>
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="20_Module\Ups\E_UpsChargeAction.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="20_Module\Ups\E_UpsChargeMode.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="20_Module\Ups\E_UpsChargeStep.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="20_Module\Ups\FB_UpsChargeRequest.TcPOU">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="20_Module\Ups\FB_UpsChargeSequence.TcPOU">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="20_Module\Ups\FB_UpsTemperatureCharge.TcPOU">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="20_Module\Ups\ST_UpsChargeFeedback.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="20_Module\Ups\ST_UpsChargeRequest.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="20_Module\Ups\ST_UpsChargeSet.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
     <Compile Include="20_Module\Ups\FB_UpsSafetyStage.TcPOU">
       <SubType>Code</SubType>
     </Compile>
@@ -1397,19 +1401,25 @@
     <Compile Include="20_Module\Report\FB_RptTempHum.TcPOU">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="20_Module\Driver\Esolution\ST_BatRackCmd.TcDUT">
+    <Compile Include="20_Module\Ups\ST_BatRackCmd.TcDUT">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="20_Module\Driver\Esolution\FB_BmsRackCommand.TcPOU">
+    <Compile Include="20_Module\Ups\FB_UpsWritePort.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="20_Module\Ups\FB_UpsWriteRelay.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="20_Module\Ups\FB_BmsRackCommand.TcPOU">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="20_Module\Mqtt\FB_EmsCmdGate.TcPOU">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="20_Module\Driver\Esolution\ST_BatCtlCmd.TcDUT">
+    <Compile Include="20_Module\Ups\ST_BatCtlCmd.TcDUT">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="20_Module\Driver\Esolution\FB_BmsContactorCommand.TcPOU">
+    <Compile Include="20_Module\Ups\FB_BmsContactorCommand.TcPOU">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="20_Module\Ups\FB_UpsSafetyResponse.TcPOU">

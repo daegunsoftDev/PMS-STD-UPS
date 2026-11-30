@@ -1,13 +1,14 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
   <POU Name="FB_BmsSeq" Id="{fd01772f-3ad0-46d6-828c-18d187f1cb5e}" SpecialFunc="None">
-    <Declaration><![CDATA[FUNCTION_BLOCK FB_BmsSeq		// BMS 하나의 접촉기: 투입은 요청·기동이 있을 때만, 개방·비상정지는 버스 유닛 정지 뒤. 보호 명령만 재시도, 실패는 알람만 (잠그지 않음)
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_BmsSeq		// BMS 하나의 접촉기: 투입은 요청·기동이 있을 때만, 개방·비상정지는 버스 PCS 정지 뒤. 보호 명령만 재시도, 실패는 알람만 (잠그지 않음)
 VAR_INPUT
-	i_bWantClose	: BOOL;			// 자동 투입 조건 (순서 기동 중인 유닛 있음, 투입 시점 OnStart)
+	i_bWantClose	: BOOL;			// 자동 투입 조건 (순서 기동 중인 PCS 있음, 투입 시점 OnStart)
 	i_bCloseReq		: BOOL;			// 지령원 BatClose 요청 (이번 스캔)
-	i_bOpenReq		: BOOL;			// 지령원 BatOpen 또는 정지 시 개방 (FB_BatRequest가 버스 유닛 정지를 이미 확인)
+	i_bOpenReq		: BOOL;			// 지령원 BatOpen 또는 정지 시 개방 (FB_BatRequest가 버스 PCS 정지를 이미 확인)
+	i_bSrcOpenReq	: BOOL;			// 그중 지령원 BatOpen (이번 스캔): 운전원이 다시 누르면 실패 표시를 지우고, 확인 중이어도 다시 보냄
 	i_eProtAction	: E_BatAction;	// 보호 조치
-	i_bUnitsStopped	: BOOL;			// 같은 버스 유닛이 모두 정지 (보호 기준: Stop·Fault 보고 또는 통신 끊김)
+	i_bPcssStopped	: BOOL;			// 같은 버스 PCS가 모두 정지 (보호 기준: Stop·Fault 보고 또는 통신 끊김)
 	i_bUsable		: BOOL;			// 통신·고장·시스템 정지·보호 이상 없음
 	i_stBms			: ST_BatState;
 	i_bReset		: BOOL;			// 고장 리셋: 상승 에지에 BMS가 고장이면 고장 리셋 명령 1회 (PMS 상태는 바꾸지 않음)
@@ -35,6 +36,7 @@ VAR_TEMP
 	bOpened			: BOOL;			// 개방 확인: 통신이 있고 접촉기 열림 (통신 끊김은 개방 확인 아님)
 	eProtCmd		: E_BatCmd;		// 보호 조치를 명령으로
 	nSeqBefore		: UDINT;
+	bCancelClose	: BOOL;			// 이번 스캔에 확인 중이던 투입을 개방 요청으로 취소함 (닫힌 것을 못 봐도 개방을 보냄)
 END_VAR
 ]]></Declaration>
     <Implementation>
@@ -53,8 +55,9 @@ IF eProtCmd = E_BatCmd.None THEN
 ELSIF NOT i_stBms.bComm THEN
 	_bProtNoComm := TRUE;
 END_IF
-// 실패 표시 지우기: 투입 요청, 새 기동, 보호 조치가 바뀌면 (다시 보낼 수 있음)
-IF i_bCloseReq OR _rtWantClose.Q OR i_eProtAction <> _eLastProt THEN
+// 실패 표시 지우기: 투입 요청, 지령원 개방 요청, 새 기동, 보호 조치가 바뀌면 (다시 보낼 수 있음)
+// 정지 시 개방은 조건이 맞는 동안 매 스캔 켜져 있어 여기서 지우지 않음 (실패한 뒤 매 스캔 다시 보내지 않게)
+IF i_bCloseReq OR i_bSrcOpenReq OR _rtWantClose.Q OR i_eProtAction <> _eLastProt THEN
 	q_eFailCmd := E_BatCmd.None;
 END_IF
 _eLastProt := i_eProtAction;
@@ -64,6 +67,23 @@ IF NOT i_bCmdEnable THEN
 	_bResetReq := FALSE;
 ELSE
 nSeqBefore := _nCmdSeq;
+(* 0) 투입을 확인 중에: 투입 요청이 다시 오면 (운전원이 다시 누름) 기다리지 않고 다시 보냄.
+   개방 요청·보호 개방이 오면 투입을 취소하고 개방을 보냄 (늦게 닫혀도 마지막 요청과 반대로 남지 않게) *)
+bCancelClose := FALSE;
+IF _ePending = E_BatCmd.Close THEN
+	IF i_bOpenReq OR eProtCmd <> E_BatCmd.None THEN
+		_ePending		:= E_BatCmd.None;
+		_tonConfirm(IN := FALSE);
+		bCancelClose	:= TRUE;
+	ELSIF i_bCloseReq THEN
+		_ePending := E_BatCmd.None;
+		_tonConfirm(IN := FALSE);
+	END_IF
+ELSIF _ePending = E_BatCmd.Open AND i_bSrcOpenReq THEN
+	// 개방을 확인 중에 운전원이 개방을 다시 누름: 기다리지 않고 다시 보냄 (투입과 같게)
+	_ePending := E_BatCmd.None;
+	_tonConfirm(IN := FALSE);
+END_IF
 (* 1) 보낸 명령 확인: 바뀌면 끝. 안 바뀌면 보호 명령만 재시도, 나머지는 실패 알람 *)
 IF _ePending <> E_BatCmd.None THEN
 	IF (_ePending = E_BatCmd.Close AND q_bClosed) OR (_ePending <> E_BatCmd.Close AND bOpened) THEN
@@ -92,12 +112,12 @@ IF _ePending <> E_BatCmd.None THEN
 END_IF
 (* 2) 보내기 *)
 IF eProtCmd <> E_BatCmd.None THEN
-	// 보호 개방·비상정지: 버스 유닛이 멈춘 뒤 (비상정지도 같음). 보호 중에는 투입하지 않음
-	IF q_bClosed AND i_bUnitsStopped AND _ePending <> eProtCmd AND q_eFailCmd <> eProtCmd THEN
+	// 보호 개방·비상정지: 버스 PCS가 멈춘 뒤 (비상정지도 같음). 보호 중에는 투입하지 않음
+	IF (q_bClosed OR bCancelClose) AND i_bPcssStopped AND _ePending <> eProtCmd AND q_eFailCmd <> eProtCmd THEN
 		M_SendCmdAndStartConfirm(eProtCmd, NOT _bProtNoComm);
 	END_IF
 ELSIF i_bOpenReq THEN
-	IF q_bClosed AND _ePending <> E_BatCmd.Open AND q_eFailCmd <> E_BatCmd.Open THEN
+	IF (q_bClosed OR bCancelClose) AND _ePending <> E_BatCmd.Open AND q_eFailCmd <> E_BatCmd.Open THEN
 		M_SendCmdAndStartConfirm(E_BatCmd.Open, FALSE);
 	END_IF
 ELSIF (i_bWantClose OR i_bCloseReq) AND NOT q_bClosed AND i_bUsable

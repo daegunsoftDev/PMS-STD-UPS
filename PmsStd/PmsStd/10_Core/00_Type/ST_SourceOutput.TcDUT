@@ -18,12 +18,12 @@ STRUCT
 	bQLimActive		: BOOL;
 	fQMax			: REAL;			// kvar, 공급 상한 (접속점 기준)
 	fQMin			: REAL;			// kvar, 흡수 하한
-	bNewSet			: BOOL;			// 새 지령값이 들어옴 (1스캔). Manual 유닛은 이 스캔에 바로 씀
+	bNewSet			: BOOL;			// 새 지령값이 들어옴 (1스캔). Manual PCS는 이 스캔에 바로 씀
 	(* 상태 요청 *)
 	stPcsReq		: ST_PcsReq;		// PCS 상태 요청 (Run·Standby·Stop·EStop·Reset)
 	stBatReq		: ST_BatReq;		// 배터리 요청 (Close·Open)
-	(* 유닛별 값 (선택) *)
-	astUnit			: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF ST_UnitReq;	// 값이 있는 유닛은 그룹 몫 대신 이 값
+	(* PCS별 값 (선택) *)
+	astPcs			: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_PcsPQReq;	// 값이 있는 PCS는 그룹 몫 대신 이 값
 END_STRUCT
 END_TYPE]]></Declaration>
   </DUT>

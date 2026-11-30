@@ -3,7 +3,7 @@
   <POU Name="FB_LsImd1000" Id="{f5599d19-c0c8-45a1-9c72-f1ee6abbba7b}" SpecialFunc="None">
     <Declaration><![CDATA[FUNCTION_BLOCK FB_LsImd1000 EXTENDS FB_DeviceBase IMPLEMENTS I_AuxDevice		// LS IMD1000 절연감시장치(IMD) (Modbus TCP, RS485 게이트웨이 경유), 읽기 전용
 (* ---------------------------------------------------------------
-   기반: MESSIS(TC2) FB_LsIMD1000. 주소는 LS 맵으로 고침. 2026-11-09
+   기반: MESSIS(TC2) FB_LsIMD1000. 주소는 LS 맵으로 고침.
    맵: 인터페이스\(MM-20210721) IMD1000 Modbus-Setting_v1_0_0.pdf (장비는 RS485 RTU 전용 → 현장은 RS485-TCP 게이트웨이, 사용자 결정)
    읽기 (프로토콜 주소, 0 기준 = 맵 Addr 열)
      측정: Input Register(FC4) 199부터 36개 (MESSIS와 같은 범위)

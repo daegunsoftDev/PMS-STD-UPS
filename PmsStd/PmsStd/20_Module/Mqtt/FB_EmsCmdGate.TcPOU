@@ -2,7 +2,7 @@
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
   <POU Name="FB_EmsCmdGate" Id="{5f94382c-e185-4e4a-8fb1-a6c5bf5441a8}" SpecialFunc="None">
     <Declaration><![CDATA[FUNCTION_BLOCK FB_EmsCmdGate		// EMS command 레코드 앞단: 버전 2 명령을 Delay(ms)만큼 기다렸다가 내보내기
-(* 인터페이스 100.Command 버전 2 (2026-11-25): SequenceNumber 없는 16 B 레코드.
+(* 인터페이스 100.Command 버전 2 : SequenceNumber 없는 16 B 레코드.
    - Delay = 0이면 이번 스캔에 처리한다. Delay > 0이면 보관하고 시간이 되면 핸들러에 넘긴다.
    - 보관 중 같은 장치에 새 명령이 오면 새 명령을 따른다. 1시간을 넘는 Delay는 버린다.
    - 같은 명령을 다시 보내도 처리한다. 재시작하면 보관 중인 명령은 실행하지 않는다. *)

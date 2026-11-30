@@ -3,8 +3,8 @@
   <POU Name="F_IsFinite" Id="{999d8dc3-15ee-463b-833c-5ed39362049a}" SpecialFunc="None">
     <Declaration><![CDATA[FUNCTION F_IsFinite : BOOL		// 실수가 보통 숫자인가 (NaN·무한대가 아님). 비트로만 봄
 // NaN을 크기 비교(<, >, <=, >=)하면 부동소수점 예외(SSE invalid operation)로 PLC가 멈춤 → 바깥에서 온 실수는 비교하기 전에 이것으로 먼저 거름
-VAR_INPUT
-	i_fValue	: REAL;
+VAR_IN_OUT CONSTANT
+	i_fValue	: REAL;		// 주소로 받음 (값으로 받으면 signaling NaN을 넘기는 순간 FPU 예외)
 END_VAR
 VAR
 	pBits		: POINTER TO DWORD;

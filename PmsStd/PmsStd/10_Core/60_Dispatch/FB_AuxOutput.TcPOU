@@ -4,7 +4,7 @@
     <Declaration><![CDATA[FUNCTION_BLOCK FB_AuxOutput		// 보조 장비 출력(DO)에 쓰는 유일한 곳: 출력 규칙 → 지연·유지 → 같은 점은 OR해서 한 번만 씀
 VAR_INPUT
 	i_bReset		: BOOL;			// 유지(bLatch) 출력 풀기 (MAIN bClearHoldDo)
-	i_bWriteEnable	: BOOL := TRUE;	// FALSE = 설정 오류: DO에 쓰지 않음
+	i_bWriteEnable	: BOOL := TRUE;	// FALSE = 쓰기 불가 (설정 오류·대기 PLC·DEVICE_WRITE 꺼짐): DO를 켜는 쓰기만 막음 (끄는 쓰기는 함)
 END_VAR
 VAR_IN_OUT CONSTANT
 	iq_astCfg		: ARRAY[1..GVL_PARAM.OUTPUT_COUNT] OF ST_OutputCfg;

@@ -7,9 +7,9 @@ STRUCT
 	nGrade		: UINT := 9;			// 등급. 1이 가장 높음
 	stStateMode	: ST_StateModeSet;					// 상태 요청을 명령마다 어느 운전 모드에서 받나 (기본 모두 Manual). 리셋은 모드와 관계없이 받음
 	ePowerMode	: E_SourceMode := E_SourceMode.Auto;	// P·Q 지령과 P 제한을 받는 운전 모드
-	nGroup		: UINT;					// 대상 제어 그룹. 0 = 모든 그룹
+	nPcc		: UINT;					// 대상 접속점. 0 = 모든 그룹
 	tExpire		: TIME := T#10S;		// 이 시간 동안 새 값이 없으면 끊김
-	bLostAlarm	: BOOL := TRUE;			// 끊기면 '지령원 끊김' 알람 (FB_EventLog). FALSE = 알람 안 냄 (끊김 처리는 그대로). [9번 수정 2026-11-09: 추가 — EMS는 브로커 끊김 알람으로 대신]
+	bLostAlarm	: BOOL := TRUE;			// 끊기면 '지령원 끊김' 알람 (FB_EventLog). FALSE = 알람 안 냄 (끊김 처리는 그대로. EMS는 브로커 끊김 알람으로 대신)
 END_STRUCT
 END_TYPE]]></Declaration>
   </DUT>

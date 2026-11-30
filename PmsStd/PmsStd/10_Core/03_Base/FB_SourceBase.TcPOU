@@ -4,7 +4,7 @@
     <Declaration><![CDATA[FUNCTION_BLOCK ABSTRACT FB_SourceBase EXTENDS FB_ModuleBase IMPLEMENTS I_CommandSource
 VAR
 	_stOut			: ST_SourceOutput;
-	_stView			: ST_GroupView;		// 이번 스캔 대상 그룹 값 (파생 FB의 M_UpdateOutput에서 읽음)
+	_stView			: ST_PccView;		// 이번 스캔 대상 그룹 값 (파생 FB의 M_UpdateOutput에서 읽음)
 	_tonExpire		: TON;
 	_bEverAlive		: BOOL;
 END_VAR]]></Declaration>
@@ -26,7 +26,7 @@ END_VAR
       <Declaration><![CDATA[METHOD M_Cycle
 VAR_INPUT
 	i_stReg		: ST_SourceReg;
-	i_stView	: ST_GroupView;
+	i_stView	: ST_PccView;
 END_VAR
 VAR
 	bFresh		: BOOL;
@@ -50,15 +50,15 @@ _tonExpire(IN := NOT bFresh, PT := i_stReg.tExpire);
 IF NOT i_stReg.bEnable OR NOT _bEverAlive THEN
 	M_ClearAll();
 ELSIF _tonExpire.Q THEN
-	// 끊김: 지령·상태 요청은 무효 (그룹·유닛별 모두), 제한(P·Q)은 마지막 값 유지
+	// 끊김: 지령·상태 요청은 무효 (그룹·PCS별 모두), 제한(P·Q)은 마지막 값 유지
 	_stOut.bPSetActive	:= FALSE;
 	_stOut.bQSetActive	:= FALSE;
 	_stOut.stPcsReq.eCmd	:= E_PcsCmd.None;
 	_stOut.stBatReq.eCmd	:= E_BatCmd.None;
 	_stOut.bNewSet		:= FALSE;
-	FOR u := 1 TO GVL_PARAM.UNIT_COUNT DO
-		_stOut.astUnit[u].bPSetActive := FALSE;
-		_stOut.astUnit[u].bQSetActive := FALSE;
+	FOR u := 1 TO GVL_PARAM.PCS_COUNT DO
+		_stOut.astPcs[u].bPSetActive := FALSE;
+		_stOut.astPcs[u].bQSetActive := FALSE;
 	END_FOR
 	_stOut.bValid		:= _stOut.bPLimActive OR _stOut.bQLimActive;	// 유지할 제한(P·Q)이 있을 때만 유효
 ELSE

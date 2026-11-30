@@ -4,9 +4,9 @@
     <Declaration><![CDATA[FUNCTION_BLOCK FB_SrcTest EXTENDS FB_SourceBase		// 시험 지령원: 온라인으로 값을 써서 시험
 VAR_INPUT
 	i_ePcsReq			: E_PcsCmd;		// PCS 요청. 쓰면 1스캔 요청으로 나가고 None으로 돌아감
-	i_nPcsUnit			: UINT;			// 0 = 그룹 전체, n = 유닛 n
+	i_nReqPcs			: UINT;			// 0 = 그룹 전체, n = PCS n
 	i_eBatReq			: E_BatCmd;		// 배터리 요청 (Close / Open). 쓰면 1스캔 요청으로 나가고 None으로 돌아감
-	i_nBatGroup			: UINT;			// 0 = 전체, n = 배터리 그룹 n
+	i_nBms				: UINT;			// 0 = 전체, n = BMS n
 	i_bPSetActive		: BOOL;
 	i_fPSet				: REAL;			// kW, 접속점 기준 (방전 +)
 	i_bQSetActive		: BOOL;
@@ -17,10 +17,10 @@ VAR_INPUT
 	i_bQLimActive		: BOOL;			// 지령원 Q 제한 시험
 	i_fQMax				: REAL;			// kvar
 	i_fQMin				: REAL;
-	(* 유닛별 값 시험 (유닛 하나) *)
-	i_nUnit				: UINT;			// 0 = 안 씀
-	i_bUnitPSetActive	: BOOL;
-	i_fUnitPSet			: REAL;			// kW, 유닛 출력
+	(* PCS별 값 시험 (PCS 하나) *)
+	i_nPcs				: UINT;			// 0 = 안 씀
+	i_bPcsPSetActive	: BOOL;
+	i_fPcsPSet			: REAL;			// kW, PCS 출력
 	i_bSend				: BOOL;			// 같은 값을 다시 보낼 때 TRUE (값을 바꾸면 자동으로 새 지령)
 END_VAR]]></Declaration>
     <Implementation>
@@ -47,31 +47,33 @@ _stOut.fQMax		:= i_fQMax;
 _stOut.fQMin		:= i_fQMin;
 IF i_ePcsReq <> E_PcsCmd.None THEN
 	_stOut.stPcsReq.eCmd	:= i_ePcsReq;
-	_stOut.stPcsReq.nUnit	:= i_nPcsUnit;
+	_stOut.stPcsReq.nPcs	:= i_nReqPcs;
 	i_ePcsReq				:= E_PcsCmd.None;
 END_IF
 IF i_eBatReq <> E_BatCmd.None THEN
 	_stOut.stBatReq.eCmd		:= i_eBatReq;
-	_stOut.stBatReq.nBatGroup	:= i_nBatGroup;
+	_stOut.stBatReq.nBms	:= i_nBms;
 	i_eBatReq					:= E_BatCmd.None;
 END_IF
 
-FOR u := 1 TO GVL_PARAM.UNIT_COUNT DO
-	_stOut.astUnit[u].bPSetActive := FALSE;
+FOR u := 1 TO GVL_PARAM.PCS_COUNT DO
+	_stOut.astPcs[u].bPSetActive := FALSE;
 END_FOR
-IF i_nUnit >= 1 AND i_nUnit <= GVL_PARAM.UNIT_COUNT THEN
-	_stOut.astUnit[i_nUnit].bPSetActive	:= i_bUnitPSetActive;
-	_stOut.astUnit[i_nUnit].fPSet		:= i_fUnitPSet;
+IF i_nPcs >= 1 AND i_nPcs <= GVL_PARAM.PCS_COUNT THEN
+	_stOut.astPcs[i_nPcs].bPSetActive	:= i_bPcsPSetActive;
+	_stOut.astPcs[i_nPcs].fPSet		:= i_fPcsPSet;
 END_IF
 // 새 지령: 값이 바뀌었거나 i_bSend
-// [결함 13 수정 2026-11-04: 값 비교를 비트로 (운전원이 NaN을 넣어도 여기서 멈추지 않고 고르기에서 이상값으로 거름). 원래 _stOut.fPSet <> stOld.fPSet, _stOut.fQSet <> stOld.fQSet, …fPSet <> stOld.astUnit[u].fPSet]
+// 값 비교는 비트로 (운전원이 NaN을 넣어도 여기서 멈추지 않고 고르기에서 이상값으로 거름)
 _stOut.bNewSet := i_bSend
 	OR _stOut.bPSetActive <> stOld.bPSetActive OR F_RealChanged(_stOut.fPSet, stOld.fPSet)
 	OR _stOut.bQSetActive <> stOld.bQSetActive OR F_RealChanged(_stOut.fQSet, stOld.fQSet);
-FOR u := 1 TO GVL_PARAM.UNIT_COUNT DO
-	_stOut.bNewSet := _stOut.bNewSet
-		OR _stOut.astUnit[u].bPSetActive <> stOld.astUnit[u].bPSetActive
-		OR F_RealChanged(_stOut.astUnit[u].fPSet, stOld.astUnit[u].fPSet);
+FOR u := 1 TO GVL_PARAM.PCS_COUNT DO
+	// PCS별 새 지령: 그 PCS 값이 바뀌었거나, 값이 있는 PCS에 i_bSend
+	_stOut.astPcs[u].bNew := (_stOut.astPcs[u].bPSetActive AND i_bSend AND u = i_nPcs)
+		OR _stOut.astPcs[u].bPSetActive <> stOld.astPcs[u].bPSetActive
+		OR F_RealChanged(_stOut.astPcs[u].fPSet, stOld.astPcs[u].fPSet);
+	_stOut.bNewSet := _stOut.bNewSet OR _stOut.astPcs[u].bNew;
 END_FOR
 i_bSend := FALSE;
 

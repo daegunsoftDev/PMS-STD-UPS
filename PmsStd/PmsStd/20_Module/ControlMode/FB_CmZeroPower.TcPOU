@@ -1,0 +1,21 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <POU Name="FB_CmZeroPower" Id="{646adb74-8698-412b-8801-21d6606c4219}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_CmZeroPower EXTENDS FB_CtrlModeBase		// 제어 알고리즘: 출력 0. P·Q 0을 쥠 (관리자 '없음'과 다름: 없음 = 자동 알고리즘이 지령을 내지 않음, 이 알고리즘 = 0을 쥐어 등급이 낮은 지령원이 끼어들지 않음)]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[]]></ST>
+    </Implementation>
+    <Method Name="M_Calc" Id="{a8d27d41-1ba7-4183-a475-cb999ee9c8d3}">
+      <Declaration><![CDATA[METHOD M_Calc : ST_CtrlModeOut
+VAR_INPUT
+	i_stView	: ST_CtrlModeView;	// 그룹 값(stPcc)·현지 시각(stTime). 관리자가 매 스캔 채움
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[M_Calc.bPSetActive	:= TRUE;
+M_Calc.fPSet		:= 0.0;
+M_Calc.bQSetActive	:= TRUE;
+M_Calc.fQSet		:= 0.0;]]></ST>
+      </Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

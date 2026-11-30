@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <Itf Name="I_MeterReport" Id="{c3e9beed-2ec7-4e5e-98d5-e8decd11bbdf}">
+    <Declaration><![CDATA[INTERFACE I_MeterReport	// 계측기 드라이버가 EMS 보고 레코드(MQTT ess_meter·pv_meter)를 냄. 코어 I_Meter와 따로 둠
+// 두 토픽은 칸이 같아 레코드는 ST_EssPublish_V1 하나로 냄. 어느 토픽에 넣을지는 GVL_SITE 등록 배열(g_aipEssReport·g_aipPvReport)이 정함
+// DeviceIndex는 PRG_Mqtt가 채움. 통신이 끊기면 레코드 전체 0]]></Declaration>
+    <Property Name="Report" Id="{73fe0f80-dcc7-4794-90d2-cfb743bae81f}">
+      <Declaration><![CDATA[PROPERTY Report : ST_EssPublish_V1]]></Declaration>
+      <Get Name="Get" Id="{ba07b035-3be6-499e-853d-d7afd5b8c03a}">
+        <Declaration><![CDATA[]]></Declaration>
+      </Get>
+    </Property>
+  </Itf>
+</TcPlcObject>

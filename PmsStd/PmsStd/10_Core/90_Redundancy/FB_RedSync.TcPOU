@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.16">
   <POU Name="FB_RedSync" Id="{13a4d750-8692-414b-9cac-681739d2a1bf}" SpecialFunc="None">
-    <Declaration><![CDATA[FUNCTION_BLOCK FB_RedSync		// 동기화: 이 PLC의 운영 설정(GVL_PERSIST, 모듈 설정 묶음 제외)과 제어 모드 요청(PCS마다)을 EAP로 매 스캔 상대에게 보내고, 상대가 Active이고 내가 Active가 아닐 때 받은 값으로 내 설정을 맞춘다
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_RedSync		// 동기화: 이 PLC의 운영 설정(GVL_PERSIST, 모듈 설정 묶음 제외)과 제어 모드 요청(GVL_SITE.g_fbCtrlMode1)을 EAP로 매 스캔 상대에게 보내고, 상대가 Active이고 내가 Active가 아닐 때 받은 값으로 내 설정을 맞춘다
 (* - 보내는 값은 EAP 변수 1개: 운영 설정(_stTx, ST_RedSyncCfg). 받는 값도 같은 모양(_stRx)
    - 모듈 설정 묶음(GVL_PERSIST.g_stModuleSet)은 동기화하지 않음: HMI가 두 PLC 모두에 씀 (PLC가 꺼져 있던 동안 바꾼 값은 복귀 전에 HMI에서 다시 쓸 것)
    - 맞추기: i_bApply일 때만, 값이 다른 것만 덮어씀 (같으면 안 씀: 저장을 불필요하게 만들지 않음). 바꾼 것이 없으면 q_bInSync
@@ -37,11 +37,11 @@ END_VAR]]></Declaration>
 END_IF
 
 (* 1) 보내기 *)
-_stTx.nProtoVer	:= 4;	// 명세 RED-01 v2.51 (v2.49: 3)
+_stTx.nProtoVer	:= 6;	// 코어 STD 11-26 반영 (v2.57: 5, v2.51: 4)
 _stTx.nSeq		:= _stTx.nSeq + 1;
 _stTx.nModeReq1	:= GVL_SITE.g_fbCtrlMode1.i_nModeReq;
 _stTx.aeOpMode := GVL_PERSIST.g_aeOpMode;
-_stTx.astGroupSet := GVL_PERSIST.g_astGroupSet;
+_stTx.astPccSet := GVL_PERSIST.g_astPccSet;
 _stTx.astManualPolicy := GVL_PERSIST.g_astManualPolicy;
 _stTx.astSourceReg := GVL_PERSIST.g_astSourceReg;
 _stTx.astLimitReg := GVL_PERSIST.g_astLimitReg;
@@ -49,12 +49,12 @@ _stTx.astPermitReg := GVL_PERSIST.g_astPermitReg;
 _stTx.astCompReg := GVL_PERSIST.g_astCompReg;
 _stTx.astRuleCfg := GVL_PERSIST.g_astRuleCfg;
 _stTx.astOutputCfg := GVL_PERSIST.g_astOutputCfg;
-_stTx.astUnitRuleReg := GVL_PERSIST.g_astUnitRuleReg;
-_stTx.astBatRuleReg := GVL_PERSIST.g_astBatRuleReg;
+_stTx.astPcsRuleReg := GVL_PERSIST.g_astPcsRuleReg;
+_stTx.astDcBusRuleReg := GVL_PERSIST.g_astDcBusRuleReg;
 _stTx.stCmdFilter := GVL_PERSIST.g_stCmdFilter;
 _stTx.stManualCmdSet := GVL_PERSIST.g_stManualCmdSet;
 _stTx.stSeqSet := GVL_PERSIST.g_stSeqSet;
-_stTx.stBrokerWatch := GVL_PERSIST.g_stBrokerWatch;	// [9번 수정 2026-11-09: 추가]
+_stTx.stBrokerWatch := GVL_PERSIST.g_stBrokerWatch;
 _stTx.astUpsDesired := GVL_PERSIST.g_astUpsDesired;	// 명세 RED-01 v2.43
 _stTx.bUpsSafetyRespEnable := GVL_PERSIST.g_bUpsSafetyRespEnable;
 _stTx.awUpsRespDone := GVL_IF.g_awUpsRespDone;	// 명세 RED-01 v2.49 (MAIN이 씀)
@@ -63,7 +63,7 @@ _stTx.awUpsRespDone := GVL_IF.g_awUpsRespDone;	// 명세 RED-01 v2.49 (MAIN이 �
 bNew := _stRx.nSeq <> _nLastSeq;
 _nLastSeq := _stRx.nSeq;
 _tonFresh(IN := NOT bNew, PT := i_tTimeout);
-q_bFresh := _stRx.nProtoVer = 4 AND _stRx.nSeq <> 0 AND NOT _tonFresh.Q;
+q_bFresh := _stRx.nProtoVer = 6 AND _stRx.nSeq <> 0 AND NOT _tonFresh.Q;
 
 (* 3) 맞추기: 내가 Active가 아니고 상대가 Active일 때만 다른 것만 덮어씀 *)
 q_bInSync := FALSE;
@@ -79,8 +79,8 @@ IF i_bApply AND q_bFresh THEN
 		q_nApplied := q_nApplied + 1;
 		bEq := FALSE;
 	END_IF
-	IF MEMCMP(ADR(GVL_PERSIST.g_astGroupSet), ADR(_stRx.astGroupSet), SIZEOF(_stRx.astGroupSet)) <> 0 THEN
-		GVL_PERSIST.g_astGroupSet := _stRx.astGroupSet;
+	IF MEMCMP(ADR(GVL_PERSIST.g_astPccSet), ADR(_stRx.astPccSet), SIZEOF(_stRx.astPccSet)) <> 0 THEN
+		GVL_PERSIST.g_astPccSet := _stRx.astPccSet;
 		q_nApplied := q_nApplied + 1;
 		bEq := FALSE;
 	END_IF
@@ -119,13 +119,13 @@ IF i_bApply AND q_bFresh THEN
 		q_nApplied := q_nApplied + 1;
 		bEq := FALSE;
 	END_IF
-	IF MEMCMP(ADR(GVL_PERSIST.g_astUnitRuleReg), ADR(_stRx.astUnitRuleReg), SIZEOF(_stRx.astUnitRuleReg)) <> 0 THEN
-		GVL_PERSIST.g_astUnitRuleReg := _stRx.astUnitRuleReg;
+	IF MEMCMP(ADR(GVL_PERSIST.g_astPcsRuleReg), ADR(_stRx.astPcsRuleReg), SIZEOF(_stRx.astPcsRuleReg)) <> 0 THEN
+		GVL_PERSIST.g_astPcsRuleReg := _stRx.astPcsRuleReg;
 		q_nApplied := q_nApplied + 1;
 		bEq := FALSE;
 	END_IF
-	IF MEMCMP(ADR(GVL_PERSIST.g_astBatRuleReg), ADR(_stRx.astBatRuleReg), SIZEOF(_stRx.astBatRuleReg)) <> 0 THEN
-		GVL_PERSIST.g_astBatRuleReg := _stRx.astBatRuleReg;
+	IF MEMCMP(ADR(GVL_PERSIST.g_astDcBusRuleReg), ADR(_stRx.astDcBusRuleReg), SIZEOF(_stRx.astDcBusRuleReg)) <> 0 THEN
+		GVL_PERSIST.g_astDcBusRuleReg := _stRx.astDcBusRuleReg;
 		q_nApplied := q_nApplied + 1;
 		bEq := FALSE;
 	END_IF
@@ -144,7 +144,7 @@ IF i_bApply AND q_bFresh THEN
 		q_nApplied := q_nApplied + 1;
 		bEq := FALSE;
 	END_IF
-	IF MEMCMP(ADR(GVL_PERSIST.g_stBrokerWatch), ADR(_stRx.stBrokerWatch), SIZEOF(_stRx.stBrokerWatch)) <> 0 THEN	// [9번 수정 2026-11-09: 추가]
+	IF MEMCMP(ADR(GVL_PERSIST.g_stBrokerWatch), ADR(_stRx.stBrokerWatch), SIZEOF(_stRx.stBrokerWatch)) <> 0 THEN
 		GVL_PERSIST.g_stBrokerWatch := _stRx.stBrokerWatch;
 		q_nApplied := q_nApplied + 1;
 		bEq := FALSE;

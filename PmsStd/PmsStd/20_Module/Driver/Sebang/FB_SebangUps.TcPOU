@@ -9,7 +9,7 @@ VAR_INPUT
 	i_nUnitId : BYTE := 1;
 	i_tTimeout : TIME := T#1S;
 	i_bWritePermit : BOOL; // site dispatcher: config OK AND active PLC
-	i_bBlockStart : BOOL; // 2026-11-17: UPS 고장·e-stop 중 (MAIN이 보고 Status b2 OR b3로 줌). 시작 명령·설정 쓰기를 대기열에 넣지 않고, 이미 들어간 것도 뺌
+	i_bBlockStart : BOOL; // UPS 고장·e-stop 중 (MAIN이 보고 Status b2 OR b3로 줌). 시작 명령·설정 쓰기를 대기열에 넣지 않고, 이미 들어간 것도 뺌
 END_VAR
 VAR_OUTPUT
 	q_eRequestResult : E_UpsResult;
@@ -30,7 +30,7 @@ VAR
 	_nPoll : UINT;
 	_nCopy : UINT;
 	_bReadDue : BOOL;
-	_bCycle : BOOL; // 2026-11-23 한 바퀴(요청 4개) 읽는 중. i_tReadPeriod마다 시작해 4개를 연달아 읽음 (명세 DV-04 v2.46)
+	_bCycle : BOOL; // 한 바퀴(요청 4개) 읽는 중. i_tReadPeriod마다 시작해 4개를 연달아 읽음 (명세 DV-04)
 END_VAR
 
 VAR_OUTPUT
@@ -41,7 +41,7 @@ VAR
 	_stWork : ST_UpsRaw;
 	_nSampleSeq : UDINT;
 END_VAR]]></Declaration><Implementation><ST><![CDATA[]]></ST></Implementation><Method Name="M_Cycle" Id="{2ef678e4-14c1-48ed-a2ea-e27f658b3416}"><Declaration><![CDATA[METHOD M_Cycle]]></Declaration><Implementation><ST><![CDATA[_bReadDue := M_IsReadTime();
-IF _bReadDue THEN _bCycle:=TRUE; END_IF // 한 바퀴 시작 (명세 DV-04 v2.46: 주기 = 한 바퀴)
+IF _bReadDue THEN _bCycle:=TRUE; END_IF // 한 바퀴 시작 (명세 DV-04 : 주기 = 한 바퀴)
 IF NOT i_bEnable THEN
 	_bDiscardResponse:=_bDiscardResponse OR _fbJob.q_bBusy;
 	_bLaunch:=FALSE;
@@ -51,7 +51,7 @@ IF NOT i_bEnable OR NOT i_bWritePermit OR NOT GVL_PARAM.UPS_CONTROL_ENABLED THEN
 	// A queued but not yet started FC06 must not survive a gate transition.
 	IF _bLaunch AND _bCurrentWrite THEN _bLaunch := FALSE; END_IF
 END_IF
-// 2026-11-17: 대기 중에 고장·e-stop이 생기면 시작 명령(켜기·시작)과 설정 쓰기를 뺀다. 끄기·취소·리셋(101,103,105,107,109,113,117,119,121,123,125,100)은 그대로
+// 대기 중에 고장·e-stop이 생기면 시작 명령(켜기·시작)과 설정 쓰기를 뺀다. 끄기·취소·리셋(101,103,105,107,109,113,117,119,121,123,125,100)은 그대로
 IF i_bBlockStart THEN
 	IF _bPendingWrite THEN
 		CASE _nPendingAddress OF
@@ -101,25 +101,25 @@ q_stState.bValid:=q_stState.bComm AND _nSampleSeq<>0;
 q_stState.nSampleSeq:=_nSampleSeq;
 q_stState.bWriteFail:=_bWriteFail;
 IF NOT _fbJob.q_bBusy AND NOT _fbJob.q_bDone AND i_bEnable AND i_sIpAddr<>'' THEN
-IF _bPendingWrite THEN
-	_nFunction:=6; _nAddress:=_nPendingAddress; _nQuantity:=1; _wValue:=_wPendingValue;
-	_bCurrentWrite:=TRUE; _bPendingWrite:=FALSE; _bLaunch:=TRUE;
-ELSIF _bCycle THEN // 한 바퀴 안에서는 앞 요청이 끝나면 바로 다음 요청 (쓰기가 있으면 쓰기 먼저)
-	_bCurrentWrite:=FALSE;
+	IF _bPendingWrite THEN
+		_nFunction:=6; _nAddress:=_nPendingAddress; _nQuantity:=1; _wValue:=_wPendingValue;
+		_bCurrentWrite:=TRUE; _bPendingWrite:=FALSE; _bLaunch:=TRUE;
+	ELSIF _bCycle THEN // 한 바퀴 안에서는 앞 요청이 끝나면 바로 다음 요청 (쓰기가 있으면 쓰기 먼저)
+		_bCurrentWrite:=FALSE;
 
-	CASE _nPoll OF
-		0: _nFunction:=4; _nAddress:=0; _nQuantity:=35;
-		1: _nFunction:=4; _nAddress:=38; _nQuantity:=16;
-		2: _nFunction:=3; _nAddress:=0; _nQuantity:=12;
-		3: _nFunction:=3; _nAddress:=50; _nQuantity:=17;
-	END_CASE
-	_bLaunch:=TRUE;
+		CASE _nPoll OF
+			0: _nFunction:=4; _nAddress:=0; _nQuantity:=35;
+			1: _nFunction:=4; _nAddress:=38; _nQuantity:=16;
+			2: _nFunction:=3; _nAddress:=0; _nQuantity:=12;
+			3: _nFunction:=3; _nAddress:=50; _nQuantity:=17;
+		END_CASE
+		_bLaunch:=TRUE;
 	END_IF
 END_IF
 IF NOT i_bEnable THEN _nSampleSeq:=0; _nPoll:=0; _bLaunch:=FALSE; _bCycle:=FALSE; END_IF]]></ST></Implementation></Method><Property Name="UpsState" Id="{72b1bfe7-b4e7-4959-8881-4270baa537ff}"><Declaration><![CDATA[PROPERTY UpsState : ST_UpsState]]></Declaration><Get Name="Get" Id="{ae98f2b4-08a3-411e-ac9f-c92d3c9a8f28}"><Declaration><![CDATA[]]></Declaration><Implementation><ST><![CDATA[UpsState:=q_stState;]]></ST></Implementation></Get></Property><Method Name="M_QueueWrite" Id="{d3f32322-f621-4dbb-8180-ffb2012f4a14}"><Declaration><![CDATA[METHOD PRIVATE M_QueueWrite : BOOL
 VAR_INPUT i_nAddress : WORD; i_wValue : WORD; END_VAR]]></Declaration><Implementation><ST><![CDATA[q_eRequestResult := E_UpsResult.Disabled;
 IF NOT GVL_PARAM.UPS_CONTROL_ENABLED OR NOT i_bWritePermit OR NOT i_bEnable THEN RETURN; END_IF
-IF i_bBlockStart THEN // 2026-11-17: 고장·e-stop 중 시작 명령·설정 쓰기는 받지 않음
+IF i_bBlockStart THEN // 고장·e-stop 중 시작 명령·설정 쓰기는 받지 않음
 	CASE i_nAddress OF
 		7..64, 102, 104, 106, 108, 110, 111, 112, 114, 115, 116, 118, 120, 122, 124:
 			q_eRequestResult := E_UpsResult.BadRequest;
@@ -160,12 +160,12 @@ VAR_INPUT i_eCommand : E_UpsCommand; END_VAR]]></Declaration><Implementation><ST
 	E_UpsCommand.EcoOff,
 	E_UpsCommand.PrltOn,
 	E_UpsCommand.PrltOff:
-	M_RequestCommand:=M_QueueWrite(INT_TO_WORD(TO_INT(i_eCommand)),16#0055);
+		M_RequestCommand:=M_QueueWrite(INT_TO_WORD(TO_INT(i_eCommand)),16#0055);
 ELSE q_eRequestResult:=E_UpsResult.Unsupported;
 END_CASE]]></ST></Implementation></Method><Method Name="M_SetParameter" Id="{a90f619b-62e8-4237-9ee2-b1cb1a637595}"><Declaration><![CDATA[METHOD M_SetParameter : BOOL
-// Explicit RAW register value only. 57~59 allowed since 2026-11-16 (spec v2.14: H58/H59 = voltage or SOC by H57). 62 still rejected (scale O-11).
+// Explicit RAW register value only. 57~59 allowed since (spec : H58/H59 = voltage or SOC by H57). 62 allowed since (spec : 0.01 V, FB_UpsConfigApply가 쓰는 주소와 같게). H65는 UPS 계산값이라 안 씀.
 VAR_INPUT i_nAddress : WORD; i_wRawValue : WORD; END_VAR]]></Declaration><Implementation><ST><![CDATA[CASE i_nAddress OF
-	7,8,10,50,51,52,53,54,55,56,57,58,59,60,61,63,64:
+	7,8,10,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64:
 		M_SetParameter:=M_QueueWrite(i_nAddress,i_wRawValue);
 ELSE q_eRequestResult:=E_UpsResult.Unsupported;
 END_CASE]]></ST></Implementation></Method><Method Name="M_CheckSet" Id="{0f33d8d9-56d7-4223-800b-f933769393cd}"><Declaration><![CDATA[METHOD M_CheckSet : WSTRING(63)]]></Declaration><Implementation><ST><![CDATA[M_CheckSet:="";

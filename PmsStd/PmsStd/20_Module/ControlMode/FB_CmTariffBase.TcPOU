@@ -1,11 +1,12 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
   <POU Name="FB_CmTariffBase" Id="{5101f895-df9c-4c87-952c-1ed8e253949e}" SpecialFunc="None">
-    <Declaration><![CDATA[FUNCTION_BLOCK ABSTRACT FB_CmTariffBase EXTENDS FB_CtrlModeBase		// 요금제 기반 제어 모드 공통 바탕 (스케줄·피크컷·통합). 같은 계산은 여기 메서드 하나만 씀
+    <Declaration><![CDATA[FUNCTION_BLOCK ABSTRACT FB_CmTariffBase EXTENDS FB_CtrlModeBase		// 요금제 기반 제어 모드 공통 바탕 (스케줄·피크컷). 같은 계산은 여기 메서드 하나만 씀
 // 휴일·계절·방전 허용 시간·역송 방지·시간표 조회·잔량 방전·자동 충전. 상태·이유 코드는 GVL_CM_RSN
 // 파생 FB: M_Calc에서 M_Begin으로 시작 → 계산 → M_Finish로 끝냄
 VAR_INPUT
-	i_stCommon	: ST_CmCommonSet;	// 공통 설정 (A_PassModuleSet이 GVL_PERSIST.g_stModuleSet.stCmCommon을 매 스캔 넘김)
+	i_stCommon	: ST_CmCommonSet;	// 공통 설정 (현장에서 선언하면 ST_ModuleSet 칸을 A_PassModuleSet이 매 스캔 넘김)
+	i_stSocLimit	: ST_SocLimitSet;	// 공통 SOC 정책 (A_PassModuleSet이 GVL_PERSIST.g_stModuleSet.stSocLimit을 넘김). 피크 제어 하한 SOC로 fSocMin·fResumeMargin을 씀
 END_VAR
 VAR_OUTPUT
 	q_nState	: UINT;		// 0 = 정상, 그 외 = GVL_CM_RSN (M_ReasonText)
@@ -26,8 +27,8 @@ END_VAR]]></Declaration>
         <ST><![CDATA[M_CheckEnter := 0;
 IF NOT M_TimeOk(i_stTime := i_stView.stTime) THEN
 	M_CheckEnter := GVL_CM_RSN.NO_TIME;
-ELSIF i_stView.stGroup.nUnitAvail = 0 THEN
-	M_CheckEnter := GVL_CM_RSN.NO_UNIT;
+ELSIF i_stView.stPcc.nPcsAvail = 0 THEN
+	M_CheckEnter := GVL_CM_RSN.NO_PCS;
 END_IF]]></ST>
       </Implementation>
     </Method>
@@ -112,9 +113,9 @@ END_VAR]]></Declaration>
         <ST><![CDATA[M_NoReverse	:= i_fReq;
 q_nRsn		:= 0;
 IF i_fReq > 0.0 AND i_stCommon.stNoRev.bUse THEN
-	IF i_stView.stGroup.stPcc.stMeas.stP.bValid THEN
-		// 접속점 P는 공급(역송) +, 수전 -. 부하 = ESS 출력 − 접속점 공급 (충전 중·역송 중에도 맞음)
-		fLoad	:= MAX(i_stView.stGroup.fPOut - i_stView.stGroup.stPcc.stMeas.stP.fValue, 0.0);
+	IF i_stView.stPcc.stMeter.stMeas.stP.bValid THEN
+		// 접속점 P는 수전 +, 역송 -. 부하 = ESS 출력 + 접속점 수전 (충전 중·역송 중에도 맞음)
+		fLoad	:= MAX(i_stView.stPcc.fPOut + i_stView.stPcc.stMeter.stMeas.stP.fValue, 0.0);
 		fAvail	:= MAX(fLoad - i_stCommon.stNoRev.fMargin, 0.0);
 		IF i_fReq > fAvail THEN
 			M_NoReverse	:= fAvail * i_stCommon.stNoRev.fScale;
@@ -153,7 +154,7 @@ M_SchedLookup := q_nSlot <> 0;]]></ST>
       </Implementation>
     </Method>
     <Method Name="M_SchedOut" Id="{205dd907-8a8f-400e-ade4-c3ad72fb56ff}">
-      <Declaration><![CDATA[METHOD PROTECTED M_SchedOut : REAL		// 시간표 값 → 낼 값: 칸 없음 0, 충전 그대로, 방전은 방전 허용 시간·역송 방지 (스케줄·통합 모드 공통)
+      <Declaration><![CDATA[METHOD PROTECTED M_SchedOut : REAL		// 시간표 값 → 낼 값: 칸 없음 0, 충전 그대로, 방전은 방전 허용 시간·역송 방지 (스케줄 모드)
 VAR_INPUT
 	i_stView	: ST_CtrlModeView;
 END_VAR
@@ -191,12 +192,12 @@ VAR
 END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[M_RemainDis	:= 0.0;
-q_bNoCap	:= i_stView.stGroup.fCapacity <= 0.0 OR NOT i_stView.stGroup.stSocAvg.bValid;
+q_bNoCap	:= i_stView.stPcc.fCapacity <= 0.0 OR NOT i_stView.stPcc.stSocAvg.bValid;
 IF NOT q_bNoCap THEN
 	nMin	:= F_MinutesTo(i_nNow := F_TimeHhmm(i_stTime := i_stView.stTime), i_nEnd := i_stWin.nEnd);
-	fE		:= i_stView.stGroup.fCapacity * (i_stView.stGroup.stSocAvg.fValue - i_stWin.fSoc) / 100.0;
+	fE		:= i_stView.stPcc.fCapacity * (i_stView.stPcc.stSocAvg.fValue - i_stWin.fSoc) / 100.0;
 	IF nMin > 0 AND fE > 0.0 THEN
-		M_RemainDis := MIN(fE * 60.0 / UINT_TO_REAL(nMin), i_stView.stGroup.fPRatedAvail);
+		M_RemainDis := MIN(fE * 60.0 / UINT_TO_REAL(nMin), i_stView.stPcc.fPRatedAvail);
 	END_IF
 END_IF]]></ST>
       </Implementation>
@@ -216,18 +217,18 @@ VAR
 END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[M_AutoChg	:= 0.0;
-q_bNoCap	:= i_stView.stGroup.fCapacity <= 0.0 OR NOT i_stView.stGroup.stSocAvg.bValid;
+q_bNoCap	:= i_stView.stPcc.fCapacity <= 0.0 OR NOT i_stView.stPcc.stSocAvg.bValid;
 IF NOT q_bNoCap THEN
 	nMin	:= F_MinutesTo(i_nNow := F_TimeHhmm(i_stTime := i_stView.stTime), i_nEnd := i_stWin.nEnd);
-	fE		:= i_stView.stGroup.fCapacity * (i_stWin.fSoc - i_stView.stGroup.stSocAvg.fValue) / 100.0;
+	fE		:= i_stView.stPcc.fCapacity * (i_stWin.fSoc - i_stView.stPcc.stSocAvg.fValue) / 100.0;
 	IF nMin > 0 AND fE > 0.0 THEN
-		M_AutoChg := MIN(MAX(fE * 60.0 / UINT_TO_REAL(nMin) + 1.0, 10.0), i_stView.stGroup.fPRatedAvail);
+		M_AutoChg := MIN(MAX(fE * 60.0 / UINT_TO_REAL(nMin) + 1.0, 10.0), i_stView.stPcc.fPRatedAvail);
 	END_IF
 END_IF]]></ST>
       </Implementation>
     </Method>
     <Method Name="M_CheckTable" Id="{48cd29a5-bb63-4812-9f01-1c8c838af341}">
-      <Declaration><![CDATA[METHOD PROTECTED M_CheckTable : WSTRING(63)		// 시간표 칸 시각 점검 (시작 ≤ 끝, HHMM)
+      <Declaration><![CDATA[METHOD PROTECTED M_CheckTable : WSTRING(63)		// 시간표 칸 점검 (출력 숫자, 시각 HHMM, 시작 ≤ 끝)
 VAR_IN_OUT CONSTANT
 	iq_stTable	: ST_CmScheduleSet;
 END_VAR
@@ -241,7 +242,7 @@ END_VAR]]></Declaration>
 FOR nS := 0 TO 2 DO
 	FOR nD := 0 TO 6 DO
 		FOR nK := 1 TO GVL_PARAM.SCHED_SLOT_COUNT DO
-			IF NOT F_RealOk(iq_stTable.astSlot[nS, nD, nK].fP) THEN	// [결함 13 수정 2026-11-04: 칸 출력 kW가 숫자가 아님]
+			IF NOT F_RealOk(iq_stTable.astSlot[nS, nD, nK].fP) THEN	// 칸 출력 kW가 숫자가 아님
 				M_CheckTable := WCONCAT(WCONCAT(WCONCAT(WCONCAT(WCONCAT("시간표 칸 출력 숫자 아님: 계절 ", TO_WSTRING(nS)), " 요일 "), TO_WSTRING(nD)), " 칸 "), TO_WSTRING(nK));
 				RETURN;
 			END_IF
@@ -261,7 +262,7 @@ VAR_INPUT
 	i_stWin		: ST_CmWindowSet;
 END_VAR]]></Declaration>
       <Implementation>
-        <ST><![CDATA[// [결함 13 수정 2026-11-04: SOC가 숫자가 아니면 (쓰지 않는 구간이어도) 틀림. 비교 전에 비트로. 원래 NOT i_stWin.bUse OR (… AND i_stWin.fSoc >= 0.0 AND i_stWin.fSoc <= 100.0)]
+        <ST><![CDATA[// SOC가 숫자가 아니면 (쓰지 않는 구간이어도) 틀림. 비교 전에 비트로 봄
 IF NOT F_RealOk(i_stWin.fSoc) THEN
 	M_CheckWindow := FALSE;
 	RETURN;
@@ -278,18 +279,18 @@ END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[CASE i_nReason OF
 	GVL_CM_RSN.NO_TIME:		M_ReasonText := "시각 무효";
-	GVL_CM_RSN.NO_UNIT:		M_ReasonText := "가용 유닛 없음";
+	GVL_CM_RSN.NO_PCS:		M_ReasonText := "가용 PCS 없음";
 	GVL_CM_RSN.HOLIDAY:		M_ReasonText := "휴일";
 	GVL_CM_RSN.NO_SLOT:		M_ReasonText := "맞는 시간표 칸 없음";
 	GVL_CM_RSN.DIS_TIME:	M_ReasonText := "방전 허용 시간 아님";
 	GVL_CM_RSN.REV_LIMIT:	M_ReasonText := "역송 방지로 방전 줄임";
 	GVL_CM_RSN.NO_PCC:		M_ReasonText := "접속점 계측 무효 (방전 0)";
 	GVL_CM_RSN.NO_CAP:		M_ReasonText := "배터리 용량·SOC 무효";
+	GVL_CM_RSN.LOW_SOC:		M_ReasonText := "SOC 하한 이하 (피크 제어 0)";
 	GVL_CM_RSN.PEAK:		M_ReasonText := "피크 제어 방전";
 	GVL_CM_RSN.BELOW_PEAK:	M_ReasonText := "피크 제어 필요 없음";
 	GVL_CM_RSN.AUTO_CHG:	M_ReasonText := "자동 충전 시간";
 	GVL_CM_RSN.REMAIN_DIS:	M_ReasonText := "잔량 방전 시간";
-	GVL_CM_RSN.SCHED_PEAK:	M_ReasonText := "스케줄·피크 제어 중 큰 방전";
 	GVL_CM_RSN.NEW_INTERVAL:	M_ReasonText := "새 15분 구간 시작";
 ELSE
 	M_ReasonText := WCONCAT("이유 ", TO_WSTRING(i_nReason));
@@ -311,7 +312,7 @@ FOR k := 1 TO 12 DO
 END_FOR
 IF NOT F_HhmmOk(i_nHhmm := i_stCommon.stDis.nStart) OR NOT F_HhmmOk(i_nHhmm := i_stCommon.stDis.nEnd) THEN
 	M_CheckSet := "제어 모드 공통: 방전 허용 시간 HHMM";
-ELSIF NOT (F_RealOk(i_stCommon.stNoRev.fMargin) AND F_RealOk(i_stCommon.stNoRev.fScale)) THEN	// [결함 13 수정 2026-11-04]
+ELSIF NOT (F_RealOk(i_stCommon.stNoRev.fMargin) AND F_RealOk(i_stCommon.stNoRev.fScale)) THEN
 	M_CheckSet := "제어 모드 공통: 역송 방지 값 숫자 아님";
 ELSIF i_stCommon.stNoRev.fMargin < 0.0 OR i_stCommon.stNoRev.fScale < 0.0 OR i_stCommon.stNoRev.fScale > 1.0 THEN
 	M_CheckSet := "제어 모드 공통: 역송 방지 여유 0 이상, 비율 0~1";

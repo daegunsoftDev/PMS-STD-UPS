@@ -1,0 +1,75 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
+  <POU Name="FB_BmsContactorCommand" Id="{aa6fe42b-b1d5-4880-9870-44ad1d9f9f0c}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_BmsContactorCommand		// BMS 컨택터 제어: EMS BAT 명령 1~10 → MAIN BMS 쓰기 중계에 요청
+(* 인터페이스 100.Command BAT CommandType 1~10, BMS 맵 v1.4 Holding 40012~40015·40031 (명세 WR-BAT-01)
+   1 일괄 닫기 · 2 일괄 열기 (q_bAll: 드라이버 M_SetStateCmd Close·Open, 순서는 드라이버가 40013 → 40014·40015 / 반대)
+   3 비상정지 (40012 = 1)          4 초기화 (40031 = 1, 비상차단 해제)
+   5 시스템(랙 전체 40013) 연결    6 시스템 차단
+   7 충전 컨택터(40014) 닫기       8 충전 컨택터 열기
+   9 방전 컨택터(40015) 닫기       10 방전 컨택터 열기
+   - 장비에 쓰지 않는다. q_bWriteReq·q_eControl·q_bOn·q_bAll을 MAIN BMS 쓰기 중계가 드라이버에 넘기고 결과를 돌려준다
+   - 1~10 밖이면 BadRequest. 드라이버 결과 처리는 FB_CmdWriteRetry (바쁘면 5초 동안 다시, 그 밖의 거절은 그 결과로 끝)
+   - 사고·고장 대응이 연 컨택터를 다시 닫는 명령은 원인이 있는 동안 거절한다 (BadRequest, q_nCloseRejected, 명세 SQ-05):
+     충전 컨택터 열기가 필요하면 1·7, BMS 컨택터 전부 열기가 필요하면 1·5·7·9. 원인이 풀린 뒤 다시 보내면 닫는다
+   - 코어 순서(PCS 정지 확인)는 거치지 않는다 *)
+VAR_INPUT
+	i_stCmd			: ST_BatCtlCmd;		// EMS 명령 (번호가 바뀌면 새 명령)
+	i_bAccepted		: BOOL;				// 지난 스캔 요청을 드라이버가 받음
+	i_eDriverResult	: E_UpsResult;		// 지난 스캔 드라이버 결과 (넘기지 못했으면 Busy)
+	i_bChgOpenHeld	: BOOL;				// 사고·고장 대응이 충전 컨택터 열기를 요구하는 중 (FB_UpsSafetyResponse.q_wNeeded b0)
+	i_bAllOpenHeld	: BOOL;				// 사고·고장 대응이 BMS 컨택터 전부 열기를 요구하는 중 (q_wNeeded b1)
+END_VAR
+VAR_OUTPUT
+	q_bWriteReq		: BOOL;				// 드라이버에 쓰기 요청 중
+	q_eControl		: E_EsolutionControl;	// 쓸 레지스터
+	q_bOn			: BOOL;				// TRUE = 닫기·켜기(1), FALSE = 열기(0)
+	q_bAll			: BOOL;				// 1·2: 드라이버 M_SetStateCmd (일괄). FALSE = 한 칸 (M_SetControl)
+	q_nAllSeq		: UDINT;			// 1·2를 M_SetStateCmd로 보낼 때 번호 (16#7E000000부터, 코어·사고 대응 번호와 겹치지 않게)
+	q_eResult		: E_UpsResult;		// 마지막 명령 결과 (None = 처리 중)
+	q_nLastSeq		: UDINT;			// 마지막으로 처리한 명령 번호
+	q_nCloseRejected	: UINT;			// 이 스캔에 사고·고장 대응 때문에 거절한 닫기 명령 번호 (1스캔, 0 = 없음). 기록용
+END_VAR
+VAR
+	_fbWrite		: FB_CmdWriteRetry;
+END_VAR
+VAR CONSTANT
+	ALL_SEQ_BASE	: UDINT := 16#7E000000;
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[q_nCloseRejected := 0;
+// 1) 지난 스캔 쓰기 요청의 결과
+_fbWrite(i_bAccepted := i_bAccepted, i_eDriverResult := i_eDriverResult);
+
+// 2) 새 명령 (처리 중인 요청이 있으면 버리고 새 명령으로)
+IF i_stCmd.nSeq <> q_nLastSeq AND i_stCmd.nSeq <> 0 THEN
+	q_nLastSeq := i_stCmd.nSeq;
+	q_bAll := FALSE;
+	_fbWrite.M_Start();
+	CASE i_stCmd.nType OF
+		1, 2:	q_eControl := E_EsolutionControl.SystemContactor;
+			q_bAll := TRUE;
+			q_nAllSeq := ALL_SEQ_BASE + (i_stCmd.nSeq AND 16#00FFFFFF);
+		3:		q_eControl := E_EsolutionControl.EmergencyShutdown;
+		4:		q_eControl := E_EsolutionControl.ResetSystem;
+		5, 6:	q_eControl := E_EsolutionControl.SystemContactor;
+		7, 8:	q_eControl := E_EsolutionControl.ChargeContactor;
+		9, 10:	q_eControl := E_EsolutionControl.DischargeContactor;
+	ELSE
+		_fbWrite.M_Reject(i_eResult := E_UpsResult.BadRequest);
+	END_CASE
+	q_bOn := (i_stCmd.nType MOD 2) = 1 OR i_stCmd.nType = 4;	// 1·5·7·9 = 닫기, 3 비상정지·4 초기화 = 켜기(1)
+	// 사고·고장 대응이 연 컨택터를 다시 닫는 명령은 거절
+	IF ((i_stCmd.nType = 1 OR i_stCmd.nType = 7) AND (i_bChgOpenHeld OR i_bAllOpenHeld))
+		OR ((i_stCmd.nType = 5 OR i_stCmd.nType = 9) AND i_bAllOpenHeld) THEN
+		_fbWrite.M_Reject(i_eResult := E_UpsResult.BadRequest);
+		q_nCloseRejected := i_stCmd.nType;
+	END_IF
+END_IF
+q_bWriteReq := _fbWrite.q_bReq;
+q_eResult := _fbWrite.q_eResult;
+]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

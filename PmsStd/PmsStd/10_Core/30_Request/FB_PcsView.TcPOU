@@ -1,0 +1,94 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <POU Name="FB_PcsView" Id="{f3927184-96a7-415e-8fae-082ebce4fba4}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_PcsView	// PCS마다 모듈에 넘길 요약 (읽기 전용). PCS마다 제어 모드를 둘 때 씀 (FB_CtrlModeMgr.i_nPcs, MAIN이 주소를 넘김)
+// 그룹 값은 FB_PccView 결과를 받음. 여러 PCS가 한 DC 버스을 같이 쓰면 버스 충방전 한도·용량을 버스 가용 PCS 정격 비율로 나눔
+// 한도 몫은 PCS 자기 한도로 다시 자름 (감발된 PCS가 못 쓰는 몫은 다른 PCS에 넘기지 않음 → 몫 합 ≤ 버스 값, 알고리즘 참고값이라 보수적. 실제 제한은 분배기가 버스 한도로)
+// 배터리 없는 PCS: 충방전 한도 = PCS 자기 한도 (FB_EquipmentLimits 그룹 배터리 범위와 같음)
+// 가용이 아닌 PCS: 가용 PCS 수 0, 한도·용량·SOC 없음 (FB_PccView가 가용 PCS만 세는 것과 같음)
+VAR_IN_OUT CONSTANT
+	iq_astView		: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_PccView;		// FB_PccView 결과 (이번 스캔)
+	iq_astPcs		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_PcsState;
+	iq_astAvail		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_PcsAvail;
+	iq_astPcsCfg	: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_PcsCfg;
+	iq_astPcsEnv	: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_PcsEnvelope;	// PCS 한도 (FB_EquipmentLimits)
+	iq_astDcBus	: ARRAY[1..GVL_PARAM.DCBUS_COUNT] OF ST_DcBusState;
+	iq_astDcBusEnv	: ARRAY[1..GVL_PARAM.DCBUS_COUNT] OF ST_DcBusEnvelope;		// 버스 한도 (FB_EquipmentLimits)
+END_VAR
+VAR_OUTPUT
+	q_astView		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_PcsView;
+END_VAR
+VAR_TEMP
+	u				: UINT;
+	g				: UINT;
+	b				: UINT;
+	fShare			: REAL;
+	afBusRated		: ARRAY[1..GVL_PARAM.DCBUS_COUNT] OF REAL;	// 버스마다 가용 PCS 정격 합
+	stUv			: ST_PcsView;
+	stNone			: ST_PcsView;
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[// 1) 버스마다 가용 PCS 정격 합 (버스 한도·용량을 나눌 무게)
+FOR b := 1 TO GVL_PARAM.DCBUS_COUNT DO
+	afBusRated[b] := 0;
+END_FOR
+FOR u := 1 TO GVL_PARAM.PCS_COUNT DO
+	b := iq_astPcsCfg[u].nDcBus;
+	IF iq_astAvail[u].bAvail AND b >= 1 AND b <= GVL_PARAM.DCBUS_COUNT THEN
+		afBusRated[b] := afBusRated[b] + MAX(iq_astPcsCfg[u].fPRated, 0.0);
+	END_IF
+END_FOR
+
+// 2) PCS마다
+FOR u := 1 TO GVL_PARAM.PCS_COUNT DO
+	stUv					:= stNone;
+	stUv.nPcs				:= u;
+	stUv.bAvail				:= iq_astAvail[u].bAvail;
+	g						:= iq_astPcsCfg[u].nPcc;
+	b						:= iq_astPcsCfg[u].nDcBus;
+	stUv.stView.nPcc		:= g;
+	stUv.stView.fPRatedSum	:= iq_astPcsCfg[u].fPRated;
+	stUv.stView.fQRatedSum	:= iq_astPcsCfg[u].fQRated;
+	IF iq_astPcs[u].stP.bValid THEN stUv.stView.fPOut := iq_astPcs[u].stP.fValue; END_IF
+	IF iq_astPcs[u].stQ.bValid THEN stUv.stView.fQOut := iq_astPcs[u].stQ.fValue; END_IF
+	// 소속 그룹: 상태·접속점·출력 합
+	IF g >= 1 AND g <= GVL_PARAM.PCC_COUNT THEN
+		stUv.stView.eState	:= iq_astView[g].eState;
+		stUv.stView.stMeter	:= iq_astView[g].stMeter;
+		stUv.fPccPOut		:= iq_astView[g].fPOut;
+		stUv.fPccQOut		:= iq_astView[g].fQOut;
+	END_IF
+	IF stUv.bAvail THEN
+		stUv.stView.nPcsAvail		:= 1;
+		stUv.stView.fPRatedAvail	:= MAX(iq_astPcsEnv[u].stP.fMax, 0.0);
+		stUv.stView.fQRatedAvail	:= MAX(iq_astPcsEnv[u].stQ.fMax, 0.0);
+		stUv.stView.fSRatedAvail	:= MAX(iq_astPcsEnv[u].fSMax, 0.0);
+		IF g >= 1 AND g <= GVL_PARAM.PCC_COUNT THEN
+			IF iq_astView[g].fPRatedAvail > 0 THEN
+				stUv.fRatingShare := LIMIT(0.0, stUv.stView.fPRatedAvail / iq_astView[g].fPRatedAvail, 1.0);
+			END_IF
+		END_IF
+		// 연결 버스: 한도·용량은 몫, SOC는 그대로
+		IF b >= 1 AND b <= GVL_PARAM.DCBUS_COUNT THEN
+			fShare := 0;
+			IF afBusRated[b] > 0 THEN
+				fShare := MAX(iq_astPcsCfg[u].fPRated, 0.0) / afBusRated[b];
+			END_IF
+			stUv.stView.fPDisMax	:= MIN(MAX(iq_astDcBusEnv[b].stP.fMax, 0.0) * fShare, stUv.stView.fPRatedAvail);
+			stUv.stView.fPChgMax	:= MIN(MAX(-iq_astDcBusEnv[b].stP.fMin, 0.0) * fShare, MAX(-iq_astPcsEnv[u].stP.fMin, 0.0));	// 충전은 PCS 충전 쪽 한도로
+			IF iq_astDcBus[b].bUsable THEN
+				stUv.stView.fCapacity	:= iq_astDcBus[b].fCapacity * fShare;
+				stUv.stView.stSocAvg	:= iq_astDcBus[b].stSoc;
+				stUv.stView.stSocMin	:= iq_astDcBus[b].stSocMin;
+				stUv.stView.stSocMax	:= iq_astDcBus[b].stSocMax;
+			END_IF
+		ELSIF b = 0 THEN
+			stUv.stView.fPDisMax	:= stUv.stView.fPRatedAvail;			// 배터리 없는 PCS: 자기 한도
+			stUv.stView.fPChgMax	:= MAX(-iq_astPcsEnv[u].stP.fMin, 0.0);
+		END_IF
+	END_IF
+	q_astView[u] := stUv;
+END_FOR]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

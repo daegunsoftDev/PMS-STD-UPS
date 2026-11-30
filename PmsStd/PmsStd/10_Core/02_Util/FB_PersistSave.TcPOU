@@ -13,21 +13,21 @@ VAR_INPUT
 END_VAR
 VAR_IN_OUT
 	(* 바뀌면 바로 저장할 운영 설정 (GVL_PERSIST). 값은 바꾸지 않음 (VAR_IN_OUT: 저장할 메모리 주소를 비교에 씀) *)
-	iq_aeOpMode		: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF E_OpMode;
-	iq_astGroupSet	: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF ST_GroupSet;
-	iq_astManualPolicy: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF ST_ManualPolicy;
+	iq_aeOpMode		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF E_OpMode;
+	iq_astPccSet	: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_PccSet;
+	iq_astManualPolicy: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_ManualPolicy;
 	iq_astSourceReg	: ARRAY[1..GVL_PARAM.SOURCE_COUNT] OF ST_SourceReg;
 	iq_astLimitReg	: ARRAY[1..GVL_PARAM.LIMIT_COUNT] OF ST_ModuleReg;
 	iq_astPermitReg	: ARRAY[1..GVL_PARAM.PERMIT_COUNT] OF ST_ModuleReg;
 	iq_astCompReg	: ARRAY[1..GVL_PARAM.COMP_COUNT] OF ST_ModuleReg;
 	iq_astRuleCfg	: ARRAY[1..GVL_PARAM.RULE_COUNT] OF ST_RuleCfg;
 	iq_astOutputCfg	: ARRAY[1..GVL_PARAM.OUTPUT_COUNT] OF ST_OutputCfg;
-	iq_astUnitRuleReg	: ARRAY[1..GVL_PARAM.UNIT_RULE_COUNT] OF ST_RuleTargetReg;
-	iq_astBatRuleReg	: ARRAY[1..GVL_PARAM.BAT_RULE_COUNT] OF ST_RuleTargetReg;
+	iq_astPcsRuleReg	: ARRAY[1..GVL_PARAM.PCS_RULE_COUNT] OF ST_RuleTargetReg;
+	iq_astDcBusRuleReg	: ARRAY[1..GVL_PARAM.DCBUS_RULE_COUNT] OF ST_RuleTargetReg;
 	iq_stCmdFilter	: ST_CmdFilterSet;
 	iq_stManualCmdSet	: ST_ManualCmdSet;
 	iq_stSeqSet		: ST_SeqSet;
-	iq_stBrokerWatch	: ST_BrokerWatchSet;	// [9번 수정 2026-11-09: 추가]
+	iq_stBrokerWatch	: ST_BrokerWatchSet;
 END_VAR
 VAR_OUTPUT
 	q_bBusy			: BOOL;
@@ -49,17 +49,17 @@ VAR
 	_bPending		: BOOL;				// 저장해야 함 (진행 중인 저장이 끝나면 시작)
 	_bStart			: BOOL;				// 저장 시작 (한 스캔)
 	(* 지난 스캔 사본: 바뀜 확인용 *)
-	_aeOpMode		: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF E_OpMode;
-	_astGroupSet	: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF ST_GroupSet;
-	_astManualPolicy: ARRAY[1..GVL_PARAM.GROUP_COUNT] OF ST_ManualPolicy;
+	_aeOpMode		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF E_OpMode;
+	_astPccSet	: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_PccSet;
+	_astManualPolicy: ARRAY[1..GVL_PARAM.PCC_COUNT] OF ST_ManualPolicy;
 	_astSourceReg	: ARRAY[1..GVL_PARAM.SOURCE_COUNT] OF ST_SourceReg;
 	_astLimitReg	: ARRAY[1..GVL_PARAM.LIMIT_COUNT] OF ST_ModuleReg;
 	_astPermitReg	: ARRAY[1..GVL_PARAM.PERMIT_COUNT] OF ST_ModuleReg;
 	_astCompReg		: ARRAY[1..GVL_PARAM.COMP_COUNT] OF ST_ModuleReg;
 	_astRuleCfg		: ARRAY[1..GVL_PARAM.RULE_COUNT] OF ST_RuleCfg;
 	_astOutputCfg	: ARRAY[1..GVL_PARAM.OUTPUT_COUNT] OF ST_OutputCfg;
-	_astUnitRuleReg	: ARRAY[1..GVL_PARAM.UNIT_RULE_COUNT] OF ST_RuleTargetReg;
-	_astBatRuleReg	: ARRAY[1..GVL_PARAM.BAT_RULE_COUNT] OF ST_RuleTargetReg;
+	_astPcsRuleReg	: ARRAY[1..GVL_PARAM.PCS_RULE_COUNT] OF ST_RuleTargetReg;
+	_astDcBusRuleReg	: ARRAY[1..GVL_PARAM.DCBUS_RULE_COUNT] OF ST_RuleTargetReg;
 	_stCmdFilter	: ST_CmdFilterSet;
 	_stManualCmdSet	: ST_ManualCmdSet;
 	_stSeqSet		: ST_SeqSet;
@@ -84,7 +84,7 @@ END_IF
 // 1) 운영 설정이 바뀌었는지 (사본과 메모리 비교)
 dwNow := 0;
 IF MEMCMP(ADR(iq_aeOpMode), ADR(_aeOpMode), SIZEOF(_aeOpMode)) <> 0 THEN dwNow := dwNow OR 16#00001; END_IF
-IF MEMCMP(ADR(iq_astGroupSet), ADR(_astGroupSet), SIZEOF(_astGroupSet)) <> 0 THEN dwNow := dwNow OR 16#00002; END_IF
+IF MEMCMP(ADR(iq_astPccSet), ADR(_astPccSet), SIZEOF(_astPccSet)) <> 0 THEN dwNow := dwNow OR 16#00002; END_IF
 IF MEMCMP(ADR(iq_astManualPolicy), ADR(_astManualPolicy), SIZEOF(_astManualPolicy)) <> 0 THEN dwNow := dwNow OR 16#00004; END_IF
 IF MEMCMP(ADR(iq_astSourceReg), ADR(_astSourceReg), SIZEOF(_astSourceReg)) <> 0 THEN dwNow := dwNow OR 16#00008; END_IF
 IF MEMCMP(ADR(iq_astLimitReg), ADR(_astLimitReg), SIZEOF(_astLimitReg)) <> 0 THEN dwNow := dwNow OR 16#00010; END_IF
@@ -92,8 +92,8 @@ IF MEMCMP(ADR(iq_astPermitReg), ADR(_astPermitReg), SIZEOF(_astPermitReg)) <> 0 
 IF MEMCMP(ADR(iq_astCompReg), ADR(_astCompReg), SIZEOF(_astCompReg)) <> 0 THEN dwNow := dwNow OR 16#00040; END_IF
 IF MEMCMP(ADR(iq_astRuleCfg), ADR(_astRuleCfg), SIZEOF(_astRuleCfg)) <> 0 THEN dwNow := dwNow OR 16#00100; END_IF
 IF MEMCMP(ADR(iq_astOutputCfg), ADR(_astOutputCfg), SIZEOF(_astOutputCfg)) <> 0 THEN dwNow := dwNow OR 16#00200; END_IF
-IF MEMCMP(ADR(iq_astUnitRuleReg), ADR(_astUnitRuleReg), SIZEOF(_astUnitRuleReg)) <> 0 THEN dwNow := dwNow OR 16#00400; END_IF
-IF MEMCMP(ADR(iq_astBatRuleReg), ADR(_astBatRuleReg), SIZEOF(_astBatRuleReg)) <> 0 THEN dwNow := dwNow OR 16#00800; END_IF
+IF MEMCMP(ADR(iq_astPcsRuleReg), ADR(_astPcsRuleReg), SIZEOF(_astPcsRuleReg)) <> 0 THEN dwNow := dwNow OR 16#00400; END_IF
+IF MEMCMP(ADR(iq_astDcBusRuleReg), ADR(_astDcBusRuleReg), SIZEOF(_astDcBusRuleReg)) <> 0 THEN dwNow := dwNow OR 16#00800; END_IF
 IF MEMCMP(ADR(iq_stCmdFilter), ADR(_stCmdFilter), SIZEOF(_stCmdFilter)) <> 0 THEN dwNow := dwNow OR 16#02000; END_IF
 IF MEMCMP(ADR(iq_stManualCmdSet), ADR(_stManualCmdSet), SIZEOF(_stManualCmdSet)) <> 0 THEN dwNow := dwNow OR 16#04000; END_IF
 IF MEMCMP(ADR(iq_stSeqSet), ADR(_stSeqSet), SIZEOF(_stSeqSet)) <> 0 THEN dwNow := dwNow OR 16#08000; END_IF
@@ -164,7 +164,7 @@ FOR i := 0 TO 17 DO
 			6:	sName := "보정 등록";
 			8:	sName := "보호 규칙";
 			9:	sName := "출력 규칙";
-			10:	sName := "유닛 제한 등록";
+			10:	sName := "PCS 제한 등록";
 			11:	sName := "버스 제한 등록";
 			13:	sName := "명령 필터";
 			14:	sName := "Manual 지령 거르기";
@@ -187,7 +187,7 @@ M_ChangedText := sAll;]]></ST>
       <Implementation>
         <ST><![CDATA[// 지난 스캔 사본 갱신
 _aeOpMode		:= iq_aeOpMode;
-_astGroupSet	:= iq_astGroupSet;
+_astPccSet	:= iq_astPccSet;
 _astManualPolicy	:= iq_astManualPolicy;
 _astSourceReg	:= iq_astSourceReg;
 _astLimitReg	:= iq_astLimitReg;
@@ -195,8 +195,8 @@ _astPermitReg	:= iq_astPermitReg;
 _astCompReg		:= iq_astCompReg;
 _astRuleCfg		:= iq_astRuleCfg;
 _astOutputCfg	:= iq_astOutputCfg;
-_astUnitRuleReg	:= iq_astUnitRuleReg;
-_astBatRuleReg	:= iq_astBatRuleReg;
+_astPcsRuleReg	:= iq_astPcsRuleReg;
+_astDcBusRuleReg	:= iq_astDcBusRuleReg;
 _stCmdFilter	:= iq_stCmdFilter;
 _stManualCmdSet	:= iq_stManualCmdSet;
 _stSeqSet		:= iq_stSeqSet;

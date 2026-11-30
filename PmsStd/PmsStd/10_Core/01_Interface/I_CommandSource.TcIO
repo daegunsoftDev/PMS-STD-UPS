@@ -6,7 +6,7 @@
       <Declaration><![CDATA[METHOD M_Cycle
 VAR_INPUT
 	i_stReg		: ST_SourceReg;		// 등록표 한 줄
-	i_stView	: ST_GroupView;		// 대상 그룹 값 (대상이 모든 그룹이면 그룹 1)
+	i_stView	: ST_PccView;		// 대상 그룹 값 (대상이 모든 그룹이면 그룹 1)
 END_VAR]]></Declaration>
     </Method>
     <Property Name="Output" Id="{5d50a631-7f9c-4597-a80f-56aa763780d3}">

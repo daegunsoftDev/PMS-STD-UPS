@@ -3,9 +3,9 @@
   <POU Name="FB_CmPeakCut" Id="{d476939d-beee-4907-b2b0-8c22dcd5c5a0}" SpecialFunc="None">
     <Declaration><![CDATA[FUNCTION_BLOCK FB_CmPeakCut EXTENDS FB_CmTariffBase		// 제어 모드: 피크컷 (Messis PEAK_SHAVING_MODE). 15분 평균 수전이 목표를 넘지 않게 방전
 // 우선순위: 자동 충전 시간 → 잔량 방전 시간 (잔량 방전과 피크 제어 중 큰 값, 방전 허용 시간에만) → 피크 제어 (방전 허용 시간에만). 휴일·시각 무효 → 0
-// 방전은 모두 역송 방지 (공통 설정). 피크 제어량 계산은 FB_CmPeakCalc (통합 모드와 같음)
+// 방전은 모두 역송 방지 (공통 설정). 피크 제어량 계산은 FB_CmPeakCalc
 VAR_INPUT
-	i_stSet		: ST_CmPeakCutSet;		// 설정 (A_PassModuleSet이 GVL_PERSIST.g_stModuleSet.stCmPeakCut을 매 스캔 넘김)
+	i_stSet		: ST_CmPeakCutSet;		// 설정 (현장에서 선언하면 ST_ModuleSet 칸을 A_PassModuleSet이 매 스캔 넘김. 표준은 선언하지 않음)
 END_VAR
 VAR_OUTPUT
 	q_fPeakCtrl	: REAL;		// 진단: 피크 제어량 (kW, FB_CmPeakCalc)
@@ -40,10 +40,13 @@ VAR
 	fRem	: REAL;
 	nRsn	: UINT;
 	bNoCap	: BOOL;
+	fPk		: REAL;		// 쓸 피크 제어량 (SOC가 피크 제어 하한 이하면 0)
 END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[fP := 0.0;
-_fbPeak(i_stSet := i_stSet.stPeak, i_fRevMargin := i_stCommon.stNoRev.fMargin, i_stView := i_stView);		// 휴일에도 평균은 셈
+_fbPeak(i_stSet := i_stSet.stPeak, i_fRevMargin := i_stCommon.stNoRev.fMargin, i_stView := i_stView,		// 휴일에도 평균은 셈
+	i_fSocMin := i_stSocLimit.fSocMin, i_fSocResume := i_stSocLimit.fResumeMargin);
+fPk				:= SEL(_fbPeak.q_bLowSoc, _fbPeak.q_fCtrl, 0.0);		// SOC가 공통 SOC 하한 이하면 피크 제어 0
 q_fPeakCtrl		:= _fbPeak.q_fCtrl;
 q_nRemainMin	:= _fbPeak.q_nRemainMin;
 q_fExceeded		:= _fbPeak.q_fExceeded;
@@ -55,30 +58,34 @@ IF M_Begin(i_stView := i_stView) THEN
 		fP			:= -M_AutoChg(i_stView := i_stView, i_stWin := i_stSet.stAutoChg, q_bNoCap => bNoCap);
 		q_nState	:= SEL(bNoCap, GVL_CM_RSN.AUTO_CHG, GVL_CM_RSN.NO_CAP);
 	ELSIF i_stSet.stRemain.bUse AND F_InHhmmWindow(i_nNow := nNow, i_nStart := i_stSet.stRemain.nStart, i_nEnd := i_stSet.stRemain.nEnd) THEN
-		// 2) 잔량 방전 (Messis MT_remain_discharge): 잔량 방전량이 있을 때만, 피크 제어량이 더 크면 그 값
-		// [14번 수정 2026-11-09: 방전 허용 시간(공통 stDis: 시간·일요일) 밖이면 잔량 방전·피크 제어 모두 0, 상태 DIS_TIME.
-		//   원래는 잔량 방전 시간이면 방전 허용 시간을 보지 않고 방전함]
+		// 2) 잔량 방전 (Messis MT_remain_discharge): 잔량 방전량과 피크 제어량 중 큰 값
+		//    방전 허용 시간(공통 stDis: 시간·일요일) 밖이면 잔량 방전·피크 제어 모두 0, 상태 DIS_TIME
 		IF NOT M_DisAllowed(i_stTime := i_stView.stTime) THEN
 			q_nState := GVL_CM_RSN.DIS_TIME;
 		ELSE
 			fRem		:= M_RemainDis(i_stView := i_stView, i_stWin := i_stSet.stRemain, q_bNoCap => bNoCap);
 			q_nState	:= SEL(bNoCap, GVL_CM_RSN.REMAIN_DIS, GVL_CM_RSN.NO_CAP);
-			IF fRem > 0.0 THEN
-				fP := M_NoReverse(i_fReq := MAX(fRem, _fbPeak.q_fCtrl), i_stView := i_stView, q_nRsn => nRsn);
-				IF nRsn <> 0 THEN
-					q_nState := nRsn;
-				END_IF
+			// 잔량 방전량이 0(SOC ≤ 잔량 목표)이어도 피크 제어는 함 (Messis와 다름). SOC 하한은 공통 SOC 보호(FB_SocLimit)가 지킴
+			fP := M_NoReverse(i_fReq := MAX(fRem, fPk), i_stView := i_stView, q_nRsn => nRsn);
+			IF nRsn <> 0 THEN
+				q_nState := nRsn;
+			ELSIF fRem <= 0.0 AND _fbPeak.q_bLowSoc AND NOT bNoCap THEN
+				q_nState := GVL_CM_RSN.LOW_SOC;		// 잔량도 없고 피크 제어도 하한 SOC로 멈춤
 			END_IF
 		END_IF
 	ELSIF _fbPeak.q_bNewInterval THEN
 		q_nState := GVL_CM_RSN.NEW_INTERVAL;
+	ELSIF _fbPeak.q_bNoPcc THEN
+		q_nState := GVL_CM_RSN.NO_PCC;		// 계측 무효면 제어량 0
 	ELSIF _fbPeak.q_fCtrl <= 0.0 THEN
 		q_nState := GVL_CM_RSN.BELOW_PEAK;
 	ELSIF NOT M_DisAllowed(i_stTime := i_stView.stTime) THEN
 		q_nState := GVL_CM_RSN.DIS_TIME;
+	ELSIF _fbPeak.q_bLowSoc THEN
+		q_nState := GVL_CM_RSN.LOW_SOC;		// SOC가 공통 SOC 하한 이하
 	ELSE
 		// 3) 피크 제어 (Messis MT_peak_shaving_mode)
-		fP			:= M_NoReverse(i_fReq := _fbPeak.q_fCtrl, i_stView := i_stView, q_nRsn => nRsn);
+		fP			:= M_NoReverse(i_fReq := fPk, i_stView := i_stView, q_nRsn => nRsn);
 		q_nState	:= SEL(nRsn <> 0, GVL_CM_RSN.PEAK, nRsn);
 	END_IF
 END_IF
@@ -92,7 +99,7 @@ M_Calc := M_Finish(i_fP := fP);]]></ST>
 IF M_CheckSet <> "" THEN
 	RETURN;
 END_IF
-// [결함 13 수정 2026-11-04: 피크 설정이 숫자인지 먼저]
+// 피크 설정이 숫자인지 먼저
 IF NOT (F_RealOk(i_stSet.stPeak.fTarget) AND F_RealOk(i_stSet.stPeak.fBandSens) AND F_RealOk(i_stSet.stPeak.fLoadRatio) AND F_RealOk(i_stSet.stPeak.fMinOut)) THEN
 	M_CheckSet := "피크컷: 피크 설정 숫자 아님";
 ELSIF i_stSet.stPeak.fTarget < 0.0 OR i_stSet.stPeak.fBandSens < 0.0 OR i_stSet.stPeak.fLoadRatio < 0.0 OR i_stSet.stPeak.fLoadRatio > 1.0 OR i_stSet.stPeak.fMinOut < 0.0 THEN

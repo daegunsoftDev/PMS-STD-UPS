@@ -3,7 +3,7 @@
   <DUT Name="E_PcsCmd" Id="{67f57eb2-dc4d-4ac9-938d-4453c2c14889}">
     <Declaration><![CDATA[{attribute 'qualified_only'}
 {attribute 'strict'}
-TYPE E_PcsCmd :		// PCS(유닛) 상태 명령
+TYPE E_PcsCmd :		// PCS 상태 명령
 (
 	None		:= 0,
 	Run			:= 1,	// 활성 (정지면 기동)

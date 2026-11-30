@@ -1,0 +1,346 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <POU Name="PRG_TestCtrlCombined" Id="{570da881-910c-4b14-9bf4-470861721bd2}" SpecialFunc="None">
+    <Declaration><![CDATA[PROGRAM PRG_TestCtrlCombined		// 단일·통합 운전 자동 시험 (GVL_SITE.TEST_MODE일 때 MAIN이 부름). 실제 제어와 따로 둔 인스턴스만 씀 (장비 지령에 영향 없음)
+// 온라인에서 bDone = TRUE가 되면 fbTally.q_nPass·q_nFail, 실패하면 fbTally.q_anFail(실패한 시험 번호)을 봄. bRestart := TRUE로 다시 돌림
+// 모두 한 스캔에 관리자를 여러 번 돌려 봄 (전환 때 출력 0 지연 끔, 드룹 지연 0. 38~39번만 출력 0 구간을 켬)
+// 칸: 1 정출력 50 kW (우선순위 9), 2 출력 0, 3 algA P 100 (5), 4 algB P 200 (3), 5 algU PCS별 값 30·40 (1), 6 주파수 드룹 1000 kW/Hz (2), 7 algC P 150 (4)
+VAR
+	bRestart	: BOOL;			// TRUE로 쓰면 처음부터 다시
+	bDone		: BOOL;			// 시험 끝
+	nStep		: UINT;
+	fbTally		: FB_TestTally;
+	fbMgr		: FB_CtrlModeMgr	:= (i_nModuleId := 9100, i_sName := 'TestCbMgr');
+	fbConst		: FB_CmConstPower	:= (i_nModuleId := 9101, i_sName := 'TestCbConst');
+	fbZero		: FB_CmZeroPower	:= (i_nModuleId := 9102, i_sName := 'TestCbZero');
+	algA		: FB_TestAlgo		:= (i_nModuleId := 9103, i_sName := 'TestCbA');
+	algB		: FB_TestAlgo		:= (i_nModuleId := 9104, i_sName := 'TestCbB');
+	algU		: FB_TestAlgo		:= (i_nModuleId := 9105, i_sName := 'TestCbU');
+	fbDroop		: FB_CmFreqDroop	:= (i_nModuleId := 9106, i_sName := 'TestCbDroop');
+	algC		: FB_TestAlgo		:= (i_nModuleId := 9107, i_sName := 'TestCbC');
+	aipMode		: ARRAY[1..GVL_PARAM.CTRL_MODE_COUNT] OF I_ControlMode;
+	stView		: ST_CtrlModeView;
+	stOut		: ST_SourceOutput;
+	stReg		: ST_SourceReg := (bEnable := TRUE, nGrade := 1, ePowerMode := E_SourceMode.Auto, nPcc := 0, tExpire := T#10S);
+	nTmp		: UINT;
+	nTmp2		: UINT;
+	wsTmp		: WSTRING(63);
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[IF bRestart THEN
+	bRestart	:= FALSE;
+	bDone		:= FALSE;
+	nStep		:= 0;
+END_IF
+
+CASE nStep OF
+	0:
+		fbTally.M_Reset();
+		A_Setup();
+		A_Run();
+		nStep := 99;
+
+	99:
+		bDone := TRUE;
+END_CASE]]></ST>
+    </Implementation>
+    <Action Name="A_Setup" Id="{2219a49c-b0eb-4a91-ac1b-826505ab5be9}">
+      <Implementation>
+        <ST><![CDATA[// 등록
+aipMode[1]	:= fbConst;
+aipMode[2]	:= fbZero;
+aipMode[3]	:= algA;
+aipMode[4]	:= algB;
+aipMode[5]	:= algU;
+aipMode[6]	:= fbDroop;
+aipMode[7]	:= algC;
+// 알고리즘 설정
+fbConst.i_stSet.fPSet		:= 50.0;
+fbConst.i_stSet.bQSet		:= FALSE;
+fbConst.i_stSet.tDuration	:= T#0S;
+algA.i_bDetect := FALSE;	algA.i_bP := TRUE;	algA.i_fP := 100.0;	algA.i_bQ := FALSE;
+algB.i_bDetect := FALSE;	algB.i_bP := TRUE;	algB.i_fP := 200.0;	algB.i_bQ := FALSE;
+algC.i_bDetect := FALSE;	algC.i_bP := TRUE;	algC.i_fP := 150.0;	algC.i_bQ := FALSE;	algC.i_fQ := 30.0;
+algU.i_bDetect := TRUE;		algU.i_bP := FALSE;	algU.i_bQ := FALSE;	algU.i_bPcsOut := TRUE;
+algA.i_eReq := E_PcsCmd.None;	algA.i_bExit := FALSE;	algA.i_nRefuse := 0;
+algB.i_eReq := E_PcsCmd.None;	algB.i_bExit := FALSE;	algB.i_nRefuse := 0;
+algC.i_eReq := E_PcsCmd.None;	algC.i_bExit := FALSE;	algC.i_nRefuse := 0;
+fbDroop.i_stSet.fFNom		:= 60.0;
+fbDroop.i_stSet.fDeadband	:= 0.036;
+fbDroop.i_stSet.fHyst		:= 0.01;
+fbDroop.i_stSet.tOnDelay	:= T#0S;
+fbDroop.i_stSet.tOffDelay	:= T#0S;
+fbDroop.i_stSet.fGain		:= 1000.0;
+// 관리자: 전환 때 출력 0 지연 없음, 전환 램프 없음. 통합 운전 사용·우선순위
+fbMgr.i_stSet.bZeroOnSwitch	:= FALSE;
+fbMgr.i_stSet.tZeroDelay	:= T#1S;
+fbMgr.i_stSet.nFallback		:= 0;
+fbMgr.i_stSet.fSwitchRateP	:= 0.0;
+fbMgr.i_stSet.fSwitchRateQ	:= 0.0;
+fbMgr.i_stSet.astAlgo[1].bEnable := TRUE;	fbMgr.i_stSet.astAlgo[1].nGrade := 9;
+fbMgr.i_stSet.astAlgo[2].bEnable := FALSE;	fbMgr.i_stSet.astAlgo[2].nGrade := 9;
+fbMgr.i_stSet.astAlgo[3].bEnable := TRUE;	fbMgr.i_stSet.astAlgo[3].nGrade := 5;
+fbMgr.i_stSet.astAlgo[4].bEnable := TRUE;	fbMgr.i_stSet.astAlgo[4].nGrade := 3;
+fbMgr.i_stSet.astAlgo[5].bEnable := FALSE;	fbMgr.i_stSet.astAlgo[5].nGrade := 1;
+fbMgr.i_stSet.astAlgo[6].bEnable := FALSE;	fbMgr.i_stSet.astAlgo[6].nGrade := 2;
+fbMgr.i_stSet.astAlgo[7].bEnable := TRUE;	fbMgr.i_stSet.astAlgo[7].nGrade := 4;
+fbMgr.i_bRetry := FALSE;
+// 그룹 값: 가용 PCS 1, 접속점 통신·주파수 정상 60 Hz, 접속점 P 0, 실제 출력 0
+stView.stTime.bValid					:= TRUE;
+stView.stPcc.nPcsAvail				:= 1;
+stView.stPcc.fPRatedAvail				:= 1000.0;
+stView.stPcc.fPOut					:= 0.0;
+stView.stPcc.stMeter.stMeas.bComm		:= TRUE;
+stView.stPcc.stMeter.stMeas.stF.bValid	:= TRUE;
+stView.stPcc.stMeter.stMeas.stF.fValue	:= 60.0;
+stView.stPcc.stMeter.stMeas.stP.bValid	:= TRUE;
+stView.stPcc.stMeter.stMeas.stP.fValue	:= 0.0;
+// 없음으로 한 번 돌려 지난 시험 상태를 지우고 횟수를 0으로
+fbMgr.i_nModeReq := 0;
+A_Cycle();
+algA.M_ResetCount();
+algB.M_ResetCount();
+algC.M_ResetCount();
+algU.M_ResetCount();]]></ST>
+      </Implementation>
+    </Action>
+    <Action Name="A_Cycle" Id="{2a7ca64d-c324-43d3-a8f4-1ecc5ed8cf01}">
+      <Implementation>
+        <ST><![CDATA[// 관리자 한 스캔 (FB_SourceHub가 하는 것처럼 M_Cycle을 부름)
+fbMgr.i_aipMode		:= aipMode;
+fbMgr.i_stTime		:= stView.stTime;
+fbMgr.M_Cycle(i_stReg := stReg, i_stView := stView.stPcc);
+stOut := fbMgr.Output;]]></ST>
+      </Implementation>
+    </Action>
+    <Action Name="A_Run" Id="{8bebfcc5-0004-4c82-a135-f1d0d1ddb4ed}">
+      <Implementation>
+        <ST><![CDATA[// 1) 단일 운전 정출력 50
+fbMgr.i_nModeReq := 1;
+A_Cycle();
+fbTally.M_Check(i_nId := 1, i_bOk := fbMgr.q_nActive = 1 AND stOut.bPSetActive AND ABS(stOut.fPSet - 50.0) < 0.01
+	AND fbMgr.q_nPHolder = 1 AND NOT stOut.bQSetActive);
+
+// 2) 단일 운전은 켜짐 조건을 보지 않음: algA 감지 꺼져 있어도 100, M_Detect 안 부름
+fbMgr.i_nModeReq := 3;
+A_Cycle();
+fbTally.M_Check(i_nId := 2, i_bOk := fbMgr.q_nActive = 3 AND ABS(stOut.fPSet - 100.0) < 0.01 AND algA.q_nDetect = 0);
+
+// 3) 통합 운전: 사용하는 칸(1·3·4·7)이 모두 돎. 켜진 것은 정출력뿐 → 50
+fbMgr.i_nModeReq := GVL_PARAM.CTRL_COMBINED;
+A_Cycle();
+fbTally.M_Check(i_nId := 3, i_bOk := fbMgr.q_nActive = GVL_PARAM.CTRL_COMBINED AND ABS(stOut.fPSet - 50.0) < 0.01 AND fbMgr.q_nPHolder = 1);
+fbTally.M_Check(i_nId := 4, i_bOk := fbMgr.q_abRun[1] AND fbMgr.q_abRun[3] AND fbMgr.q_abRun[4] AND fbMgr.q_abRun[7]
+	AND NOT fbMgr.q_abRun[2] AND NOT fbMgr.q_abOn[3] AND algA.q_nCalc = 2);
+
+// 4) algA(5) 켜짐 → 100
+algA.i_bDetect := TRUE;
+A_Cycle();
+fbTally.M_Check(i_nId := 5, i_bOk := ABS(stOut.fPSet - 100.0) < 0.01 AND fbMgr.q_nPHolder = 3);
+
+// 5) algB(3) 켜짐 → 200. algA는 멈추지 않고 계속 계산
+nTmp	:= algA.q_nCalc;
+nTmp2	:= algA.q_nExit;
+algB.i_bDetect := TRUE;
+A_Cycle();
+fbTally.M_Check(i_nId := 6, i_bOk := ABS(stOut.fPSet - 200.0) < 0.01 AND fbMgr.q_nPHolder = 4
+	AND algA.q_nCalc = nTmp + 1 AND algA.q_nExit = nTmp2);
+
+// 6) 피드백: 다음 스캔 algB는 쥠, algA는 안 쥠
+A_Cycle();
+fbTally.M_Check(i_nId := 7, i_bOk := algB.q_bPHeld AND NOT algA.q_bPHeld);
+
+// 7) algB 꺼짐 → algA 100 (다시 시작하지 않음)
+nTmp := algA.q_nEnter;
+algB.i_bDetect := FALSE;
+A_Cycle();
+fbTally.M_Check(i_nId := 8, i_bOk := ABS(stOut.fPSet - 100.0) < 0.01 AND fbMgr.q_nPHolder = 3 AND algA.q_nEnter = nTmp);
+
+// 8) 같은 우선순위(5): 앞 칸 algA가 이김
+fbMgr.i_stSet.astAlgo[4].nGrade := 5;
+algB.i_bDetect := TRUE;
+A_Cycle();
+fbTally.M_Check(i_nId := 9, i_bOk := ABS(stOut.fPSet - 100.0) < 0.01 AND fbMgr.q_nPHolder = 3);
+fbMgr.i_stSet.astAlgo[4].nGrade := 3;
+algB.i_bDetect := FALSE;
+
+// 9) 켜졌지만 P를 안 내면 다음 순위로
+algA.i_bP := FALSE;
+A_Cycle();
+fbTally.M_Check(i_nId := 10, i_bOk := ABS(stOut.fPSet - 50.0) < 0.01 AND fbMgr.q_nPHolder = 1);
+algA.i_bP := TRUE;
+algA.i_bDetect := FALSE;
+
+// 10) 고른 것이 없으면 P·Q 0
+fbMgr.i_stSet.astAlgo[1].bEnable := FALSE;
+A_Cycle();
+fbTally.M_Check(i_nId := 11, i_bOk := stOut.bPSetActive AND ABS(stOut.fPSet) < 0.01 AND stOut.bQSetActive AND ABS(stOut.fQSet) < 0.01
+	AND fbMgr.q_nPHolder = 0 AND NOT fbMgr.q_abRun[1]);
+fbMgr.i_stSet.astAlgo[1].bEnable := TRUE;
+
+// 11) Q는 따로 고름: algC Q 30만 냄 → Q 30 (칸 7), P는 정출력 50
+algC.i_bP := FALSE;
+algC.i_bQ := TRUE;
+algC.i_bDetect := TRUE;
+A_Cycle();
+fbTally.M_Check(i_nId := 12, i_bOk := ABS(stOut.fQSet - 30.0) < 0.01 AND fbMgr.q_nQHolder = 7 AND ABS(stOut.fPSet - 50.0) < 0.01 AND fbMgr.q_nPHolder = 1);
+algC.i_bP := TRUE;
+algC.i_bQ := FALSE;
+algC.i_bDetect := FALSE;
+
+// 12) 상태 요청은 출력을 쥔 것만: 꺼진 algA의 Stop은 안 나감, 쥐면 Run이 나감
+algA.i_eReq := E_PcsCmd.Stop;
+A_Cycle();
+fbTally.M_Check(i_nId := 13, i_bOk := stOut.stPcsReq.eCmd = E_PcsCmd.None);
+algA.i_eReq := E_PcsCmd.Run;
+algA.i_bDetect := TRUE;
+A_Cycle();
+fbTally.M_Check(i_nId := 14, i_bOk := stOut.stPcsReq.eCmd = E_PcsCmd.Run);
+algA.i_eReq := E_PcsCmd.None;
+algA.i_bDetect := FALSE;
+
+// 13) 스스로 끝냄: 안 쥔 것은 무시 → 쥔 것은 그 스캔 값을 내고 멈춤 → 사용을 껐다 켜면 다시 시작
+algB.i_bExit := TRUE;
+A_Cycle();
+fbTally.M_Check(i_nId := 15, i_bOk := fbMgr.q_abRun[4] AND NOT fbMgr.q_bExitedNow);
+algB.i_bDetect := TRUE;
+A_Cycle();
+fbTally.M_Check(i_nId := 16, i_bOk := ABS(stOut.fPSet - 200.0) < 0.01 AND fbMgr.q_bExitedNow AND fbMgr.q_nExitSlot = 4);
+algB.i_bExit := FALSE;
+A_Cycle();
+fbTally.M_Check(i_nId := 17, i_bOk := NOT fbMgr.q_abRun[4] AND ABS(stOut.fPSet - 50.0) < 0.01 AND fbMgr.q_nPHolder = 1);
+nTmp := algB.q_nEnter;
+fbMgr.i_stSet.astAlgo[4].bEnable := FALSE;
+A_Cycle();
+fbMgr.i_stSet.astAlgo[4].bEnable := TRUE;
+A_Cycle();
+fbTally.M_Check(i_nId := 18, i_bOk := fbMgr.q_abRun[4] AND algB.q_nEnter = nTmp + 1 AND ABS(stOut.fPSet - 200.0) < 0.01);
+algB.i_bDetect := FALSE;
+
+// 14) 진입 검사 거부: 돌지 않고 이유 코드. 풀리면 시작
+algC.i_nRefuse := 7;
+fbMgr.i_stSet.astAlgo[7].bEnable := FALSE;
+A_Cycle();
+fbMgr.i_stSet.astAlgo[7].bEnable := TRUE;
+A_Cycle();
+fbTally.M_Check(i_nId := 19, i_bOk := fbMgr.q_anRefuse[7] = 7 AND NOT fbMgr.q_abRun[7]);
+algC.i_nRefuse := 0;
+A_Cycle();
+fbTally.M_Check(i_nId := 20, i_bOk := fbMgr.q_anRefuse[7] = 0 AND fbMgr.q_abRun[7]);
+
+// 15) PCS별 값: 통합 운전이면 PCS 합 70을 그룹 값으로, 단일 운전이면 PCS 칸 30·40
+fbMgr.i_stSet.astAlgo[5].bEnable := TRUE;
+A_Cycle();
+fbTally.M_Check(i_nId := 21, i_bOk := stOut.bPSetActive AND ABS(stOut.fPSet - 70.0) < 0.01 AND fbMgr.q_nPHolder = 5 AND NOT stOut.astPcs[1].bPSetActive);
+fbMgr.i_stSet.astAlgo[5].bEnable := FALSE;
+fbMgr.i_nModeReq := 5;
+A_Cycle();
+fbTally.M_Check(i_nId := 22, i_bOk := fbMgr.q_nActive = 5 AND NOT stOut.bPSetActive
+	AND stOut.astPcs[1].bPSetActive AND ABS(stOut.astPcs[1].fPSet - 30.0) < 0.01 AND ABS(stOut.astPcs[2].fPSet - 40.0) < 0.01);
+
+// 16) 드룹 단일 운전 (실제 출력 0, 접속점 0): 60 Hz → 0, 59.9 Hz → 64. 주파수 무효 → 운전 유지하고 0 → 돌아오면 64. 접속점 P 무효 → 0
+fbMgr.i_nModeReq := 6;
+A_Cycle();
+fbTally.M_Check(i_nId := 23, i_bOk := fbMgr.q_nActive = 6 AND stOut.bPSetActive AND ABS(stOut.fPSet) < 0.01);
+stView.stPcc.stMeter.stMeas.stF.fValue := 59.9;
+A_Cycle();
+fbTally.M_Check(i_nId := 24, i_bOk := ABS(stOut.fPSet - 64.0) < 0.05);
+stView.stPcc.stMeter.stMeas.stF.bValid := FALSE;
+A_Cycle();
+fbTally.M_Check(i_nId := 25, i_bOk := fbMgr.q_nActive = 6 AND NOT fbMgr.q_bExitedNow AND stOut.bPSetActive AND ABS(stOut.fPSet) < 0.01);
+stView.stPcc.stMeter.stMeas.stF.bValid := TRUE;
+A_Cycle();
+fbTally.M_Check(i_nId := 26, i_bOk := fbMgr.q_nActive = 6 AND stOut.bPSetActive AND ABS(stOut.fPSet - 64.0) < 0.05);
+stView.stPcc.stMeter.stMeas.stP.bValid := FALSE;
+A_Cycle();
+fbTally.M_Check(i_nId := 27, i_bOk := fbMgr.q_nActive = 6 AND stOut.bPSetActive AND ABS(stOut.fPSet) < 0.01);
+stView.stPcc.stMeter.stMeas.stP.bValid := TRUE;
+stView.stPcc.stMeter.stMeas.stF.fValue := 60.0;
+
+// 17) 드룹 통합 운전 (정출력 50 위, 실제 출력 50, 접속점 수전 50): 59.9 Hz → 50 + 64 = 114.
+//     부하가 20 늘어 접속점이 70 → 134 (접속점을 50 - 64로 유지). 60 Hz → 정출력 50. 주파수 무효면 드룹이 안 켜짐
+fbMgr.i_stSet.astAlgo[6].bEnable := TRUE;
+fbMgr.i_nModeReq := GVL_PARAM.CTRL_COMBINED;
+stView.stPcc.fPOut := 50.0;
+stView.stPcc.stMeter.stMeas.stP.fValue := 50.0;
+A_Cycle();
+fbTally.M_Check(i_nId := 28, i_bOk := ABS(stOut.fPSet - 50.0) < 0.01 AND fbMgr.q_nPHolder = 1 AND NOT fbMgr.q_abOn[6]);
+stView.stPcc.stMeter.stMeas.stF.fValue := 59.9;
+A_Cycle();
+fbTally.M_Check(i_nId := 29, i_bOk := ABS(stOut.fPSet - 114.0) < 0.05 AND fbMgr.q_nPHolder = 6);
+stView.stPcc.stMeter.stMeas.stP.fValue := 70.0;
+A_Cycle();
+fbTally.M_Check(i_nId := 30, i_bOk := ABS(stOut.fPSet - 134.0) < 0.05);
+stView.stPcc.stMeter.stMeas.stP.fValue := 50.0;
+stView.stPcc.stMeter.stMeas.stF.fValue := 60.0;
+A_Cycle();
+fbTally.M_Check(i_nId := 31, i_bOk := ABS(stOut.fPSet - 50.0) < 0.01 AND fbMgr.q_nPHolder = 1 AND NOT fbMgr.q_abOn[6]);
+stView.stPcc.stMeter.stMeas.stF.fValue := 59.9;
+stView.stPcc.stMeter.stMeas.stF.bValid := FALSE;
+A_Cycle();
+fbTally.M_Check(i_nId := 32, i_bOk := ABS(stOut.fPSet - 50.0) < 0.01 AND fbMgr.q_nPHolder = 1);
+stView.stPcc.stMeter.stMeas.stF.bValid := TRUE;
+stView.stPcc.stMeter.stMeas.stF.fValue := 60.0;
+stView.stPcc.fPOut := 0.0;
+stView.stPcc.stMeter.stMeas.stP.fValue := 0.0;
+A_Cycle();
+fbMgr.i_stSet.astAlgo[6].bEnable := FALSE;
+
+// 18) 전환 램프 (한 번 부를 때 10 kW): 50 → 더 높은 순위 algA(등급 5) 100이 쥐면 바로 100 → 놓으면 100에서 90, 80 → 램프 중 다시 쥐면 바로 100
+fbMgr.i_stSet.fSwitchRateP := 10.0 / F_CycleSec();
+A_Cycle();
+algA.i_bDetect := TRUE;
+A_Cycle();
+fbTally.M_Check(i_nId := 33, i_bOk := ABS(stOut.fPSet - 100.0) < 0.01 AND fbMgr.q_nPHolder = 3 AND NOT fbMgr.q_bPRamp);
+algA.i_bDetect := FALSE;
+A_Cycle();
+fbTally.M_Check(i_nId := 34, i_bOk := ABS(stOut.fPSet - 90.0) < 0.01 AND fbMgr.q_nPHolder = 1 AND fbMgr.q_bPRamp);
+A_Cycle();
+fbTally.M_Check(i_nId := 35, i_bOk := ABS(stOut.fPSet - 80.0) < 0.01 AND fbMgr.q_bPRamp);
+algA.i_bDetect := TRUE;
+A_Cycle();
+fbTally.M_Check(i_nId := 36, i_bOk := ABS(stOut.fPSet - 100.0) < 0.01 AND fbMgr.q_nPHolder = 3 AND NOT fbMgr.q_bPRamp);
+algA.i_bDetect := FALSE;
+fbMgr.i_stSet.fSwitchRateP := 0.0;
+A_Cycle();		// 램프 없이 정출력(칸 1) 50으로 (다음 시험의 시작 상태)
+
+// 19) 없음 → 지령 없음, 도는 알고리즘 모두 멈춤
+nTmp := algA.q_nExit;
+fbMgr.i_nModeReq := 0;
+A_Cycle();
+fbTally.M_Check(i_nId := 37, i_bOk := fbMgr.q_eStep = E_CtrlModeStep.Idle AND NOT stOut.bPSetActive AND NOT stOut.bQSetActive
+	AND NOT fbMgr.q_abRun[1] AND NOT fbMgr.q_abRun[3] AND algA.q_nExit = nTmp + 1);
+
+// 20) 전환 중 출력 0: 통합 → 단일 정출력. 0 구간 뒤 50
+fbMgr.i_stSet.bZeroOnSwitch	:= TRUE;
+fbMgr.i_stSet.tZeroDelay	:= T#1S;
+fbMgr.i_nModeReq := GVL_PARAM.CTRL_COMBINED;
+A_Cycle();
+fbMgr.i_nModeReq := 1;
+A_Cycle();
+fbTally.M_Check(i_nId := 38, i_bOk := fbMgr.q_eStep = E_CtrlModeStep.Leaving AND stOut.bPSetActive AND ABS(stOut.fPSet) < 0.01 AND fbMgr.q_nTarget = 1);
+fbMgr.i_stSet.tZeroDelay := T#0S;
+A_Cycle();
+fbTally.M_Check(i_nId := 39, i_bOk := fbMgr.q_nActive = 1 AND ABS(stOut.fPSet - 50.0) < 0.01);
+fbMgr.i_stSet.bZeroOnSwitch	:= FALSE;
+fbMgr.i_stSet.tZeroDelay	:= T#1S;
+
+// 21) 설정 점검: 알고리즘 설정 오류를 관리자가 올림
+fbDroop.i_stSet.fHyst := 0.1;
+wsTmp := fbMgr.M_CheckSet();
+fbTally.M_Check(i_nId := 40, i_bOk := wsTmp <> "");
+fbDroop.i_stSet.fHyst := 0.01;
+wsTmp := fbMgr.M_CheckSet();
+fbTally.M_Check(i_nId := 41, i_bOk := wsTmp = "");
+
+// 22) 단일 운전 → 통합 운전 바로 전환. 같은 요청이 이어지면 다시 시작하지 않음
+fbMgr.i_nModeReq := GVL_PARAM.CTRL_COMBINED;
+A_Cycle();
+A_Cycle();
+fbTally.M_Check(i_nId := 42, i_bOk := fbMgr.q_nActive = GVL_PARAM.CTRL_COMBINED AND NOT fbMgr.q_bChanged AND ABS(stOut.fPSet - 50.0) < 0.01);
+fbMgr.i_nModeReq := 0;
+A_Cycle();]]></ST>
+      </Implementation>
+    </Action>
+  </POU>
+</TcPlcObject>

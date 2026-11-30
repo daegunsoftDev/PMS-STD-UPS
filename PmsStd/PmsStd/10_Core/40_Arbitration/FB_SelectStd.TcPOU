@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
   <POU Name="FB_SelectStd" Id="{d7bd218a-6918-4439-b069-13e6976e66e6}" SpecialFunc="None">
-    <Declaration><![CDATA[FUNCTION_BLOCK FB_SelectStd EXTENDS FB_ModuleBase IMPLEMENTS I_SelectPolicy	// 코어 기본 고르기: 유닛별 값은 등급, 그룹 값은 그룹 설정 eSelP·eSelQ (등급 / 절대값 작은 것). 같으면 먼저 등록된 칸]]></Declaration>
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_SelectStd EXTENDS FB_ModuleBase IMPLEMENTS I_SelectPolicy	// 코어 기본 고르기: PCS별 값은 등급, 그룹 값은 그룹 설정 eSelP·eSelQ (등급 / 절대값 작은 것). 같으면 먼저 등록된 칸]]></Declaration>
     <Implementation>
       <ST><![CDATA[]]></ST>
     </Implementation>
@@ -16,8 +16,8 @@ VAR
 	nGrade	: UINT;
 END_VAR]]></Declaration>
       <Implementation>
-        <ST><![CDATA[eSel := E_SelectMode.Grade;		// 유닛별 값은 등급만
-IF i_stView.nUnit = 0 THEN
+        <ST><![CDATA[eSel := E_SelectMode.Grade;		// PCS별 값은 등급만
+IF i_stView.nPcs = 0 THEN
 	eSel := i_stView.eSel;
 END_IF
 FOR i := 1 TO MIN(i_stView.nCand, GVL_PARAM.SOURCE_COUNT) DO

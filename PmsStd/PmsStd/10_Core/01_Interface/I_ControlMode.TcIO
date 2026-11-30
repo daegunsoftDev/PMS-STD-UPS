@@ -1,27 +1,40 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
   <Itf Name="I_ControlMode" Id="{ae9bdcea-6daa-446e-bd97-27891cad9c02}">
-    <Declaration><![CDATA[INTERFACE I_ControlMode EXTENDS I_Module	// 제어 모드 하나 (피크 저감·FR·스케줄·정출력 등). FB_CtrlModeMgr가 한 번에 하나만 켬. 켜진 동안에만 M_Calc를 부름]]></Declaration>
+    <Declaration><![CDATA[INTERFACE I_ControlMode EXTENDS I_Module	// 제어 알고리즘 하나 (피크 저감·주파수·스케줄·정출력 등). FB_CtrlModeMgr에 등록. 단일 운전·통합 운전 모두 같은 코드로 돎
+// 알고리즘은 입력(접속점 계측·출력·시각)을 보고 ESS가 낼 값을 계산해서 냄. 계산 방식(개방루프·PI·기준값)은 알고리즘 안의 일
+// 단일 운전: 고른 하나만 M_Enter → 매 스캔 M_Calc → M_Exit. M_Detect는 부르지 않음
+// 통합 운전: 사용하는 알고리즘을 모두 M_Enter → 매 스캔 M_Calc 다음 M_Detect. 켜진(M_Detect) 것 중 값을 낸 것에서 우선순위가 가장 높은 것의 값이 나감
+// 값을 안 내면(bPSetActive = FALSE) 그 축은 다음 순위로 넘어감. 계측이 잠깐 무효인 정도로는 bExitReq를 쓰지 않음]]></Declaration>
     <Method Name="M_CheckEnter" Id="{282df795-b549-4530-8da8-dbb6ff203839}">
-      <Declaration><![CDATA[METHOD M_CheckEnter : UINT		// 지금 진입해도 되나. 0 = 됨, 그 외 = 이유 코드 (M_ReasonText). 상태를 바꾸지 않음 (한 스캔에 여러 번 부를 수 있음)
+      <Declaration><![CDATA[METHOD M_CheckEnter : UINT		// 지금 시작해도 되나. 0 = 됨, 그 외 = 이유 코드 (M_ReasonText). 상태를 바꾸지 않음 (한 스캔에 여러 번 부를 수 있음)
 VAR_INPUT
-	i_stView	: ST_CtrlModeView;	// 그룹 값(stGroup)·현지 시각(stTime). 관리자가 매 스캔 채움
+	i_stView	: ST_CtrlModeView;	// 그룹 값(stPcc)·현지 시각(stTime)·피드백(stFb). 관리자가 매 스캔 채움
 END_VAR]]></Declaration>
     </Method>
     <Method Name="M_Enter" Id="{6b2fedbb-1b67-4a67-91eb-935696861403}">
-      <Declaration><![CDATA[METHOD M_Enter		// 켜질 때 한 번. 내부 상태(타이머·적분 등) 초기화
+      <Declaration><![CDATA[METHOD M_Enter		// 시작할 때 한 번. 내부 상태(타이머·적분·기준값 등) 초기화
 VAR_INPUT
-	i_stView	: ST_CtrlModeView;	// 그룹 값(stGroup)·현지 시각(stTime). 관리자가 매 스캔 채움
+	i_stView	: ST_CtrlModeView;	// 그룹 값(stPcc)·현지 시각(stTime)·피드백(stFb). 관리자가 매 스캔 채움
 END_VAR]]></Declaration>
     </Method>
     <Method Name="M_Calc" Id="{bff062b4-3bb4-4cec-8466-a62e20c79607}">
-      <Declaration><![CDATA[METHOD M_Calc : ST_CtrlModeOut		// 켜져 있는 동안 매 스캔 한 번. 스스로 끝낼 때(bExitReq)도 그 스캔의 P·Q는 그대로 냄 (관리자가 0으로 넘김)
+      <Declaration><![CDATA[METHOD M_Calc : ST_CtrlModeOut		// 도는 동안 매 스캔 한 번. 스스로 끝낼 때(bExitReq)도 그 스캔의 P·Q는 그대로 냄
 VAR_INPUT
-	i_stView	: ST_CtrlModeView;	// 그룹 값(stGroup)·현지 시각(stTime). 관리자가 매 스캔 채움
+	i_stView	: ST_CtrlModeView;	// 그룹 값(stPcc)·현지 시각(stTime)·피드백(stFb). 관리자가 매 스캔 채움
 END_VAR]]></Declaration>
     </Method>
     <Method Name="M_Exit" Id="{1248b166-5f14-434e-9291-967625fabdd8}">
-      <Declaration><![CDATA[METHOD M_Exit		// 꺼질 때 한 번 (요청으로 바뀌든 스스로 끝내든)]]></Declaration>
+      <Declaration><![CDATA[METHOD M_Exit		// 멈출 때 한 번 (요청으로 바뀌든 스스로 끝내든)]]></Declaration>
+    </Method>
+    <Method Name="M_Detect" Id="{e2bca6ab-a73f-449d-8eb8-8cd24e17ed43}">
+      <Declaration><![CDATA[METHOD M_Detect : BOOL		// 통합 운전에서 출력을 쥘 조건. 같은 스캔 M_Calc 뒤에 부름 (지연·히스테리시스는 M_Calc에서 갱신하고 여기서는 결과만 돌려줌)
+VAR_INPUT
+	i_stView	: ST_CtrlModeView;	// 그룹 값(stPcc)·현지 시각(stTime)·피드백(stFb)
+END_VAR]]></Declaration>
+    </Method>
+    <Method Name="M_Warn" Id="{971b4048-fb0d-48dc-8297-7415792012f5}">
+      <Declaration><![CDATA[METHOD M_Warn : UINT		// 설정 경고 이유 코드 (0 = 없음, 문구는 M_ReasonText). 도는 동안 관리자가 매 스캔 부름 (q_anWarn → 로그 알람). 동작은 바꾸지 않음]]></Declaration>
     </Method>
   </Itf>
 </TcPlcObject>

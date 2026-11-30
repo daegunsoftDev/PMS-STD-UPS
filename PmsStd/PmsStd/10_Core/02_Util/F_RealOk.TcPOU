@@ -1,11 +1,11 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
   <POU Name="F_RealOk" Id="{592106f4-1706-4cbd-9a18-64b59a61496a}" SpecialFunc="None">
-    <Declaration><![CDATA[FUNCTION F_RealOk : BOOL		// REAL이 숫자인가 (NaN·±무한대면 FALSE). 비교하지 않고 비트로 봄 → FPU 예외 없음 [결함 13 수정 2026-11-04: 추가]
+    <Declaration><![CDATA[FUNCTION F_RealOk : BOOL		// REAL이 숫자인가 (NaN·±무한대면 FALSE). 비교하지 않고 비트로 봄 → FPU 예외 없음
 // TwinCAT x86/x64는 FPU 예외가 켜져 있어 NaN을 비교(=, <, <=)·변환(REAL_TO_*, LIMIT)하면 PLC가 멈춤. 밖에서 들어온 REAL은 쓰기 전에 이 함수로 먼저 거름
 // (Tc2_Utilities.IsFinite(F_REAL(x))와 같은 판단. 코어 함수라 라이브러리에 기대지 않음)
-VAR_INPUT
-	i_fValue	: REAL;
+VAR_IN_OUT CONSTANT
+	i_fValue	: REAL;		// 주소로 받음. 값으로 받으면 넘기는 순간 FPU에 올라가 signaling NaN(예 16#7F800001)이 예외를 냄 → 비트 검사 전에 PLC가 멈춤
 END_VAR
 VAR
 	dwBits		: DWORD;

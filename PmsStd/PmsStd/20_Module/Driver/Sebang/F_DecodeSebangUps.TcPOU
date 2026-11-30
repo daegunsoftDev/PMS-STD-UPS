@@ -69,5 +69,21 @@ F_DecodeSebangUps.bBmsMinor := i_stRaw.awInput[51].10;
 F_DecodeSebangUps.bBmsMajor := i_stRaw.awInput[51].11;
 F_DecodeSebangUps.bEmergencyStop := i_stRaw.awInput[50].0;
 FOR n:=0 TO 7 DO F_DecodeSebangUps.awAlarmStatus[n]:=i_stRaw.awInput[n+44]; END_FOR
-F_DecodeSebangUps.wOpCode := i_stRaw.awParam[11]; // H11 OP-CODE (b3 Batt CB Trip, 명세 RD-UPS-01 v2.50)]]></ST></Implementation></POU>
+F_DecodeSebangUps.wOpCode := i_stRaw.awParam[11]; // H11 OP-CODE (b3 Batt CB Trip, 명세 RD-UPS-01)
+// 사고·고장 판정용. 세방 맵 v3.2 Alarm Flag 중고장(주황)·경고장(노랑) 칸 = 보고 FB_RptSebangUps의 FAULT_MASK·WARN_MASK와 같은 칸
+F_DecodeSebangUps.bInputFault := (i_stRaw.awInput[44] AND 16#F8FF) <> 0 OR (i_stRaw.awInput[45] AND 16#667C) <> 0; // I44·I45 중고장
+F_DecodeSebangUps.bInputFaultRun := (i_stRaw.awInput[44] AND 16#F87F) <> 0 OR (i_stRaw.awInput[45] AND 16#647C) <> 0; // 위에서 I44 b7 입력 상회전·I45 b9 Pre Magnet Fail 뺌 (맵 '기동 안 됨')
+F_DecodeSebangUps.bBbcFault := (i_stRaw.awInput[46] AND 16#0FB8) <> 0; // I46 중고장
+F_DecodeSebangUps.bOutputFault := (i_stRaw.awInput[47] AND 16#3F00) <> 0; // I47 중고장
+F_DecodeSebangUps.bInverterFault := (i_stRaw.awInput[48] AND 16#803F) <> 0; // I48 중고장
+F_DecodeSebangUps.bBypassWarn := (i_stRaw.awInput[49] AND 16#03FF) <> 0; // I49 b0~9
+F_DecodeSebangUps.bMbsFail := i_stRaw.awInput[50].7; // I50 b7
+F_DecodeSebangUps.bSpd := (i_stRaw.awInput[51] AND 16#0300) <> 0; // I51 b8 AC SPD, b9 DC SPD
+F_DecodeSebangUps.bRcd1 := i_stRaw.awInput[51].12;
+F_DecodeSebangUps.bRcd2 := i_stRaw.awInput[51].13;
+F_DecodeSebangUps.bFire := i_stRaw.awInput[51].14;
+F_DecodeSebangUps.bWarnOther := (i_stRaw.awInput[44] AND 16#0700) <> 0 OR (i_stRaw.awInput[45] AND 16#0003) <> 0 OR (i_stRaw.awInput[46] AND 16#0007) <> 0
+	OR (i_stRaw.awInput[47] AND 16#00FF) <> 0 OR F_DecodeSebangUps.bBypassWarn OR i_stRaw.awInput[51].0; // 경고장에서 I51 b8~10(SPD·BMS Minor) 뺌
+F_DecodeSebangUps.bFault := F_DecodeSebangUps.bInputFault OR F_DecodeSebangUps.bBbcFault OR F_DecodeSebangUps.bOutputFault OR F_DecodeSebangUps.bInverterFault
+	OR (i_stRaw.awInput[50] AND 16#0081) <> 0 OR (i_stRaw.awInput[51] AND 16#7800) <> 0; // + I50 b0 ESD·b7 MBS, I51 b11~14]]></ST></Implementation></POU>
 </TcPlcObject>

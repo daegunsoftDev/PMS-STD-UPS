@@ -3,7 +3,7 @@
   <POU Name="FB_BenderIso685" Id="{2a845bba-5e0f-4865-a165-f846000ba00b}" SpecialFunc="None">
     <Declaration><![CDATA[FUNCTION_BLOCK FB_BenderIso685 EXTENDS FB_DeviceBase IMPLEMENTS I_AuxDevice		// Bender ISO685 절연감시장치(IMD) (Modbus TCP), 읽기 전용
 (* ---------------------------------------------------------------
-   기반: Helios FB_ISO685 v4.0. 동작만 옮기고 PmsStd 형식으로 다시 씀. 2026-11-09
+   기반: Helios FB_ISO685 v4.0. 동작만 옮기고 PmsStd 형식으로 다시 씀.
    읽기: 읽기 주기마다 아래 묶음 하나씩 차례로 (Holding Register FC3, Helios와 같은 주소·수량)
      @MAP HR 4113  F32(앞 = 상위)  -  절연저항 측정값 (장치 단위, Helios도 배율 없음)
      @MAP HR 4115  U16  -  상위 바이트 = 시험 상태 (0 없음, 1 내부, 2 외부), 하위 바이트 = 알람 상태 (0 없음, 1 예비경고, 2 경고, 4 고장, 5 알람)

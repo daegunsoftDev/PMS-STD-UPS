@@ -3,13 +3,13 @@
   <POU Name="FB_ItGuardIeSx" Id="{57268798-d330-48f3-b00f-e6a27a3ba05e}" SpecialFunc="None">
     <Declaration><![CDATA[FUNCTION_BLOCK FB_ItGuardIeSx EXTENDS FB_DeviceBase IMPLEMENTS I_AuxDevice		// ITGuard(이노튜브) IE-SX 이더넷 온습도계 (Modbus TCP), 읽기 전용
 (* ---------------------------------------------------------------
-   기반: MESSIS TC3 FB_IE_SX (광주첨단공장). 동작만 옮기고 PmsStd 형식으로 다시 씀. 2026-11-09
+   기반: MESSIS TC3 FB_IE_SX (광주첨단공장). 동작만 옮기고 PmsStd 형식으로 다시 씀.
    읽기: Input Register(FC4) 0부터 5개 (MESSIS와 같음, Unit ID 1)
      @MAP IR 0  U16  mode
      @MAP IR 1  S16  센서1 = 온도 × 0.01 ℃
      @MAP IR 2  S16  센서2 = 습도 × 0.01 %
      @MAP IR 3·4 S16  센서3·4 (프로브 없으면 32767)
-   2026-11-09 PC에서 읽어 확인: [0, 2418, 3545, 32767, 32767] → 24.18 ℃, 35.45 %
+   PC에서 읽어 확인: [0, 2418, 3545, 32767, 32767] → 24.18 ℃, 35.45 %
    센서 값 32767 = 프로브 없음으로 보고 무효 처리 (센서3·4가 비었을 때 이 값)
    점 (I_AuxDevice): AI 1 온도, AI 2 습도, DI 1 값 이상(통신 정상인데 프로브 무효)
    통신 이상: 응답 없이 i_tCommTimeout(기본 10초, MESSIS는 30초)

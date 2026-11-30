@@ -1,0 +1,32 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <POU Name="FB_CondDetect" Id="{d8cdf1ef-6045-40d0-b243-3491266e93ee}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_CondDetect		// 조건 감지 공통: 벗어난 상태가 tOnDelay 이어지면 켬, 충분히 돌아온 상태가 tOffDelay 이어지면 끔. 계측 무효면 바로 끔
+// 히스테리시스는 부르는 쪽이 i_bOut(벗어남)과 i_bBack(충분히 돌아옴)을 다른 문턱으로 주어 만듦. 둘 다 FALSE인 구간은 지금 상태 유지
+VAR_INPUT
+	i_bValid		: BOOL;		// 계측 유효. FALSE면 바로 끔
+	i_bOut			: BOOL;		// 조건 벗어남 (켤 쪽)
+	i_bBack			: BOOL;		// 조건 충분히 돌아옴 (끌 쪽)
+	i_tOnDelay		: TIME;
+	i_tOffDelay		: TIME;
+END_VAR
+VAR_OUTPUT
+	q_bOn			: BOOL;
+END_VAR
+VAR
+	_tonOn			: TON;
+	_tonOff			: TON;
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[_tonOn(IN := i_bValid AND NOT q_bOn AND i_bOut, PT := i_tOnDelay);
+_tonOff(IN := i_bValid AND q_bOn AND i_bBack, PT := i_tOffDelay);
+IF NOT i_bValid THEN
+	q_bOn := FALSE;
+ELSIF _tonOn.Q THEN
+	q_bOn := TRUE;
+ELSIF _tonOff.Q THEN
+	q_bOn := FALSE;
+END_IF]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

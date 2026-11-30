@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <POU Name="FB_MbReadBlocks" Id="{20fb4c73-eb5c-443d-9f6d-6c2fe39eb5ca}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_MbReadBlocks		// Modbus TCP 읽기: 블록 표를 차례로 한 번씩 읽음 (드라이버가 읽기 주기마다 한 회차)
+(* - 드라이버는 매 스캔 M_SetBlock으로 표를 채운다 (온라인 변경 뒤에도 주소가 맞게). 칸 번호는 1부터, 빈 칸(nQty = 0)은 건너뜀
+   - i_bStart가 TRUE이고 쉬는 중이면 회차를 시작한다. 끝난 스캔에만 q_bDone이 켜진다
+   - 한 블록이라도 실패하면 그 회차는 q_bOk = FALSE (드라이버는 q_bOk일 때만 M_MarkAlive). 실패한 블록 뒤도 계속 읽는다
+   - 블록마다 장비 맵에 맞는 크기를 줄 것: nQty × 2 > nDestSize이거나 nQty > 125면 읽지 않고 그 블록 오류 *)
+VAR_INPUT
+	i_sIpAddr		: STRING(15);
+	i_nPort			: UINT := 502;
+	i_nUnitId		: BYTE := 1;
+	i_tTimeout		: TIME := T#1S;
+	i_bStart		: BOOL;				// 회차 시작 요청 (쉬는 중일 때만 받음)
+END_VAR
+VAR_OUTPUT
+	q_bBusy			: BOOL;
+	q_bDone			: BOOL;				// 회차가 끝난 스캔만 TRUE
+	q_bOk			: BOOL;				// 마지막 회차의 모든 블록이 성공
+	q_nErrBlock		: UINT;				// 마지막 회차에서 처음 실패한 블록 칸 (0 = 없음)
+	q_nErrId		: UDINT;			// 그 블록의 오류 번호 (설정 오류면 0)
+END_VAR
+VAR
+	_astBlock		: ARRAY[1..MAX_BLOCK] OF ST_MbReadBlock;
+	_fbHolding		: FB_MBReadRegs;		// FC3
+	_fbInput		: FB_MBReadInputRegs;	// FC4
+	_nIdx			: UINT;
+	_nStep			: UINT;				// 0 쉼, 1 다음 블록 고르기, 2 읽기 시작, 3 끝나기 기다림
+	_bRoundOk		: BOOL;
+	_bBusy			: BOOL;
+	_bError			: BOOL;
+	_nErrId			: UDINT;
+END_VAR
+VAR CONSTANT
+	MAX_BLOCK		: UINT := 8;
+	MAX_QTY			: WORD := 125;		// Modbus 한 번에 읽는 레지스터 상한
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[q_bDone := FALSE;
+
+CASE _nStep OF
+	0:	// 쉼
+		IF i_bStart THEN
+			_nIdx		:= 0;
+			_bRoundOk	:= TRUE;
+			q_nErrBlock	:= 0;
+			q_nErrId	:= 0;
+			_nStep		:= 1;
+		END_IF
+
+	1:	// 다음 블록 (빈 칸은 건너뜀)
+		REPEAT
+			_nIdx := _nIdx + 1;
+		UNTIL _nIdx > MAX_BLOCK OR_ELSE _astBlock[_nIdx].nQty > 0
+		END_REPEAT
+		IF _nIdx > MAX_BLOCK THEN
+			q_bOk	:= _bRoundOk;
+			q_bDone	:= TRUE;
+			_nStep	:= 0;
+		ELSIF _astBlock[_nIdx].nQty > MAX_QTY OR WORD_TO_UDINT(_astBlock[_nIdx].nQty) * 2 > _astBlock[_nIdx].nDestSize
+				OR _astBlock[_nIdx].pDest = 0 THEN
+			M_Fail(0);			// 설정 오류: 읽지 않음
+		ELSE
+			_nStep := 2;
+		END_IF
+
+	2:	// 읽기 시작
+		IF _astBlock[_nIdx].bInputRegs THEN
+			_fbInput(sIPAddr := i_sIpAddr, nTCPPort := i_nPort, nUnitID := i_nUnitId,
+					 nQuantity := _astBlock[_nIdx].nQty, nMBAddr := _astBlock[_nIdx].nAddr,
+					 cbLength := _astBlock[_nIdx].nDestSize, pDestAddr := _astBlock[_nIdx].pDest,
+					 tTimeout := i_tTimeout, bExecute := TRUE);
+		ELSE
+			_fbHolding(sIPAddr := i_sIpAddr, nTCPPort := i_nPort, nUnitID := i_nUnitId,
+					   nQuantity := _astBlock[_nIdx].nQty, nMBAddr := _astBlock[_nIdx].nAddr,
+					   cbLength := _astBlock[_nIdx].nDestSize, pDestAddr := _astBlock[_nIdx].pDest,
+					   tTimeout := i_tTimeout, bExecute := TRUE);
+		END_IF
+		_nStep := 3;
+
+	3:	// 끝나기 기다림
+		IF _astBlock[_nIdx].bInputRegs THEN
+			_fbInput(bExecute := FALSE);
+			_bBusy := _fbInput.bBusy;	_bError := _fbInput.bError;		_nErrId := _fbInput.nErrId;
+		ELSE
+			_fbHolding(bExecute := FALSE);
+			_bBusy := _fbHolding.bBusy;	_bError := _fbHolding.bError;	_nErrId := _fbHolding.nErrId;
+		END_IF
+		IF NOT _bBusy THEN
+			IF _bError THEN
+				M_Fail(_nErrId);
+			ELSE
+				_nStep := 1;
+			END_IF
+		END_IF
+END_CASE
+
+q_bBusy := _nStep <> 0;]]></ST>
+    </Implementation>
+    <Method Name="M_Fail" Id="{255ca77a-1305-4f3d-add2-dd4a1857ca0c}">
+      <Declaration><![CDATA[METHOD PRIVATE M_Fail		// 지금 블록 실패: 회차는 실패로 두고 다음 블록으로
+VAR_INPUT
+	i_nErrId	: UDINT;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF _bRoundOk THEN
+	q_nErrBlock	:= _nIdx;
+	q_nErrId	:= i_nErrId;
+END_IF
+_bRoundOk	:= FALSE;
+_nStep		:= 1;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="M_SetBlock" Id="{b760a6a6-1331-4022-8a44-e6c570bbb896}">
+      <Declaration><![CDATA[METHOD M_SetBlock		// 블록 표 한 칸 채우기 (드라이버가 매 스캔 부름)
+VAR_INPUT
+	i_nIdx			: UINT;				// 1 ~ MAX_BLOCK
+	i_nAddr			: WORD;
+	i_nQty			: WORD;
+	i_pDest			: POINTER TO BYTE;
+	i_nDestSize		: UDINT;
+	i_bInputRegs	: BOOL;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF i_nIdx < 1 OR i_nIdx > MAX_BLOCK THEN
+	RETURN;
+END_IF
+_astBlock[i_nIdx].nAddr			:= i_nAddr;
+_astBlock[i_nIdx].nQty			:= i_nQty;
+_astBlock[i_nIdx].pDest			:= i_pDest;
+_astBlock[i_nIdx].nDestSize		:= i_nDestSize;
+_astBlock[i_nIdx].bInputRegs	:= i_bInputRegs;]]></ST>
+      </Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

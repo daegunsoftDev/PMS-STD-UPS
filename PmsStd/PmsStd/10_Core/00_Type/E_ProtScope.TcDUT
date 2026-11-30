@@ -5,10 +5,10 @@
 {attribute 'strict'}
 TYPE E_ProtScope :
 (
-	Unit		:= 0,	// 유닛 하나
-	Bms			:= 1,	// BMS 하나 (PCS 조치는 그 BMS가 속한 배터리 그룹의 유닛에)
-	BatGroup	:= 2,	// 배터리 그룹(DC 버스) 하나: 그 그룹의 BMS와 유닛 전부
-	Group		:= 3,	// 제어 그룹 하나
+	Pcs		:= 0,	// PCS 하나
+	Bms			:= 1,	// BMS 하나 (PCS 조치는 그 BMS가 속한 DC 버스의 PCS에)
+	DcBus	:= 2,	// DC 버스 하나: 그 그룹의 BMS와 PCS 전부
+	Pcc		:= 3,	// 접속점 하나
 	Site		:= 4	// 사이트 전체
 ) INT;
 END_TYPE]]></Declaration>

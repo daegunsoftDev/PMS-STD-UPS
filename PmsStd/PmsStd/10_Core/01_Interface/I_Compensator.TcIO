@@ -5,7 +5,7 @@
     <Method Name="M_Calc" Id="{22f575b0-1991-4edb-9b44-5ca76b8fa76d}">
       <Declaration><![CDATA[METHOD M_Calc : ST_PQ			// 목표에 더할 보정량
 VAR_INPUT
-	i_stView	: ST_GroupView;
+	i_stView	: ST_PccView;
 END_VAR]]></Declaration>
     </Method>
   </Itf>

@@ -12,11 +12,11 @@ VAR_INPUT
 	i_stRule		: ST_RuleCfg;		// 이 칸 설정 (범위·대상·임계값·표준 대응 설정)
 END_VAR
 VAR_IN_OUT CONSTANT
-	iq_astUnit		: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF ST_UnitState;	// 장비 상태 (이번 스캔 스냅샷, 읽기 전용)
+	iq_astPcs		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_PcsState;	// 장비 상태 (이번 스캔 스냅샷, 읽기 전용)
 	iq_astBms		: ARRAY[1..GVL_PARAM.BMS_COUNT] OF ST_BatState;
-	iq_astUnitCfg	: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF ST_UnitCfg;		// 소속 (제어 그룹·배터리 그룹)
+	iq_astPcsCfg	: ARRAY[1..GVL_PARAM.PCS_COUNT] OF ST_PcsCfg;		// 소속 (접속점·DC 버스)
 	iq_astBmsCfg	: ARRAY[1..GVL_PARAM.BMS_COUNT] OF ST_BmsCfg;
-	iq_aeOpMode		: ARRAY[1..GVL_PARAM.UNIT_COUNT] OF E_OpMode;		// 실제 운전 모드
+	iq_aeOpMode		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF E_OpMode;		// 실제 운전 모드
 END_VAR
 VAR_IN_OUT
 	iq_stReq		: ST_ProtReq;		// 요청 (코어가 비워서 넘김)

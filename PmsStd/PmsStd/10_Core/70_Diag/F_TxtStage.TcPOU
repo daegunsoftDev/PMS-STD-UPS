@@ -13,8 +13,8 @@ END_VAR]]></Declaration>
 	E_DiagStage.Ramp:	F_TxtStage := "램프";
 	E_DiagStage.PccLimit:	F_TxtStage := "접속점 제한";
 	E_DiagStage.DeviceLimit:	F_TxtStage := "설비 제한";
-	E_DiagStage.UnitLimit:	F_TxtStage := "유닛 한도·분배";
-	E_DiagStage.NoUnit:	F_TxtStage := "이 모드 유닛 없음";
+	E_DiagStage.PcsLimit:	F_TxtStage := "PCS 한도·분배";
+	E_DiagStage.NoPcs:	F_TxtStage := "이 모드 PCS 없음";
 ELSE
 	F_TxtStage := "?";
 END_CASE]]></ST>

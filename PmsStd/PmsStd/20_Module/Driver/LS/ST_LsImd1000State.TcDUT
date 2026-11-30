@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
   <DUT Name="ST_LsImd1000State" Id="{a05f1d8e-fda6-41d0-bd69-8cb838b498c8}">
-    <Declaration><![CDATA[(* LS IMD1000 읽은 값 (FB_LsImd1000.q_stState → FB_RptLsImd1000). 2026-11-09.
+    <Declaration><![CDATA[(* LS IMD1000 읽은 값 (FB_LsImd1000.q_stState → FB_RptLsImd1000).
    맵: 인터페이스\(MM-20210721) IMD1000 Modbus-Setting_v1_0_0.pdf 3.6.2·3.6.3. 주소는 프로토콜 주소(0 기준, 맵 Addr 열) *)
 TYPE ST_LsImd1000State :
 STRUCT

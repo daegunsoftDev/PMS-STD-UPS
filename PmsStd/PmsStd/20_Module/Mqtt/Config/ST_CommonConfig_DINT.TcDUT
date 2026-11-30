@@ -1,0 +1,12 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
+  <DUT Name="ST_CommonConfig_DINT" Id="{126bc533-1c81-41f7-ae65-9a1e32ed9702}">
+    <Declaration><![CDATA[TYPE ST_CommonConfig_DINT :
+STRUCT
+	value	: DINT;
+	is_available : UDINT;
+END_STRUCT
+END_TYPE
+]]></Declaration>
+  </DUT>
+</TcPlcObject>

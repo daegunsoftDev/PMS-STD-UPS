@@ -5,7 +5,7 @@
     <Method Name="M_Evaluate" Id="{3cd81494-4c77-4336-a333-a58b1c627ec4}">
       <Declaration><![CDATA[METHOD M_Evaluate : BOOL		// TRUE = 기동 허가
 VAR_INPUT
-	i_stView	: ST_GroupView;
+	i_stView	: ST_PccView;
 	i_bRequest	: BOOL;				// 그룹이 기동을 기다리는 중
 END_VAR]]></Declaration>
     </Method>
