@@ -16,7 +16,7 @@
    - 실수는 F_IsFinite 확인 뒤 비교·변환한다.
    - 값 하나라도 범위 밖이면 그 UPS의 이번 설정 전체를 버린다 (BadConfig).
    - is_available=0인 필드와 현재 값이 같은 필드는 쓰지 않는다.
-   - BAT Mode가 0(부동충전)일 때만 쓴다. 다른 운전 중이면 끝날 때까지 기다린다.
+   - 운전 모드(BAT Mode)와 상관없이 쓴다 (명세 CF-UPS-01, 사용자 결정). 운전 중 설정을 막을지는 EMS가 정하고, UPS가 받지 않으면 되읽기 실패로 센다.
    - 쓰기 금지 상태에서 받은 설정은 적용하지 않고 버린다 (Disabled). 나중에 허용돼도 옛 값을 쓰지 않음.
    단위: 전류 A → 0.1A, 시간 분·초, 횟수 Cycle. EMS 쪽 단위는 확인 필요.
    (명세 CF-UPS-01): H7 부동 충전 전압·H10 충전 전류 추가 (칸 12·13, 값 × 10). 주소가 이어지지 않아
@@ -28,7 +28,7 @@
    (명세 CF-UPS-02·03): 받은 설정을 보관값(iq_stDesired, GVL_PERSIST)에 남기고,
    i_tRecheck마다 UPS 값을 되읽어 보관값과 다르면 다시 쓴다 (UPS 재기동·PMS 재시작·통신 복구 후 복구).
    UPS 고장(i_bUpsFault)·e-stop 중에는 쓰지 않는다. 쓰기 요청(20)·되읽기(30) 단계에서도 매 스캔 다시 보고,
-   고장·e-stop·부동충전 아님·데이터 무효면 10단계로 돌아가 기다린다 (실패로 세지 않음). 쓰기가 i_nMaxFail회 연속 실패하면 q_bMismatch를 켜고
+   고장·e-stop·데이터 무효면 10단계로 돌아가 기다린다 (실패로 세지 않음). 쓰기가 i_nMaxFail회 연속 실패하면 q_bMismatch를 켜고
    새 설정을 받을 때까지 복구를 멈춘다.
    결함 수정 (CF-UPS-01·03):
    - 재시도 중 다시 비교해 모든 칸이 맞으면 실패 횟수를 0으로 (늦게 반영된 뒤 UPS 쪽 변경을 계속 되돌려 쓰던 것)
@@ -216,13 +216,13 @@ CASE _nStep OF
 			END_IF
 		END_IF
 
-	10: // 부동충전 상태에서만 진행
+	10: // 데이터 유효·고장 없음·e-stop 없음일 때 진행
 		IF NOT i_bEnable THEN
 			q_eResult:=E_UpsResult.Disabled;
 			q_nAppliedRx:=_nLastRx;
 			M_NotApplied(); // 명세 기록
 			_nStep:=0;
-		ELSIF i_stState.bValid AND i_stState.nBatMode=0 AND NOT i_bUpsFault AND NOT i_stState.bEmergencyStop THEN
+		ELSIF i_stState.bValid AND NOT i_bUpsFault AND NOT i_stState.bEmergencyStop THEN
 			WHILE _nItem<ITEM_COUNT DO
 				IF _abUse[_nItem] AND i_stRaw.awParam[ITEM_ADDR[_nItem]]<>_awTarget[_nItem] THEN
 					EXIT;
@@ -246,7 +246,7 @@ CASE _nStep OF
 			q_nAppliedRx:=_nLastRx;
 			M_NotApplied(); // 명세 기록
 			_nStep:=0;
-		ELSIF i_bUpsFault OR i_stState.bEmergencyStop OR NOT i_stState.bValid OR i_stState.nBatMode<>0 THEN
+		ELSIF i_bUpsFault OR i_stState.bEmergencyStop OR NOT i_stState.bValid THEN
 			_nStep:=10; // 기다리는 동안 고장·e-stop 등이 생김 → 쓰지 않고 10단계에서 기다림
 		ELSIF i_ipUps.M_SetParameter(UINT_TO_WORD(ITEM_ADDR[_nItem]),_awTarget[_nItem]) THEN
 			_nStep:=30;
