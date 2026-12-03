@@ -9,7 +9,7 @@ VAR_INPUT
 	i_nUnitId : BYTE := 1;
 	i_tTimeout : TIME := T#1S;
 	i_bWritePermit : BOOL; // site dispatcher: config OK AND active PLC
-	i_bBlockStart : BOOL; // UPS 고장·e-stop 중 (MAIN이 보고 Status b2 OR b3로 줌). 시작 명령·설정 쓰기를 대기열에 넣지 않고, 이미 들어간 것도 뺌
+	i_bBlockStart : BOOL; // UPS e-stop 중 (MAIN이 장비 상태 bEmergencyStop으로 줌, v2.84 고장은 막지 않음). 시작 명령·설정 쓰기를 대기열에 넣지 않고, 이미 들어간 것도 뺌
 END_VAR
 VAR_OUTPUT
 	q_eRequestResult : E_UpsResult;
@@ -55,7 +55,7 @@ IF NOT i_bEnable OR NOT i_bWritePermit OR NOT GVL_PARAM.UPS_CONTROL_ENABLED THEN
 		_bLaunch := FALSE;
 	END_IF
 END_IF
-// 대기 중에 고장·e-stop이 생기면 시작 명령(켜기·시작)과 설정 쓰기를 뺀다. 끄기·취소·리셋(101,103,105,107,109,113,117,119,121,123,125,100)은 그대로
+// 대기 중에 e-stop이 생기면 시작 명령(켜기·시작)과 설정 쓰기를 뺀다. 끄기·취소·리셋(101,103,105,107,109,113,117,119,121,123,125,100)은 그대로
 IF i_bBlockStart THEN
 	IF _bPendingWrite THEN
 		CASE _nPendingAddress OF
@@ -174,7 +174,7 @@ END_VAR]]></Declaration><Implementation><ST><![CDATA[q_eRequestResult := E_UpsRe
 IF NOT GVL_PARAM.UPS_CONTROL_ENABLED OR NOT i_bWritePermit OR NOT i_bEnable THEN
 	RETURN;
 END_IF
-IF i_bBlockStart THEN // 고장·e-stop 중 시작 명령·설정 쓰기는 받지 않음
+IF i_bBlockStart THEN // e-stop 중 시작 명령·설정 쓰기는 받지 않음
 	CASE i_nAddress OF
 		7..64, 102, 104, 106, 108, 110, 111, 112, 114, 115, 116, 118, 120, 122, 124:
 			q_eRequestResult := E_UpsResult.BadRequest;

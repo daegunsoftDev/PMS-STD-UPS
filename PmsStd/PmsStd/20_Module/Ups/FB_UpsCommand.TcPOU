@@ -1,5 +1,5 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
-<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.16">
   <POU Name="FB_UpsCommand" Id="{fdd1a924-ca04-4056-888d-a436d42b41d3}" SpecialFunc="None">
     <Declaration><![CDATA[(* EMS UPS 명령 → 세방 UPS 명령 레지스터(0x55) 요청, 온도보상 켜짐 상태 복구 (⑤출력 / 장치: UPS).
    기반 없음(신규).
@@ -10,9 +10,9 @@
      11 부동충전 12 균등충전 13·14 Auto ON·OFF 15 비상 방전 16 주기적 방전 17 펄스 방전 18 방전 취소
      19·20 간헐충전 시작·취소 21·22 온도보상 시작·취소 23·24 ECO 시작·취소 25·26 PRLT 시작·취소
    - 레코드 하나 = 명령 하나. 버전 2의 Delay 대기는 앞에서 FB_EmsCmdGate가 한다
-   - 거부: UPS 통신이상이면 모두. UPS 고장(Status b2)이나 e-stop(b3) 중이면 켜기·시작 명령(START_TYPES). 끄기·취소·리셋은 보냄
+   - 거부: UPS 통신이상이면 모두. e-stop(Status b3) 중이면 켜기·시작 명령(START_TYPES). 끄기·취소·리셋은 보냄. UPS 고장(b2)은 막지 않음 (v2.84)
    - 쓰기 허용(i_bEnable)이 꺼져 있으면 실행하지 않고 Disabled. 장치 명령 1~26, 보고 모드 101 수동·102 자동을 받음
-   - 드라이버가 바빠 기다리는 동안에도 매 스캔 다시 본다. 고장·e-stop이 생기면 대기 중인 시작 명령을 취소(BadRequest),
+   - 드라이버가 바빠 기다리는 동안에도 매 스캔 다시 본다. e-stop이 생기면 대기 중인 시작 명령을 취소(BadRequest),
      쓰기 허용이 꺼지면 취소(Disabled). 끄기·취소·리셋은 그대로 보낸다
    - Fault 단계 확인은 EMS가 한다. q_bAck는 늘 FALSE
    - 온도보상: 켜 둬야 하는데(iq_stDesired.bTempCompOn) UPS가 꺼져 있으면 i_tRecheck마다 시작 명령을 다시 보낸다.
@@ -21,7 +21,7 @@ FUNCTION_BLOCK FB_UpsCommand
 VAR_INPUT
 	i_stCmd			: ST_IfUpsCmd;			// 받은 명령 (번호가 바뀌면 새 명령)
 	i_bEnable		: BOOL;					// 장비 쓰기 허용
-	i_stUps			: ST_UpsState;			// UPS 장비 상태 (고장, e-stop, 온도보상 켜짐). 보고 레코드는 보지 않음 (R6)
+	i_stUps			: ST_UpsState;			// UPS 장비 상태 (e-stop, 온도보상 켜짐). 보고 레코드는 보지 않음 (R6)
 	i_bUpsValid		: BOOL;					// UPS 통신 정상
 	i_ipUps			: I_Ups;				// UPS 쓰기 포트 (MAIN fbUpsPortCmd, 세기 2). 장비를 직접 부르지 않음
 	i_tRequestTimeout : TIME := T#5S;		// 드라이버가 요청을 받지 못하면 실패로 보는 시간
@@ -50,7 +50,6 @@ VAR
 	_tonRecheck		: TON;
 	_nFail			: UINT;
 	_bRestoreSent	: BOOL;					// 지난 확인 때 복구 명령을 보냄
-	_bFault			: BOOL;
 	_bEStop			: BOOL;
 	_eCmd			: E_UpsCommand;
 	_nNew			: UDINT;
@@ -58,7 +57,7 @@ VAR
 END_VAR
 VAR CONSTANT
 	MAX_TYPE		: UDINT := 26;		// 번호 1~26 (H100~H125)
-	// 고장·e-stop 중 거부하는 켜기·시작 번호: 3 정류부 ON, 5 인버터 ON, 7 BBC ON, 9 인버터로 절체, 11 부동, 12 균등, 13 Auto ON,
+	// e-stop 중 거부하는 켜기·시작 번호: 3 정류부 ON, 5 인버터 ON, 7 BBC ON, 9 인버터로 절체, 11 부동, 12 균등, 13 Auto ON,
 	// 15 비상 방전, 16 주기적 방전, 17 펄스 방전, 19 간헐충전, 21 온도보상, 23 ECO, 25 PRLT (비트 n = 번호 n)
 	START_TYPES		: DWORD := 16#02ABBAA8;
 END_VAR
@@ -66,7 +65,6 @@ END_VAR
     <Implementation>
       <ST><![CDATA[q_bAck := FALSE;
 q_bDesiredChanged := FALSE;
-_bFault := i_stUps.bFault;
 _bEStop := i_stUps.bEmergencyStop;
 
 // 처음 스캔: 재시작 전에 받은 명령 번호를 다시 실행하지 않음
@@ -94,8 +92,8 @@ IF i_stCmd.nSeq <> _nLastSeq THEN
 	ELSIF NOT i_bUpsValid THEN
 		q_nRejectCount := q_nRejectCount + 1;
 		q_eLastResult := E_UpsResult.CommUnavailable;
-	ELSIF (_bFault OR _bEStop) AND (START_TYPES AND SHL(DWORD#1, UDINT_TO_INT(_nNew))) <> 0 THEN
-		q_nRejectCount := q_nRejectCount + 1;	// 고장·e-stop 중 켜기·시작 거부
+	ELSIF _bEStop AND (START_TYPES AND SHL(DWORD#1, UDINT_TO_INT(_nNew))) <> 0 THEN
+		q_nRejectCount := q_nRejectCount + 1;	// e-stop 중 켜기·시작 거부
 		q_eLastResult := E_UpsResult.BadRequest;
 	ELSIF NOT i_bEnable OR i_ipUps = 0 THEN
 		q_eLastResult := E_UpsResult.Disabled;
@@ -110,9 +108,9 @@ END_IF
 _bAccepted := FALSE;
 // 기다리는 동안 상태가 바뀌면 대기 명령을 취소 (받을 때만 보던 것을 매 스캔 다시 봄)
 IF _nPending <> 0 THEN
-	IF (_bFault OR _bEStop) AND (START_TYPES AND SHL(DWORD#1, UDINT_TO_INT(_nPending))) <> 0 THEN
+	IF _bEStop AND (START_TYPES AND SHL(DWORD#1, UDINT_TO_INT(_nPending))) <> 0 THEN
 		_nPending := 0;
-		q_nRejectCount := q_nRejectCount + 1;	// 고장·e-stop이 생겨 시작 명령 취소
+		q_nRejectCount := q_nRejectCount + 1;	// e-stop이 생겨 시작 명령 취소
 		q_eLastResult := E_UpsResult.BadRequest;
 	ELSIF NOT i_bEnable OR i_ipUps = 0 THEN
 		_nPending := 0;
@@ -212,7 +210,7 @@ IF _tonRecheck.Q AND _nPending = 0 AND NOT _bAccepted THEN
 	IF i_stUps.bTemperatureEnabled OR NOT iq_stDesired.bTempCompOn THEN
 		_nFail := 0;					// 켜져 있거나 켤 필요 없음
 		_bRestoreSent := FALSE;
-	ELSIF i_bUpsValid AND i_bEnable AND i_ipUps <> 0 AND NOT _bFault AND NOT _bEStop AND NOT q_bEnableMismatch THEN
+	ELSIF i_bUpsValid AND i_bEnable AND i_ipUps <> 0 AND NOT _bEStop AND NOT q_bEnableMismatch THEN
 		IF _bRestoreSent THEN
 			_nFail := _nFail + 1;		// 지난번에 보냈는데 아직 꺼져 있음
 		END_IF
@@ -226,5 +224,15 @@ IF _tonRecheck.Q AND _nPending = 0 AND NOT _bAccepted THEN
 END_IF
 ]]></ST>
     </Implementation>
+    <LineIds Name="FB_UpsCommand">
+      <LineId Id="3" Count="30" />
+      <LineId Id="226" Count="0" />
+      <LineId Id="34" Count="15" />
+      <LineId Id="225" Count="0" />
+      <LineId Id="50" Count="101" />
+      <LineId Id="227" Count="0" />
+      <LineId Id="152" Count="10" />
+      <LineId Id="2" Count="0" />
+    </LineIds>
   </POU>
 </TcPlcObject>

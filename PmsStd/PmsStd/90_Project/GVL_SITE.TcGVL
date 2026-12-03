@@ -1,5 +1,5 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
-<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.16">
   <GVL Name="GVL_SITE" Id="{2c66961a-cf4e-430a-8dbe-f182b38eb7b2}">
     <Declaration><![CDATA[VAR_GLOBAL CONSTANT
 	(* ================================================================
@@ -31,10 +31,10 @@
 	(* MQTT 접속 (PRG_Mqtt → FB_MqttMain). 브로커 계정은 저장소에 올리지 않으려고 비워 둠: 빌드·다운로드 전에 sUserName·sUserPassword에 적고 이 두 줄은 커밋하지 않는다.
 	   접속 값은 첫 호출 때 한 번 읽으므로 바꾸면 재빌드. 안 쓰는 브로커는 bUse := FALSE (지금은 PCS 값을 발행 직전 구조체까지만 시험하느라 모두 FALSE. 발행 시험 때 TRUE로) *)
 	MQTT_SET		: ST_MqttSet := (
-						nSiteId			:= 5,
-						stCloud			:= (bUse := TRUE, sHost := '192.168.0.194', nPort := 1883),
-						stLocal			:= (bUse := TRUE, sHost := '10.0.0.36', nPort := 1883),	// DGS MQTT 브로커 (현장 5). 브로커 끊김 감시 기본(Local)이 이 칸을 봄
-						stAzure			:= (bUse := FALSE, sHost := '10.0.0.0', nPort := 1883),
+						nSiteId			:= 1,	(*현장에서 민준 과장님이 1번으로 하고 로컬 그대로? 김차장님한테 묻기*)
+						stCloud			:= (bUse := FALSE, sHost := '192.168.0.194', nPort := 1883),
+						stLocal			:= (bUse := TRUE, sHost := '192.168.10.225', nPort := 1883),	// DGS MQTT 브로커, 브로커 끊김 감시 기본
+						stAzure			:= (bUse := FALSE, sHost := '10.0.0.0', nPort := 1883), (*당분간 X*)
 						sUserName		:= '',
 						sUserPassword	:= '');
 
@@ -93,8 +93,16 @@ VAR_GLOBAL
 	(* 읽기 주기 (명세 DV-04): UPS·BMS i_tReadPeriod = 한 바퀴 1 s (요청 여러 개를 연달아), BMS 랙 상세 i_tDetailPeriod 100 ms마다 한 조각 *)
 	(* UPS-only devices. TCP endpoints are deliberately empty and i_bEnable defaults FALSE.
 	   Set each endpoint from the equipment list before read-only commissioning. *)
-	g_fbUps1 : FB_SebangUps := (i_nModuleId := 41, i_sName := 'UPS1', i_tReadPeriod := T#1S, i_bEnable := TRUE, i_sIpAddr := '192.168.0.194', i_nPort := 2323, i_nUnitId := 1); // 시험용: PC의 UPS 시뮬레이터 (03. simulator\ups_bms_sim.py)
+	g_fbUps1 : FB_SebangUps := (
+		i_nModuleId := 41, 
+		i_sName := 'UPS1', 
+		i_tReadPeriod := T#1S, 
+		i_bEnable := TRUE, 
+		i_sIpAddr := '192.168.10.229', 
+		i_nPort := 502, i_nUnitId := 1
+		); // 시험용: PC의 UPS 시뮬레이터 (03. simulator\ups_bms_sim.py)
 	g_aipUps : ARRAY[1..GVL_PARAM.UPS_COUNT] OF I_Ups := [g_fbUps1];	// 현장 5: UPS 1대
+	
 
 	(* ---------- 보조 장비: Helios에서 가져온 센서 드라이버. 맵·주소 미확보라 모두 i_bEnable FALSE (통신 안 함)
 	   쓰려면 주소를 적고 i_bEnable := TRUE. 점 번호는 각 드라이버 머리 주석. 보호 판정은 아래 "보조 장비·규칙 예"처럼 FB_RuleBit·FB_RuleValue로 등록 ---------- *)

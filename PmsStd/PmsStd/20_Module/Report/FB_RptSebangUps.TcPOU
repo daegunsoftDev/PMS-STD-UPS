@@ -13,6 +13,7 @@ VAR_OUTPUT
 END_VAR
 VAR
 	_stEmpty : ST_UpsPublish_V1;
+	_bHaveLast : BOOL; // 한 번이라도 읽은 값이 있음. 통신에러 때 마지막 값을 그대로 보냄 (명세 v2.85)
 	_awWarn : ARRAY[0..7] OF WORD; // 워드별 경고장 비트 (I44~I51)
 	_awFault : ARRAY[0..7] OF WORD; // 워드별 중고장 비트 (I44~I51)
 	_i : INT;
@@ -29,13 +30,19 @@ VAR CONSTANT
 	FAULT1_LAST_WORD : INT := 2; // 중고장 I44~I46 → Fault1, I47~I51 → Fault2 (회사 eventMap)
 END_VAR]]></Declaration>
     <Implementation>
-      <ST><![CDATA[q_stUps := _stEmpty;
-q_stUps.DeviceIndex := i_nDeviceIndex;
-q_stUps.Status := 1; // b0 통신에러
-q_bValid := i_stState.bValid;
+      <ST><![CDATA[q_bValid := i_stState.bValid;
 IF NOT q_bValid THEN
+	// 명세 v2.85: 통신에러면 마지막 값을 그대로 보내고 Status b0만 켬. 한 번도 못 읽었으면 나머지 칸 0
+	IF NOT _bHaveLast THEN
+		q_stUps := _stEmpty;
+	END_IF
+	q_stUps.DeviceIndex := i_nDeviceIndex;
+	q_stUps.Status.0 := TRUE; // b0 통신에러
 	RETURN;
 END_IF
+_bHaveLast := TRUE;
+q_stUps := _stEmpty;
+q_stUps.DeviceIndex := i_nDeviceIndex;
 
 // 명세 RD-UPS-02 (회사 eventMap '001.UPS 경고장비트맵'): 마스크로 거른 경고장·중고장 비트를
 // 맵 워드 순서(I44→I51), 워드 안 비트 순서로 b0부터 빈칸 없이 채운다. 마스크 밖 비트(운전 상태·예약)는 버림

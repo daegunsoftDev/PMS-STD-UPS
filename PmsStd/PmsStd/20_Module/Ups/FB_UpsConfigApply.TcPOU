@@ -1,5 +1,5 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
-<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.16">
   <POU Name="FB_UpsConfigApply" Id="{4e08e92f-3455-48e2-9428-4f5d2d75fec4}" SpecialFunc="None">
     <Declaration><![CDATA[FUNCTION_BLOCK FB_UpsConfigApply // EMS config/ups → UPS Holding 설정 쓰기
 (* EMS가 내린 주기적·펄스 방전 설정을 UPS에 쓰고 되읽어 확인한다 (UPS 설정).
@@ -27,8 +27,8 @@
    M_Load가 VAR_IN_OUT(iq_stDesired)을 직접 읽던 것을 입력으로 넘김 (컴파일 경고 제거, 동작 같음)
    (명세 CF-UPS-02·03): 받은 설정을 보관값(iq_stDesired, GVL_PERSIST)에 남기고,
    i_tRecheck마다 UPS 값을 되읽어 보관값과 다르면 다시 쓴다 (UPS 재기동·PMS 재시작·통신 복구 후 복구).
-   UPS 고장(i_bUpsFault)·e-stop 중에는 쓰지 않는다. 쓰기 요청(20)·되읽기(30) 단계에서도 매 스캔 다시 보고,
-   고장·e-stop·데이터 무효면 10단계로 돌아가 기다린다 (실패로 세지 않음). 쓰기가 i_nMaxFail회 연속 실패하면 q_bMismatch를 켜고
+   e-stop 중에는 쓰지 않는다 (v2.84: UPS 고장 중에는 씀). 쓰기 요청(20)·되읽기(30) 단계에서도 매 스캔 다시 보고,
+   e-stop·데이터 무효면 10단계로 돌아가 기다린다 (실패로 세지 않음). 쓰기가 i_nMaxFail회 연속 실패하면 q_bMismatch를 켜고
    새 설정을 받을 때까지 복구를 멈춘다.
    결함 수정 (CF-UPS-01·03):
    - 재시도 중 다시 비교해 모든 칸이 맞으면 실패 횟수를 0으로 (늦게 반영된 뒤 UPS 쪽 변경을 계속 되돌려 쓰던 것)
@@ -45,7 +45,6 @@ VAR_INPUT
 	i_stRaw : ST_UpsRaw; // 되읽기용 원본
 	i_ipUps : I_Ups; // UPS 쓰기 포트 (MAIN fbUpsPortCfg, 세기 3). 장비를 직접 부르지 않음
 	i_tTimeout : TIME := T#10S; // 주소 하나의 쓰기·되읽기 제한 시간
-	i_bUpsFault : BOOL; // UPS 고장 있음 (장비 상태 bFault). 켜져 있으면 쓰지 않음
 	i_tRecheck : TIME := T#1S; // 보관값과 UPS 값을 비교하는 주기 (명세: 10 s → 1 s, 읽기 주기와 같음)
 	i_nMaxFail : UINT := 3; // 연속 실패 허용 횟수. 넘으면 q_bMismatch
 END_VAR
@@ -222,7 +221,7 @@ CASE _nStep OF
 			q_nAppliedRx:=_nLastRx;
 			M_NotApplied(); // 명세 기록
 			_nStep:=0;
-		ELSIF i_stState.bValid AND NOT i_bUpsFault AND NOT i_stState.bEmergencyStop THEN
+		ELSIF i_stState.bValid AND NOT i_stState.bEmergencyStop THEN
 			WHILE _nItem<ITEM_COUNT DO
 				IF _abUse[_nItem] AND i_stRaw.awParam[ITEM_ADDR[_nItem]]<>_awTarget[_nItem] THEN
 					EXIT;
@@ -246,8 +245,8 @@ CASE _nStep OF
 			q_nAppliedRx:=_nLastRx;
 			M_NotApplied(); // 명세 기록
 			_nStep:=0;
-		ELSIF i_bUpsFault OR i_stState.bEmergencyStop OR NOT i_stState.bValid THEN
-			_nStep:=10; // 기다리는 동안 고장·e-stop 등이 생김 → 쓰지 않고 10단계에서 기다림
+		ELSIF i_stState.bEmergencyStop OR NOT i_stState.bValid THEN
+			_nStep:=10; // 기다리는 동안 e-stop 등이 생김 → 쓰지 않고 10단계에서 기다림
 		ELSIF i_ipUps.M_SetParameter(UINT_TO_WORD(ITEM_ADDR[_nItem]),_awTarget[_nItem]) THEN
 			_nStep:=30;
 		ELSIF _tonTimeout.Q THEN
@@ -260,8 +259,8 @@ CASE _nStep OF
 			q_nAppliedRx:=_nLastRx;
 			M_NotApplied(); // 명세 기록
 			_nStep:=0;
-		ELSIF i_bUpsFault OR i_stState.bEmergencyStop THEN
-			_nStep:=10; // 드라이버가 고장·e-stop으로 쓰기를 뺐을 수 있음 → 실패로 세지 않고 다시 기다림
+		ELSIF i_stState.bEmergencyStop THEN
+			_nStep:=10; // 드라이버가 e-stop으로 쓰기를 뺐을 수 있음 → 실패로 세지 않고 다시 기다림
 		ELSIF _nItem=ITEM_ONCE OR i_stRaw.awParam[ITEM_ADDR[_nItem]]=_awTarget[_nItem] THEN	// H65는 되읽기 확인 안 함
 			q_nWriteCount:=q_nWriteCount+1;
 			IF _bRecover THEN
@@ -285,18 +284,6 @@ CASE _nStep OF
 		_nStep:=0;
 END_CASE]]></ST>
     </Implementation>
-    <Method Name="M_NotApplied" Id="{d9569c03-6d73-437f-b806-d71500b97f95}">
-      <Declaration><![CDATA[METHOD PRIVATE M_NotApplied // 기다리는 중 쓰기 허가가 꺼져 못 쓰고 끝냄 → 기록
-]]></Declaration>
-      <Implementation>
-        <ST><![CDATA[q_bNotApplied:=TRUE;
-IF _nItem<ITEM_COUNT THEN
-	q_sNotApplied:=WCONCAT(WCONCAT("기다리는 중 쓰기 허가 꺼짐 (H", TO_WSTRING(ITEM_ADDR[_nItem])), "부터 아직)");
-ELSE
-	q_sNotApplied:="기다리는 중 쓰기 허가 꺼짐";
-END_IF]]></ST>
-      </Implementation>
-    </Method>
     <Method Name="M_Load" Id="{00b4605e-ed77-4b5f-9061-112fb14dbe73}">
       <Declaration><![CDATA[METHOD PRIVATE M_Load
 VAR_INPUT
@@ -551,5 +538,35 @@ IF _abUse[ITEM_ONCE] AND _awTarget[ITEM_ONCE]=0 AND NOT _bBad THEN
 END_IF]]></ST>
       </Implementation>
     </Method>
+    <Method Name="M_NotApplied" Id="{d9569c03-6d73-437f-b806-d71500b97f95}">
+      <Declaration><![CDATA[METHOD PRIVATE M_NotApplied // 기다리는 중 쓰기 허가가 꺼져 못 쓰고 끝냄 → 기록
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[q_bNotApplied:=TRUE;
+IF _nItem<ITEM_COUNT THEN
+	q_sNotApplied:=WCONCAT(WCONCAT("기다리는 중 쓰기 허가 꺼짐 (H", TO_WSTRING(ITEM_ADDR[_nItem])), "부터 아직)");
+ELSE
+	q_sNotApplied:="기다리는 중 쓰기 허가 꺼짐";
+END_IF]]></ST>
+      </Implementation>
+    </Method>
+    <LineIds Name="FB_UpsConfigApply">
+      <LineId Id="3" Count="130" />
+      <LineId Id="283" Count="0" />
+      <LineId Id="134" Count="23" />
+      <LineId Id="284" Count="0" />
+      <LineId Id="158" Count="13" />
+      <LineId Id="285" Count="0" />
+      <LineId Id="172" Count="21" />
+      <LineId Id="2" Count="0" />
+    </LineIds>
+    <LineIds Name="FB_UpsConfigApply.M_Load">
+      <LineId Id="3" Count="229" />
+      <LineId Id="2" Count="0" />
+    </LineIds>
+    <LineIds Name="FB_UpsConfigApply.M_NotApplied">
+      <LineId Id="3" Count="4" />
+      <LineId Id="2" Count="0" />
+    </LineIds>
   </POU>
 </TcPlcObject>

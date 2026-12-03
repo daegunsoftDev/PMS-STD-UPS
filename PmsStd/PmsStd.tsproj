@@ -1914,7 +1914,8 @@
 	<Project ProjectGUID="{8A0DB769-AC05-4B8F-9453-3FD99ABF42BE}" TargetNetId="5.49.245.140.1.1" ShowHideConfigurations="#x6">
 		<System>
 			<Licenses>
-				<Target>
+				<Target BkhfOrder="01981627">
+					<CustomComment><![CDATA[UPS-S(DGS-O2611-04)]]></CustomComment>
 					<ManualSelect>{6952449D-F68C-49A2-ADE4-8639D85B33A4}</ManualSelect>
 				</Target>
 			</Licenses>
@@ -1935,7 +1936,7 @@
 		</System>
 		<Plc>
 			<Project GUID="{F6DC6991-4D29-4407-8E00-5D3363987721}" Name="PmsStd" PrjFilePath="PmsStd\PmsStd.plcproj" TmcFilePath="PmsStd\PmsStd.tmc" ReloadTmc="true" AmsPort="851" FileArchiveSettings="#x000e" SymbolicMapping="true">
-				<Instance Id="#x08502000" TcSmClass="TComPlcObjDef" KeepUnrestoredLinks="2" TmcPath="PmsStd\PmsStd.tmc" TmcHash="{38FD081B-F520-53F4-C2E2-CE3C1E2A214F}">
+				<Instance Id="#x08502000" TcSmClass="TComPlcObjDef" KeepUnrestoredLinks="2" TmcPath="PmsStd\PmsStd.tmc" TmcHash="{2E301985-2432-3793-2A67-BA0D0FBB477E}">
 					<Name>PmsStd Instance</Name>
 					<CLSID ClassFactory="TcPlc30">{08500001-0000-0000-F000-000000000064}</CLSID>
 					<Vars VarGrpType="1">

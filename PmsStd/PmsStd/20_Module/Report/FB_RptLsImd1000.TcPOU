@@ -24,16 +24,23 @@ VAR_OUTPUT
 END_VAR
 VAR
 	_stEmpty		: ST_ImdPublish_V1;
+	_bHaveLast : BOOL; // 한 번이라도 읽은 값이 있음. 통신에러 때 마지막 값을 그대로 보냄 (명세 v2.85)
 END_VAR
 ]]></Declaration>
     <Implementation>
-      <ST><![CDATA[q_stImd := _stEmpty;
-q_stImd.DeviceIndex := i_nDeviceIndex;
-q_stImd.Status := 1;	// b0 통신에러
-q_bValid := i_stState.bValid;
+      <ST><![CDATA[q_bValid := i_stState.bValid;
 IF NOT q_bValid THEN
+	// 명세 v2.85: 통신에러면 마지막 값을 그대로 보내고 Status b0만 켬. 한 번도 못 읽었으면 나머지 칸 0
+	IF NOT _bHaveLast THEN
+		q_stImd := _stEmpty;
+	END_IF
+	q_stImd.DeviceIndex := i_nDeviceIndex;
+	q_stImd.Status.0 := TRUE;	// b0 통신에러
 	RETURN;
 END_IF
+_bHaveLast := TRUE;
+q_stImd := _stEmpty;
+q_stImd.DeviceIndex := i_nDeviceIndex;
 
 q_stImd.Status := 0;
 q_stImd.Status.1 := i_stState.wAlarm.3;
