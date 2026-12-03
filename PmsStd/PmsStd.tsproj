@@ -1895,13 +1895,33 @@
 			</EventId>
 			<EventId>
 				<Name Id="10">CfgNotApplied</Name>
-				<DisplayName TxtId=""><![CDATA[UPS {0} 설정 적용 안 됨: {1}]]></DisplayName>
+				<DisplayName TxtId=""><![CDATA[{0} 설정 적용 안 됨: {1}]]></DisplayName>
 				<Severity>Warning</Severity>
 			</EventId>
 			<EventId>
 				<Name Id="11">CloseRejected</Name>
 				<DisplayName TxtId=""><![CDATA[UPS {0} 대응 중: EMS BAT {1} 닫기 거절 - 대응이 연 컨택터 (원인이 풀린 뒤 다시 보내면 닫음)]]></DisplayName>
 				<Severity>Warning</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="12">CmdSent</Name>
+				<DisplayName TxtId=""><![CDATA[{0} EMS 명령 {1}({2}) UPS로 보냄 (H{3} ← 0x55)]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="13">CmdNotSent</Name>
+				<DisplayName TxtId=""><![CDATA[{0} EMS 명령 {1}({2}) 안 보냄: {3}]]></DisplayName>
+				<Severity>Warning</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="14">CmdMode</Name>
+				<DisplayName TxtId=""><![CDATA[{0} EMS 명령 {1}({2}): PMS 보고 운전모드만 바꿈 (UPS로 안 보냄)]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="15">CfgApplied</Name>
+				<DisplayName TxtId=""><![CDATA[{0} EMS 설정 적용: {1}]]></DisplayName>
+				<Severity>Info</Severity>
 			</EventId>
 		</DataType>
 	</DataTypes>

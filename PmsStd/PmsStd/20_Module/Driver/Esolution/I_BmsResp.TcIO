@@ -1,0 +1,12 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <Itf Name="I_BmsResp" Id="{27a843d8-71b3-4e0a-ad1a-7e097f314eb7}">
+    <Declaration><![CDATA[INTERFACE I_BmsResp		// 사고·고장 대응(FB_UpsSafetyResponse)이 BMS 드라이버를 바로 부르는 곳 (명세 SQ-05, v2.90). 코어 I_Bms는 고치지 않음]]></Declaration>
+    <Method Name="M_RequestOpen" Id="{7726f3c7-6973-4879-be7d-a42a039eda4f}">
+      <Declaration><![CDATA[METHOD M_RequestOpen : BOOL		// TRUE = 받음. FALSE면 (바쁨·통신 끊김·쓰기 허가 없음) 다음 스캔에 다시
+VAR_INPUT
+	i_bAll : BOOL;		// TRUE = 컨택터 전부 열기, FALSE = 충전 컨택터만 열기
+END_VAR]]></Declaration>
+    </Method>
+  </Itf>
+</TcPlcObject>

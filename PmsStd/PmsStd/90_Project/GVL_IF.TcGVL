@@ -5,7 +5,7 @@
 	g_nUpsConfigSeq : UDINT; // MqttTask writer, PlcTask reader; odd=in progress
 	g_stUpsConfigRx : ST_IfUpsConfigRx;
 	g_nUpsCfgActualSeq : UDINT; // PlcTask writer, MqttTask reader; odd=in progress
-	g_astUpsCfgActual : ARRAY[0..GVL_PARAM.UPS_COUNT-1] OF ST_UpsConfig_Rx; // UPS 실제 설정값 → config/ups echo (FB_UpsConfigApply.q_stActual)
+	g_astUpsCfgActual : ARRAY[0..GVL_PARAM.UPS_COUNT-1] OF ST_UpsConfig_Rx; // UPS 실제 설정값 → config/ups echo (FB_SebangUps.q_stCfgActual)
 	g_nUpsCmdSeq : UDINT; // UPS 명령 칸 번호. PRG_Mqtt(MqttTask)가 쓰고 MAIN(PlcTask)이 읽음. 홀수 = 쓰는 중
 	g_astUpsCmd : ARRAY[1..GVL_PARAM.UPS_COUNT] OF ST_IfUpsCmd; // UPS별 마지막 명령 (번호가 바뀌면 새 명령)
 	(* ================================================================

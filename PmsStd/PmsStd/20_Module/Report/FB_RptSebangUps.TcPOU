@@ -5,7 +5,7 @@
 VAR_INPUT
 	i_stState : ST_UpsState; // 장비 상태
 	i_nDeviceIndex : UDINT; // UPS 번호
-	i_nOperationMode : UDINT := 1; // 0 수동, 1 자동 (FB_UpsCommand.q_nOperationMode)
+	i_nOperationMode : UDINT := 1; // 0 수동, 1 자동 (FB_SebangUps.q_nOperationMode)
 END_VAR
 VAR_OUTPUT
 	q_stUps : ST_UpsPublish_V1; // UPS 보고값

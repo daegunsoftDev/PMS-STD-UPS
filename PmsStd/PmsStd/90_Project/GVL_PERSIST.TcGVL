@@ -33,7 +33,7 @@
 	g_astPcsRuleReg	: ARRAY[1..GVL_PARAM.PCS_RULE_COUNT] OF ST_RuleTargetReg;	// 유닛 제한 모듈 등록 (대상 유닛, 적용 운전 모드)
 	g_astDcBusRuleReg	: ARRAY[1..GVL_PARAM.DCBUS_RULE_COUNT] OF ST_RuleTargetReg;	// 버스 제한 모듈 등록 (대상 배터리 그룹, 적용 운전 모드). 1 = SOC 정책 (기본: 전체 버스, Auto·Manual)
 
-	(* UPS 설정 보관값 (명세 CF-UPS-02). EMS에서 받은 설정. FB_UpsConfigApply가 쓰고, 바뀌면 fbPersistSave가 바로 저장 *)
+	(* UPS 설정 보관값 (명세 CF-UPS-02). EMS에서 받은 설정. UPS 드라이버(FB_SebangUps)가 쓰고, 바뀌면 fbPersistSave가 바로 저장 *)
 	g_astUpsDesired	: ARRAY[1..GVL_PARAM.UPS_COUNT] OF ST_UpsDesiredSet;
 	g_bUpsSafetyRespEnable	: BOOL := TRUE;	// 사고·고장 대응 동작 전체 스위치 (명세 SQ-05). TRUE = 대응 동작 허용 (사용자 요청, 기본값 명세 SQ-05). FALSE = 단계 판정·표시만
 	(* BMS 랙 선택표 (BMS 40001 랙 비트, 비트 n-1 = 랙 n). EMS 랙 명령(11·12)으로 바뀜. 0 = 저장 안 됨 → 설치된 랙 전부 *)

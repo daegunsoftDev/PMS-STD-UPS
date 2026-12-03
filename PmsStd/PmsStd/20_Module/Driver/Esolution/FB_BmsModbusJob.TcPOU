@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
-<POU Name="FB_UpsModbusJob" Id="{a844d21a-7d55-41f6-acd0-89fac562fee0}"><Declaration><![CDATA[FUNCTION_BLOCK FB_UpsModbusJob
+<POU Name="FB_BmsModbusJob" Id="{a844d21a-7d55-41f6-acd0-89fac562fee0}"><Declaration><![CDATA[FUNCTION_BLOCK FB_BmsModbusJob
 // One latched Modbus transaction. FC03/04 read, FC06 single write, FC16 block write (max 3 words, BMS 40013~40015).
 VAR_INPUT
 	i_sIpAddr : STRING(15);

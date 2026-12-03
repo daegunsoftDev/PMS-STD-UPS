@@ -17,8 +17,8 @@
    - 대응 오류(RespFail): 10초 넘게 안 된 동작마다 알람. 되거나 필요 없어지면 해소
    - 바이패스 절체 안 함(BypassBlocked): 바이패스 이상이라 절체를 보내지 않는 동안 알람 (명세 SQ-05)
    - 켜진 뒤 i_tSettle 동안은 기록하지 않음 (부팅 직후 통신이 붙기 전 값으로 기록하지 않기 위해)
-   - 설정 적용 안 됨(CfgNotApplied): FB_UpsConfigApply가 못 쓰고 끝낼 때 1번 (이유 글자 그대로)
-   - 닫기 거절(CloseRejected): 대응이 연 컨택터를 다시 닫는 EMS BAT 명령을 거절할 때마다 1번 (명령 번호)
+   - (v2.89) 설정 적용 안 됨(CfgNotApplied)은 UPS 드라이버 FB_SebangUps가 직접 기록
+   - (v2.88) 닫기 거절(CloseRejected) 기록은 없앰: 대응 중에도 EMS BAT 닫기를 거절하지 않음
    판정은 하지 않는다. 원인 비트 순서·단계는 FB_UpsSafetyStage.CAUSE_STAGE와 같아야 한다 *)
 VAR_INPUT
 	i_nUps			: UINT;					// UPS 번호 (1~)
@@ -31,9 +31,6 @@ VAR_INPUT
 	i_anRespTry		: ARRAY[0..5] OF UINT;	// FB_UpsSafetyResponse.q_anTry (동작별 보낸 횟수)
 	i_bBypassBlocked : BOOL;				// FB_UpsSafetyResponse.q_bBypassBlocked
 	i_tSettle		: TIME := T#15S;		// 켜진 뒤 기록하지 않는 시간
-	i_bCfgNotApplied : BOOL;				// FB_UpsConfigApply.q_bNotApplied (1스캔)
-	i_sCfgNotApplied : WSTRING(63);			// FB_UpsConfigApply.q_sNotApplied (이유)
-	i_nCloseRejected : UINT;				// 대응 중이라 거절한 EMS BAT 닫기 명령 번호 (1스캔, 0 = 없음. FB_BmsContactorCommand·FB_BmsRackCommand)
 END_VAR
 VAR_OUTPUT
 	q_bSettled		: BOOL;					// 기록 시작함 (i_tSettle 지남)
@@ -44,8 +41,6 @@ VAR_OUTPUT
 	q_nRespDoneMsg	: UDINT;				// 대응 완료 메시지 보낸 수
 	q_wRespFailRaised : WORD;				// 대응 오류 알람이 발생 중인 동작 비트
 	q_bBypassBlockedRaised : BOOL;			// 바이패스 절체 안 함 알람 발생 중
-	q_nCfgNotAppliedMsg : UDINT;			// 설정 적용 안 됨 메시지 보낸 수
-	q_nCloseRejectedMsg : UDINT;			// 닫기 거절 메시지 보낸 수
 END_VAR
 VAR
 	_tonSettle		: TON;
@@ -62,8 +57,6 @@ VAR
 	_fbRespCmd		: FB_LogMsg;
 	_fbRespDone		: FB_LogMsg;
 	_fbBypassBlocked : FB_LogAlarm;
-	_fbCfgNotApplied : FB_LogMsg;			// 설정 적용 안 됨
-	_fbCloseRejected : FB_LogMsg;			// 대응 중 EMS 닫기 거절
 	_wSent			: WORD;					// 한 번이라도 보낸 동작 (보낸 횟수 > 0)
 	_wSentLast		: WORD;
 	_wDone			: WORD;					// 필요하고 된 동작
@@ -183,22 +176,6 @@ IF i_bBypassBlocked <> _fbBypassBlocked.q_bRaised THEN
 END_IF
 _fbBypassBlocked(i_stEntry := TC_EVENTS.PmsUps.BypassBlocked, i_bActive := i_bBypassBlocked, i_nArgs := 1, i_asArg := _asArg);
 q_bBypassBlockedRaised := _fbBypassBlocked.q_bRaised;
-// 5) UPS 설정 적용 안 됨: 못 쓰고 끝날 때 1번
-_fbCfgNotApplied(i_stEntry := TC_EVENTS.PmsUps.CfgNotApplied);
-IF i_bCfgNotApplied THEN
-	_asArg[1] := TO_WSTRING(i_nUps);
-	_asArg[2] := i_sCfgNotApplied;
-	_fbCfgNotApplied.M_SendEvent(i_nArgs := 2, i_asArg := _asArg);
-	q_nCfgNotAppliedMsg := q_nCfgNotAppliedMsg + 1;
-END_IF
-// 6) 대응 중 EMS 닫기 거절: 거절할 때마다 1번
-_fbCloseRejected(i_stEntry := TC_EVENTS.PmsUps.CloseRejected);
-IF i_nCloseRejected <> 0 THEN
-	_asArg[1] := TO_WSTRING(i_nUps);
-	_asArg[2] := TO_WSTRING(i_nCloseRejected);
-	_fbCloseRejected.M_SendEvent(i_nArgs := 2, i_asArg := _asArg);
-	q_nCloseRejectedMsg := q_nCloseRejectedMsg + 1;
-END_IF
 _wSentLast := _wSent;
 _wDoneLast := _wDone;
 ]]></ST>
