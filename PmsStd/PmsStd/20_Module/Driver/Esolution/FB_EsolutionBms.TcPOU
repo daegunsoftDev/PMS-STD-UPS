@@ -1,7 +1,22 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.16">
   <POU Name="FB_EsolutionBms" Id="{0efdf003-8c3c-44b9-b8f9-9aaa6456dec7}" SpecialFunc="None">
-    <Declaration><![CDATA[FUNCTION_BLOCK FB_EsolutionBms EXTENDS FB_DeviceBase IMPLEMENTS I_Bms
+    <Declaration><![CDATA[FUNCTION_BLOCK FB_EsolutionBms EXTENDS FB_DeviceBase IMPLEMENTS I_Bms, I_BmsResp		// 이솔루션 BMS 드라이버 (Modbus TCP, BMS 1대, 맵 v1.4)
+(* ---------------------------------------------------------------
+   한 스캔 (M_Cycle, MAIN이 부름)
+     읽기 시점 → 꺼짐·쓰기 허가 확인 → Modbus 일 하나(_fbJob) → 일괄 닫기·열기 2단계 → 읽은 값 정리(q_stRaw)
+     → 상태(q_stState, 코어용 _stBat) → 쓰기 일(A_Commands) → 시각 동기 → 다음 Modbus 일 시작 (쓰기 먼저, 그다음 읽기)
+   읽기: 기본 한 바퀴(시스템 30001~30027, 랙 아날로그, 랙 상태) + 랙 상세 조각 (DV-04)
+   쓰기: 쓰기 칸 하나 (M_QueueWrite). 허가는 i_bEnable AND i_bWritePermit AND GVL_PARAM.UPS_CONTROL_ENABLED
+   쓰는 일 (모두 이 FB 안에서, 한 스캔에 하나. 순서대로):
+     일괄 닫기·열기 2단계 (WR-BAT-01) > 사고 대응 열기·비상정지 (SQ-05, M_RequestOpen·M_RequestEstop) > EMS BAT 1~10 > EMS BAT 11·12 > 시각 동기
+     코어 디스패처의 M_SetStateCmd는 MAIN에서 이 뒤에 부름 (바쁘면 디스패처가 다시)
+   EMS BAT 명령 (A_Commands): i_stCtlCmd 1~10, i_stRackCmd 11·12. 못 넣으면 i_tCmdTimeout 동안 다시, 그 밖의 거절은 그 결과로 끝
+   현장에서 볼 값:
+     상태 q_stState, 원시 레지스터 q_stRaw, Modbus 오류 번호 q_nTransportError
+     EMS 명령 결과 q_nCtlSeq·q_eCtlResult (1~10), q_nRackSeq·q_eRackResult (11·12), 사고 대응 요청 결과 q_eRequestResult
+     랙 선택표 q_wRackMask, 시각 동기 횟수 q_nTimeSyncCount
+   --------------------------------------------------------------- *)
 
 VAR_INPUT
 	i_bEnable : BOOL;
@@ -9,7 +24,7 @@ VAR_INPUT
 	i_nPort : UINT := 502;
 	i_nUnitId : BYTE := 1;
 	i_tTimeout : TIME := T#1S;
-	i_bWritePermit : BOOL; // site dispatcher: config OK AND active PLC
+	i_bWritePermit : BOOL; // MAIN bWriteEnable (설정 점검 OK, Active PLC, DEVICE_WRITE, UPS 설정 OK)
 END_VAR
 VAR_OUTPUT
 	q_eRequestResult : E_UpsResult;
@@ -17,10 +32,10 @@ VAR_OUTPUT
 	q_nTransportError : UDINT;
 END_VAR
 VAR
-	_fbJob : FB_UpsModbusJob;
+	_fbJob : FB_BmsModbusJob;
 	_bLaunch : BOOL;
 	_bCurrentWrite : BOOL;
-	_bDiscardResponse : BOOL; // response started before a disable must not complete a new snapshot
+	_bDiscardResponse : BOOL; // 꺼지기 전에 시작한 응답은 버림 (새 값으로 쓰지 않음)
 	_nFunction : UINT;
 	_nAddress : WORD;
 	_nQuantity : WORD;
@@ -47,20 +62,27 @@ VAR
 END_VAR
 
 VAR_INPUT
-	i_nRackCount : UINT := 1; // configure actual installed count, max10
+	i_nRackCount : UINT := 1; // 설치된 랙 수 (1~10)
 	i_wRackRestore : WORD; // 저장된 랙 선택표 (GVL_PERSIST.g_awBmsRackMask). 처음 M_SetRack 때 한 번 읽음, 0이면 설치 랙 전부
-	i_nModuleCount : UINT := GVL_PARAM.MODULES_PER_RACK; // installed modules; map stride remains 17 slots
-	i_bReadDetails : BOOL := FALSE; // enable after unused module-slot response is confirmed
+	i_nModuleCount : UINT := GVL_PARAM.MODULES_PER_RACK; // 랙당 설치 모듈 수. 맵의 모듈 칸 간격은 그대로 17칸
+	i_bReadDetails : BOOL := FALSE; // 랙 상세 읽기. 빈 모듈 칸 응답을 확인한 뒤 켬
 	i_tHeartbeatTimeout : TIME := T#10S;
 	i_tDetailTimeout : TIME := T#60S;
 	i_tDetailPeriod : TIME := T#100MS; // 랙 상세 한 조각(125 레지스터) 읽는 간격. 기본 한 바퀴(i_tReadPeriod) 사이사이에 읽음 (명세 DV-04)
 	i_stTime : ST_LocalTime; // PMS 현지 시각 (MAIN.fbClock). BMS 시각 동기용 (명세 WR-BAT-01)
 	i_tTimeSync : TIME := T#1H; // BMS 시각 동기 주기 (BAT 질의 Q1: 1시간). T#0S = 끔
+	i_stCtlCmd : ST_BatCtlCmd; // EMS BAT 명령 1~10 (번호가 바뀌면 새 명령). MAIN이 받은 명령을 넣음
+	i_stRackCmd : ST_BatRackCmd; // EMS BAT 명령 11·12 랙 하나 닫기·열기 (번호가 바뀌면 새 명령)
+	i_tCmdTimeout : TIME := T#5S; // 쓰기 칸이 차 있을 때 EMS 명령을 다시 시도하는 시간
 END_VAR
 VAR_OUTPUT
 	q_stRaw : ST_EsolutionRaw;
 	q_stState : ST_EsolutionState;
 	q_nTimeSyncCount : UDINT; // 시각 동기 쓰기를 넣은 횟수 (HR 40005~40007)
+	q_eCtlResult : E_UpsResult; // EMS BAT 1~10 마지막 명령 결과 (None = 처리 중, Accepted = 쓰기 칸에 넣음)
+	q_nCtlSeq : UDINT; // 마지막으로 받은 1~10 명령 번호
+	q_eRackResult : E_UpsResult; // EMS BAT 11·12 마지막 명령 결과
+	q_nRackSeq : UDINT; // 마지막으로 받은 11·12 명령 번호
 END_VAR
 VAR
 	_stWork : ST_EsolutionRaw;
@@ -84,10 +106,139 @@ VAR
 	_tonTimeSync : TON;
 	_bTimeSyncDue : BOOL := TRUE; // 통신이 붙으면 먼저 한 번
 	_awPendingValues : ARRAY[0..2] OF WORD; // FC16 칸별 값 (보통은 셋 다 같은 값, 시각 동기만 다름)
+	// 쓰기 일 (A_Commands)
+	_nExtReq : UINT; // 사고 대응 요청: 0 없음, 1 충전 컨택터 열기, 2 전부 열기 (M_RequestOpen), 3 비상정지 40012 (M_RequestEstop)
+	_nExtCount : UDINT; // 대응 전부 열기 명령 번호 세기
+	_bCtlReq : BOOL; // EMS 1~10 명령을 쓰기 칸에 넣으려는 중
+	_nCtlType : UINT;
+	_tonCtlWait : TON;
+	_bRackReq : BOOL; // EMS 11·12 명령을 넣으려는 중
+	_stRack : ST_BatRackCmd;
+	_tonRackWait : TON;
+	_stCmdWork : ST_BatCmd; // 일괄 닫기·열기 (M_SetStateCmd)
+	_bTried : BOOL; // 이번 스캔에 쓰기 칸을 이미 시도함 (한 스캔에 하나)
+	_bOk : BOOL;
+	_eRes : E_UpsResult;
+END_VAR
+VAR CONSTANT
+	ALL_SEQ_BASE : UDINT := 16#7E000000; // EMS 1·2 일괄 명령 번호 (코어 명령 번호와 겹치지 않게)
+	EXT_SEQ_BASE : UDINT := 16#7F000000; // 사고 대응 전부 열기 명령 번호
 END_VAR]]></Declaration>
     <Implementation>
       <ST><![CDATA[]]></ST>
     </Implementation>
+    <Action Name="A_Commands" Id="{85bd795c-e029-44ad-8c54-fad233c80224}">
+      <Implementation>
+        <ST><![CDATA[// 사고 대응 BMS 열기·비상정지 (SQ-05)와 EMS BAT 명령 1~12 (WR-BAT-01).
+// 쓰기 칸이 하나라 한 스캔에 하나만 시도: 사고 대응 > EMS 1~10 > EMS 11·12 (그 스캔에 못 한 명령은 바쁜 것과 같음)
+// EMS 명령: 받으면 Accepted로 끝. 바쁘면 i_tCmdTimeout 동안 다시, 그 밖의 거절(쓰기 허가 없음·통신 불가·잘못된 번호)은 그 결과로 끝
+// 대응 중에도 EMS 닫기 명령을 거절하지 않음. 코어 순서(PCS 정지 확인)는 거치지 않음
+_bTried := FALSE;
+
+// 새 EMS 명령 (처리 중인 명령은 버리고 새 명령으로)
+IF i_stCtlCmd.nSeq <> q_nCtlSeq AND i_stCtlCmd.nSeq <> 0 THEN
+	q_nCtlSeq := i_stCtlCmd.nSeq;
+	_nCtlType := i_stCtlCmd.nType;
+	_tonCtlWait(IN := FALSE);
+	_bCtlReq := _nCtlType >= 1 AND _nCtlType <= 10;
+	IF _bCtlReq THEN
+		q_eCtlResult := E_UpsResult.None;
+	ELSE
+		q_eCtlResult := E_UpsResult.BadRequest;
+	END_IF
+END_IF
+IF i_stRackCmd.nSeq <> q_nRackSeq AND i_stRackCmd.nSeq <> 0 THEN
+	q_nRackSeq := i_stRackCmd.nSeq;
+	_stRack := i_stRackCmd;
+	_tonRackWait(IN := FALSE);
+	_bRackReq := TRUE;
+	q_eRackResult := E_UpsResult.None;
+END_IF
+
+// 1) 사고 대응 (M_RequestOpen·M_RequestEstop이 넣은 요청)
+IF _nExtReq <> 0 THEN
+	_bTried := TRUE;
+	IF _nExtReq = 3 THEN
+		_bOk := M_SetControl(i_eControl := E_EsolutionControl.EmergencyShutdown, i_bOn := TRUE);	// 40012 = 1 (ESD)
+	ELSIF _nExtReq = 2 THEN
+		_nExtCount := _nExtCount + 1;
+		_stCmdWork.eCmd := E_BatCmd.Open;	// 40014·40015 = 0 → 응답 정상 → 40013 = 0
+		_stCmdWork.nSeq := EXT_SEQ_BASE + (_nExtCount AND 16#00FFFFFF);
+		_bOk := M_SetStateCmd(i_stCmd := _stCmdWork);
+	ELSE
+		_bOk := M_SetControl(i_eControl := E_EsolutionControl.ChargeContactor, i_bOn := FALSE);	// 40014 = 0
+	END_IF
+	IF _bOk OR q_eRequestResult <> E_UpsResult.Busy THEN
+		_nExtReq := 0;	// 넣음. 못 넣고 바쁘지도 않으면(허가·통신) 버림: 대응이 2초 뒤 다시 보냄
+	END_IF
+END_IF
+
+// 2) EMS 1~10: 1 일괄 닫기, 2 일괄 열기 (2단계는 M_SetStateCmd), 3 비상정지 40012, 4 초기화 40031,
+//    5·6 랙 전체 40013, 7·8 충전 40014, 9·10 방전 40015 (홀수 = 닫기)
+IF _bCtlReq THEN
+	_tonCtlWait(IN := TRUE, PT := i_tCmdTimeout);
+	_bOk := FALSE;
+	_eRes := E_UpsResult.Busy;
+	IF NOT _bTried THEN
+		_bTried := TRUE;
+		CASE _nCtlType OF
+			1, 2:
+				IF _nCtlType = 1 THEN
+					_stCmdWork.eCmd := E_BatCmd.Close;
+				ELSE
+					_stCmdWork.eCmd := E_BatCmd.Open;
+				END_IF
+				_stCmdWork.nSeq := ALL_SEQ_BASE + (q_nCtlSeq AND 16#00FFFFFF);
+				_bOk := M_SetStateCmd(i_stCmd := _stCmdWork);
+			3:		_bOk := M_SetControl(i_eControl := E_EsolutionControl.EmergencyShutdown, i_bOn := TRUE);
+			4:		_bOk := M_SetControl(i_eControl := E_EsolutionControl.ResetSystem, i_bOn := TRUE);
+			5, 6:	_bOk := M_SetControl(i_eControl := E_EsolutionControl.SystemContactor, i_bOn := _nCtlType = 5);
+			7, 8:	_bOk := M_SetControl(i_eControl := E_EsolutionControl.ChargeContactor, i_bOn := _nCtlType = 7);
+			9, 10:	_bOk := M_SetControl(i_eControl := E_EsolutionControl.DischargeContactor, i_bOn := _nCtlType = 9);
+		END_CASE
+		_eRes := q_eRequestResult;
+	END_IF
+	IF _bOk THEN
+		q_eCtlResult := E_UpsResult.Accepted;
+		_bCtlReq := FALSE;
+	ELSIF _eRes <> E_UpsResult.None AND _eRes <> E_UpsResult.Busy THEN
+		q_eCtlResult := _eRes;
+		_bCtlReq := FALSE;
+	ELSIF _tonCtlWait.Q THEN
+		q_eCtlResult := E_UpsResult.Busy;	// 계속 바빠서 포기
+		_bCtlReq := FALSE;
+	END_IF
+	IF NOT _bCtlReq THEN
+		_tonCtlWait(IN := FALSE);
+	END_IF
+END_IF
+
+// 3) EMS 11·12: 랙 하나 닫기·열기 (40001 랙 선택표, 범위·마지막 랙 열기 거절은 M_SetRack)
+IF _bRackReq THEN
+	_tonRackWait(IN := TRUE, PT := i_tCmdTimeout);
+	_bOk := FALSE;
+	_eRes := E_UpsResult.Busy;
+	IF NOT _bTried THEN
+		_bTried := TRUE;
+		_bOk := M_SetRack(i_nRack := _stRack.nRack, i_bClose := _stRack.bClose);
+		_eRes := q_eRequestResult;
+	END_IF
+	IF _bOk THEN
+		q_eRackResult := E_UpsResult.Accepted;
+		_bRackReq := FALSE;
+	ELSIF _eRes <> E_UpsResult.None AND _eRes <> E_UpsResult.Busy THEN
+		q_eRackResult := _eRes;
+		_bRackReq := FALSE;
+	ELSIF _tonRackWait.Q THEN
+		q_eRackResult := E_UpsResult.Busy;
+		_bRackReq := FALSE;
+	END_IF
+	IF NOT _bRackReq THEN
+		_tonRackWait(IN := FALSE);
+	END_IF
+END_IF]]></ST>
+      </Implementation>
+    </Action>
     <Property Name="BatState" Id="{a30686f7-6582-4fb1-bba9-3b001644fe4f}">
       <Declaration><![CDATA[PROPERTY BatState : ST_BatState]]></Declaration>
       <Get Name="Get" Id="{a421f7e3-3c40-44d4-bd16-0d17360e283f}">
@@ -133,7 +284,8 @@ IF NOT i_bEnable OR NOT i_bWritePermit OR NOT GVL_PARAM.UPS_CONTROL_ENABLED THEN
 	_bSeqWait1 := FALSE;	// 일괄 닫기·열기 순서도 버림
 	_bSeqStep2 := FALSE;
 	_bSeqQueued := FALSE;
-	// A queued but not yet started FC06 must not survive a gate transition.
+	_nExtReq := 0;	// 사고 대응은 2초 뒤 다시 부름
+	// 넣었지만 아직 시작 안 한 쓰기도 허가가 꺼지면 버림
 	IF _bLaunch AND _bCurrentWrite THEN
 		_bLaunch := FALSE;
 	END_IF
@@ -168,6 +320,7 @@ IF i_nRackCount<1 OR i_nRackCount>10 OR i_nModuleCount<1 OR i_nModuleCount>17 TH
 	q_stState.bComm:=FALSE;
 	q_stState.bValid:=FALSE;
 	_stBat.bComm:=FALSE;
+	A_Commands();	// 명령은 결과를 냄 (통신 불가)
 	RETURN;
 END_IF
 IF _nLastRackCount<>i_nRackCount THEN
@@ -220,7 +373,7 @@ ELSIF _fbJob.q_bDone AND NOT _bCurrentWrite THEN
 				q_stRaw.awRackStatus:=_stWork.awRackStatus;
 				_bHeartbeatChanged:=_nSampleSeq=0 OR _wHeartbeat<>q_stRaw.awSystem[0];
 				_wHeartbeat:=q_stRaw.awSystem[0];
-				_nSampleSeq:=F_UpsNextSeq(_nSampleSeq);
+				_nSampleSeq:=F_NextSeq(_nSampleSeq);
 				M_MarkAlive();
 			3:
 				FOR _nCopy:=0 TO _nDetailChunk-1 DO
@@ -230,7 +383,7 @@ ELSIF _fbJob.q_bDone AND NOT _bCurrentWrite THEN
 					FOR _nCopy:=0 TO 405 DO
 						q_stRaw.aawDetail[_nDetailRack,_nCopy]:=_stWork.aawDetail[_nDetailRack,_nCopy];
 					END_FOR
-					q_stState.anDetailSeq[_nDetailRack]:=F_UpsNextSeq(q_stState.anDetailSeq[_nDetailRack]);
+					q_stState.anDetailSeq[_nDetailRack]:=F_NextSeq(q_stState.anDetailSeq[_nDetailRack]);
 					_abDetailUpdated[_nDetailRack]:=TRUE;
 					q_stState.abDetailValid[_nDetailRack]:=TRUE;
 					_nDetailOffset:=0;
@@ -256,10 +409,10 @@ ELSIF _fbJob.q_bDone AND NOT _bCurrentWrite THEN
 END_IF
 M_UpdateComm();
 _tonHeartbeat(IN:=NOT _bHeartbeatChanged,PT:=i_tHeartbeatTimeout);
-// System Data 1~27
+// 시스템 데이터 30001~30027
 q_stState.nHeartbeat:=q_stRaw.awSystem[0]; // 1. 하트비트
 q_stState.fVoltageV:=WORD_TO_REAL(q_stRaw.awSystem[1])*0.1; // 2. 전체 전압 (V)
-q_stState.fCurrentA:=F_UpsSignedWord(q_stRaw.awSystem[2])*0.1; // 3. 전체 전류 (A)
+q_stState.fCurrentA:=INT_TO_REAL(WORD_TO_INT(q_stRaw.awSystem[2]))*0.1; // 3. 전체 전류 (A)
 q_stState.fSocPct:=WORD_TO_REAL(q_stRaw.awSystem[3])*0.1; // 4. 충전 상태 (%)
 q_stState.fSohPct:=WORD_TO_REAL(q_stRaw.awSystem[4]); // 5. 건강 상태 (%)
 q_stState.fChargePowerKw:=WORD_TO_REAL(q_stRaw.awSystem[5]); // 6. 충전 전력 (kW)
@@ -269,9 +422,9 @@ q_stState.fMinCellVoltageMv:=WORD_TO_REAL(q_stRaw.awSystem[8]); // 9. 최소 셀
 q_stState.fAvgCellVoltageMv:=WORD_TO_REAL(q_stRaw.awSystem[9]); // 10. 평균 셀 전압 (mV)
 q_stState.nMaxCellVoltageLocation:=q_stRaw.awSystem[10]; // 11. 최대 셀 전압 위치
 q_stState.nMinCellVoltageLocation:=q_stRaw.awSystem[11]; // 12. 최소 셀 전압 위치
-q_stState.fMaxCellTemperatureC:=F_UpsSignedWord(q_stRaw.awSystem[12])*0.1; // 13. 최고 셀 온도 (℃)
-q_stState.fMinCellTemperatureC:=F_UpsSignedWord(q_stRaw.awSystem[13])*0.1; // 14. 최저 셀 온도 (℃)
-q_stState.fAvgCellTemperatureC:=F_UpsSignedWord(q_stRaw.awSystem[14])*0.1; // 15. 평균 셀 온도 (℃)
+q_stState.fMaxCellTemperatureC:=INT_TO_REAL(WORD_TO_INT(q_stRaw.awSystem[12]))*0.1; // 13. 최고 셀 온도 (℃)
+q_stState.fMinCellTemperatureC:=INT_TO_REAL(WORD_TO_INT(q_stRaw.awSystem[13]))*0.1; // 14. 최저 셀 온도 (℃)
+q_stState.fAvgCellTemperatureC:=INT_TO_REAL(WORD_TO_INT(q_stRaw.awSystem[14]))*0.1; // 15. 평균 셀 온도 (℃)
 q_stState.nMaxCellTemperatureLocation:=q_stRaw.awSystem[15]; // 16. 최고 셀 온도 위치
 q_stState.nMinCellTemperatureLocation:=q_stRaw.awSystem[16]; // 17. 최저 셀 온도 위치
 q_stState.fMaxRackSocPct:=WORD_TO_REAL(q_stRaw.awSystem[17])*0.1; // 18. 최대 랙 SOC (%)
@@ -330,6 +483,8 @@ _stBat.stSoh.bValid:=q_stState.bValid AND q_stState.fSohPct>=0 AND q_stState.fSo
 _stBat.fPChgMax:=SEL(q_stState.bValid,0.0,q_stState.fChargeLimitKw);
 _stBat.fPDisMax:=SEL(q_stState.bValid,0.0,q_stState.fDischargeLimitKw);
 _stBat.bWriteFail:=_bWriteFail;
+// 사고 대응 열기·EMS BAT 명령: 이번 스캔 상태로 판단, 쓰기 칸에 하나
+A_Commands();
 // BMS 시각 동기 (명세 WR-BAT-01): HR 40005 YYMM, 40006 DDHH, 40007 mmss (바이트마다 숫자, 예 26년 11월 = 16#1A0B). FC16 한 번
 _tonTimeSync(IN:=i_tTimeSync>T#0S AND NOT _tonTimeSync.Q, PT:=i_tTimeSync);
 IF _tonTimeSync.Q THEN
@@ -439,22 +594,56 @@ q_eRequestResult := E_UpsResult.Accepted;
 M_QueueWrite := TRUE;]]></ST>
       </Implementation>
     </Method>
-    <Method Name="M_RequestOperation" Id="{f9143782-cef1-4fce-b683-55ff1db3fe56}">
-      <Declaration><![CDATA[METHOD M_RequestOperation : BOOL
+    <Method Name="M_RequestOpen" Id="{6a938af2-13a4-4117-a24f-2d123630387f}">
+      <Declaration><![CDATA[METHOD M_RequestOpen : BOOL		// 사고 대응(SQ-05)이 부름. TRUE = 받음 (다음 M_Cycle에 쓰기 칸에 넣음). FALSE면 대응이 다음 스캔에 다시
 VAR_INPUT
-	i_eOperation : E_EsolutionOperation;
+	i_bAll : BOOL;		// TRUE = 컨택터 전부 열기 (40014·40015 = 0 → 40013 = 0), FALSE = 충전 컨택터만 열기 (40014 = 0)
 END_VAR]]></Declaration>
       <Implementation>
-        <ST><![CDATA[IF TO_INT(i_eOperation)<0 OR TO_INT(i_eOperation)>9 THEN
-	q_eRequestResult:=E_UpsResult.Unsupported;
+        <ST><![CDATA[q_eRequestResult := E_UpsResult.Disabled;
+IF NOT GVL_PARAM.UPS_CONTROL_ENABLED OR NOT i_bWritePermit OR NOT i_bEnable THEN
 	RETURN;
 END_IF
-M_RequestOperation:=M_QueueWrite(i_nAddress:=10,i_wValue:=SHL(WORD#1,INT_TO_UINT(TO_INT(i_eOperation))),i_nQuantity:=1);]]></ST>
+q_eRequestResult := E_UpsResult.CommUnavailable;
+IF NOT q_stState.bValid THEN
+	RETURN;
+END_IF
+q_eRequestResult := E_UpsResult.Busy;
+IF _nExtReq <> 0 THEN
+	RETURN;
+END_IF
+IF i_bAll THEN
+	_nExtReq := 2;
+ELSE
+	_nExtReq := 1;
+END_IF
+q_eRequestResult := E_UpsResult.Accepted;
+M_RequestOpen := TRUE;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="M_RequestEstop" Id="{5b055e2c-620f-4edd-b1b1-bdbe604af334}">
+      <Declaration><![CDATA[METHOD M_RequestEstop : BOOL		// 사고 대응(SQ-05, ESD)이 부름. 40012 Emergency Shutdown = 1. TRUE = 받음 (다음 M_Cycle에 쓰기 칸에 넣음). FALSE면 대응이 다음 스캔에 다시]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[q_eRequestResult := E_UpsResult.Disabled;
+IF NOT GVL_PARAM.UPS_CONTROL_ENABLED OR NOT i_bWritePermit OR NOT i_bEnable THEN
+	RETURN;
+END_IF
+q_eRequestResult := E_UpsResult.CommUnavailable;
+IF NOT q_stState.bValid THEN
+	RETURN;
+END_IF
+q_eRequestResult := E_UpsResult.Busy;
+IF _nExtReq <> 0 THEN
+	RETURN;
+END_IF
+_nExtReq := 3;
+q_eRequestResult := E_UpsResult.Accepted;
+M_RequestEstop := TRUE;]]></ST>
       </Implementation>
     </Method>
     <Method Name="M_SetControl" Id="{f742f337-89b4-4786-a96f-77c44f7a8888}">
       <Declaration><![CDATA[METHOD M_SetControl : BOOL
-// System protocol v1.4: 0-based holding addresses, uint16 values (NOT 0x55). 하나씩 제어 (EMS command/bat 5~10)
+// 맵 v1.4: 홀딩 주소 0부터(40001 = 0), 값은 uint16 (0x55 아님). 하나씩 제어 (EMS BAT 명령 5~10)
 VAR_INPUT
 	i_eControl : E_EsolutionControl;
 	i_bOn : BOOL;
@@ -526,30 +715,11 @@ IF wNew=0 THEN	// 마지막 랙: 전체 열기는 일괄 명령 2로
 	q_eRequestResult:=E_UpsResult.BadRequest;
 	RETURN;
 END_IF
-M_SetRack:=M_SetRackMask(i_wMask:=wNew);
+M_SetRack:=M_QueueWrite(i_nAddress:=0,i_wValue:=wNew,i_nQuantity:=1);	// 40001 랙 선택표 전체
 IF M_SetRack THEN
 	q_wRackMask:=wNew;
 END_IF
 ]]></ST>
-      </Implementation>
-    </Method>
-    <Method Name="M_SetRackMask" Id="{21aa261b-0519-4503-8b0c-678b38aa124a}">
-      <Declaration><![CDATA[METHOD M_SetRackMask : BOOL
-// Whole installed-rack bitmap, not an individual-rack pulse. 0 disables ALL installed racks.
-VAR_INPUT
-	i_wMask : WORD;
-END_VAR]]></Declaration>
-      <Implementation>
-        <ST><![CDATA[IF i_nRackCount<1 OR i_nRackCount>10 THEN
-	q_eRequestResult:=E_UpsResult.BadConfig;
-	RETURN;
-END_IF
-_wInstalledMask:=SHL(WORD#1,i_nRackCount)-1;
-IF (i_wMask AND NOT _wInstalledMask)<>0 THEN
-	q_eRequestResult:=E_UpsResult.BadConfig;
-	RETURN;
-END_IF
-M_SetRackMask:=M_QueueWrite(i_nAddress:=0,i_wValue:=i_wMask,i_nQuantity:=1);]]></ST>
       </Implementation>
     </Method>
     <Method Name="M_SetStateCmd" Id="{128312a1-9dee-439b-a215-2688fcdb32ff}">
@@ -563,8 +733,8 @@ END_VAR]]></Declaration>
 	RETURN;
 END_IF
 CASE i_stCmd.eCmd OF
-	// (명세 WR-BAT-01, 사용자 결정) 순서대로: 닫기 = 40013(랙 전체) = 1 → 응답 정상 → 40014·40015(충전·방전) = [1,1] FC16.
-	//   열기 = 40014·40015 = [0,0] FC16 → 응답 정상 → 40013 = 0. 예전(~): 40013~40015 FC16 한 번에 [1,1,1]·[0,0,0]
+	// (WR-BAT-01) 순서대로: 닫기 = 40013(랙 전체) = 1 → 응답 정상 → 40014·40015(충전·방전) = [1,1] FC16.
+	//   열기 = 40014·40015 = [0,0] FC16 → 응답 정상 → 40013 = 0
 	E_BatCmd.Close:
 		M_CancelSeq();
 		M_SetStateCmd:=M_QueueWrite(i_nAddress:=INT_TO_WORD(TO_INT(E_EsolutionControl.SystemContactor)),i_wValue:=1,i_nQuantity:=1);
@@ -590,8 +760,7 @@ CASE i_stCmd.eCmd OF
 	E_BatCmd.EStop:
 		M_SetStateCmd:=M_SetControl(E_EsolutionControl.EmergencyShutdown,TRUE);
 	E_BatCmd.Reset:
-		M_CancelSeq();
-		M_SetStateCmd:=M_QueueWrite(i_nAddress:=30,i_wValue:=1,i_nQuantity:=1);
+		M_SetStateCmd:=M_SetControl(E_EsolutionControl.ResetSystem,TRUE);	// 남은 일괄 단계 취소 + 40031 = 1
 ELSE
 	q_eRequestResult:=E_UpsResult.Unsupported;
 END_CASE

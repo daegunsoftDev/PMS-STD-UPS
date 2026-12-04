@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
-<POU Name="F_DecodeSebangUps" Id="{855fd95c-86f5-4cb2-8137-59cedb64a62b}"><Declaration><![CDATA[FUNCTION F_DecodeSebangUps : ST_UpsState
+<POU Name="F_DecodeSebangUps" Id="{855fd95c-86f5-4cb2-8137-59cedb64a62b}"><Declaration><![CDATA[FUNCTION F_DecodeSebangUps : ST_UpsState		// 세방 UPS 원시 레지스터(ST_UpsRaw) → 상태(ST_UpsState): 배율·단위, 운전 상태, 사고·고장 판정용 비트
 VAR_INPUT
 	i_stRaw : ST_UpsRaw;
 END_VAR
@@ -31,23 +31,23 @@ F_DecodeSebangUps.fOutputFrequencyHz := WORD_TO_REAL(i_stRaw.awInput[20])*0.1; /
 F_DecodeSebangUps.fOutputCurrentRA := WORD_TO_REAL(i_stRaw.awInput[21])*0.1; // 21. 출력 전류 R (A)
 F_DecodeSebangUps.fOutputCurrentSA := WORD_TO_REAL(i_stRaw.awInput[22])*0.1; // 22. 출력 전류 S (A)
 F_DecodeSebangUps.fOutputCurrentTA := WORD_TO_REAL(i_stRaw.awInput[23])*0.1; // 23. 출력 전류 T (A)
-F_DecodeSebangUps.fDcLinkVoltageV := F_UpsSignedWord(i_stRaw.awInput[24])*0.1; // 24. DC 링크 전압 (V)
-F_DecodeSebangUps.fDcLinkHighVoltageV := F_UpsSignedWord(i_stRaw.awInput[25])*0.1; // 25. DC 링크 상단 전압 (V)
-F_DecodeSebangUps.fDcLinkLowVoltageV := F_UpsSignedWord(i_stRaw.awInput[26])*0.1; // 26. DC 링크 하단 전압 (V)
-F_DecodeSebangUps.fBatteryVoltageV := F_UpsSignedWord(i_stRaw.awInput[27])*0.1; // 27. 배터리 전압 (V)
-F_DecodeSebangUps.fBatteryCurrentA := F_UpsSignedWord(i_stRaw.awInput[28])*0.1; // 28. 배터리 전류 (A)
-F_DecodeSebangUps.fMpiCurrentAA := F_UpsSignedWord(i_stRaw.awInput[29])*0.1; // 29. MPI A상 전류 (A)
-F_DecodeSebangUps.fMpiCurrentBA := F_UpsSignedWord(i_stRaw.awInput[30])*0.1; // 30. MPI B상 전류 (A)
-F_DecodeSebangUps.fMpiCurrentCA := F_UpsSignedWord(i_stRaw.awInput[31])*0.1; // 31. MPI C상 전류 (A)
-F_DecodeSebangUps.fInputApparentPowerKva := F_UpsSignedWord(i_stRaw.awInput[32])*0.1; // 32. 입력 피상 전력 (kVA)
-F_DecodeSebangUps.fOutputApparentPowerKva := F_UpsSignedWord(i_stRaw.awInput[33])*0.1; // 33. 출력 피상 전력 (kVA)
-F_DecodeSebangUps.fOutputActivePowerKw := F_UpsSignedWord(i_stRaw.awInput[34])*0.1; // 34. 출력 유효 전력 (kW)
-F_DecodeSebangUps.fTemperature1C := F_UpsSignedWord(i_stRaw.awInput[38])*0.1; // 38. 온도 1 (℃)
-F_DecodeSebangUps.fTemperature2C := F_UpsSignedWord(i_stRaw.awInput[39])*0.1; // 39. 온도 2 (℃)
-F_DecodeSebangUps.fTemperature3C := F_UpsSignedWord(i_stRaw.awInput[40])*0.1; // 40. 온도 3 (℃)
-F_DecodeSebangUps.fTemperature4C := F_UpsSignedWord(i_stRaw.awInput[41])*0.1; // 41. 온도 4 (℃)
-F_DecodeSebangUps.fTemperature5C := F_UpsSignedWord(i_stRaw.awInput[42])*0.1; // 42. 온도 5 (℃)
-F_DecodeSebangUps.fBatteryRoomTemperatureC := F_UpsSignedWord(i_stRaw.awInput[43])*0.1; // 43. 온도 6 / 배터리실 온도 (℃)
+F_DecodeSebangUps.fDcLinkVoltageV := INT_TO_REAL(WORD_TO_INT(i_stRaw.awInput[24]))*0.1; // 24. DC 링크 전압 (V)
+F_DecodeSebangUps.fDcLinkHighVoltageV := INT_TO_REAL(WORD_TO_INT(i_stRaw.awInput[25]))*0.1; // 25. DC 링크 상단 전압 (V)
+F_DecodeSebangUps.fDcLinkLowVoltageV := INT_TO_REAL(WORD_TO_INT(i_stRaw.awInput[26]))*0.1; // 26. DC 링크 하단 전압 (V)
+F_DecodeSebangUps.fBatteryVoltageV := INT_TO_REAL(WORD_TO_INT(i_stRaw.awInput[27]))*0.1; // 27. 배터리 전압 (V)
+F_DecodeSebangUps.fBatteryCurrentA := INT_TO_REAL(WORD_TO_INT(i_stRaw.awInput[28]))*0.1; // 28. 배터리 전류 (A)
+F_DecodeSebangUps.fMpiCurrentAA := INT_TO_REAL(WORD_TO_INT(i_stRaw.awInput[29]))*0.1; // 29. MPI A상 전류 (A)
+F_DecodeSebangUps.fMpiCurrentBA := INT_TO_REAL(WORD_TO_INT(i_stRaw.awInput[30]))*0.1; // 30. MPI B상 전류 (A)
+F_DecodeSebangUps.fMpiCurrentCA := INT_TO_REAL(WORD_TO_INT(i_stRaw.awInput[31]))*0.1; // 31. MPI C상 전류 (A)
+F_DecodeSebangUps.fInputApparentPowerKva := INT_TO_REAL(WORD_TO_INT(i_stRaw.awInput[32]))*0.1; // 32. 입력 피상 전력 (kVA)
+F_DecodeSebangUps.fOutputApparentPowerKva := INT_TO_REAL(WORD_TO_INT(i_stRaw.awInput[33]))*0.1; // 33. 출력 피상 전력 (kVA)
+F_DecodeSebangUps.fOutputActivePowerKw := INT_TO_REAL(WORD_TO_INT(i_stRaw.awInput[34]))*0.1; // 34. 출력 유효 전력 (kW)
+F_DecodeSebangUps.fTemperature1C := INT_TO_REAL(WORD_TO_INT(i_stRaw.awInput[38]))*0.1; // 38. 온도 1 (℃)
+F_DecodeSebangUps.fTemperature2C := INT_TO_REAL(WORD_TO_INT(i_stRaw.awInput[39]))*0.1; // 39. 온도 2 (℃)
+F_DecodeSebangUps.fTemperature3C := INT_TO_REAL(WORD_TO_INT(i_stRaw.awInput[40]))*0.1; // 40. 온도 3 (℃)
+F_DecodeSebangUps.fTemperature4C := INT_TO_REAL(WORD_TO_INT(i_stRaw.awInput[41]))*0.1; // 41. 온도 4 (℃)
+F_DecodeSebangUps.fTemperature5C := INT_TO_REAL(WORD_TO_INT(i_stRaw.awInput[42]))*0.1; // 42. 온도 5 (℃)
+F_DecodeSebangUps.fBatteryRoomTemperatureC := INT_TO_REAL(WORD_TO_INT(i_stRaw.awInput[43]))*0.1; // 43. 온도 6 / 배터리실 온도 (℃)
 F_DecodeSebangUps.wInputAlarm := i_stRaw.awInput[44]; // 44. 입력 알람
 F_DecodeSebangUps.wRectAlarm := i_stRaw.awInput[45]; // 45. 정류기 알람
 F_DecodeSebangUps.wBbcAlarm := i_stRaw.awInput[46]; // 46. 배터리 컨버터 알람

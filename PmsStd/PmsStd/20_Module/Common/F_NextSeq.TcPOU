@@ -1,0 +1,11 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+<POU Name="F_NextSeq" Id="{0b6d9d2e-4db0-4b0d-9f26-7bb392415231}"><Declaration><![CDATA[FUNCTION F_NextSeq : UDINT		// 회차 번호 +1. 끝(16#FFFFFFFF) 다음은 0을 건너뛰고 1 (0 = 아직 없음). UPS·BMS 드라이버가 씀
+VAR_INPUT
+	i_nSeq : UDINT;
+END_VAR]]></Declaration><Implementation><ST><![CDATA[IF i_nSeq = 16#FFFFFFFF THEN
+	F_NextSeq := 1;
+ELSE
+	F_NextSeq := i_nSeq + 1;
+END_IF]]></ST></Implementation></POU>
+</TcPlcObject>

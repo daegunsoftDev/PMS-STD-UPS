@@ -3,7 +3,7 @@
   <DUT Name="ST_BatCtlCmd" Id="{e3a29e23-7852-49c0-a136-2cb944f5ecc5}">
     <Declaration><![CDATA[(* EMS 컨택터 하나씩 명령 (command/bat CommandType 5~10).
    5 시스템(랙 전체 40013) 연결, 6 차단, 7 충전 컨택터(40014) 닫기, 8 열기, 9 방전 컨택터(40015) 닫기, 10 열기
-   쓰는 곳: FB_EmsCommand, 읽는 곳: MAIN → FB_BmsContactorCommand. 인터페이스 100.Command BAT *)
+   쓰는 곳: FB_EmsCommand, 읽는 곳: MAIN → FB_EsolutionBms.i_stCtlCmd (v2.90). 인터페이스 100.Command BAT *)
 TYPE ST_BatCtlCmd :
 STRUCT
 	nSeq		: UDINT;	// 명령 번호. 바뀌면 새 명령 (0 = 한 번도 못 받음)

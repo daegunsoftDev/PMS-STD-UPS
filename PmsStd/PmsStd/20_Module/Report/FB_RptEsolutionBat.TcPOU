@@ -20,7 +20,7 @@ VAR
 	_nLastSeq : UDINT; // 마지막으로 계산한 표본 번호
 	_bLastValid : BOOL;
 	_bCalculated : BOOL; // 번호를 한 번은 채웠는가 (통신 없는 BMS도 계산)
-	_bHaveLast : BOOL; // 한 번이라도 읽은 값이 있음. 통신에러 때 마지막 값을 그대로 보냄 (명세 v2.85)
+	_bHaveLast : BOOL; // 한 번이라도 읽은 값이 있음. 통신에러 때 마지막 값을 그대로 보냄
 	_nRack : UINT;
 	_nModule : UINT;
 	_nCell : UINT;
@@ -73,7 +73,7 @@ VAR CONSTANT
 	SELF1_MASK : WORD := 16#01FF; // D+13 Self Test Status 1 b0~8 → Fault5 b0~8
 	SELF2_MASK : WORD := 16#F7FF; // D+14 Self Test Status 2 b0~10·12~15 (b11 Reserved) → Fault5 b16~30
 END_VAR]]></Declaration>
-    <Implementation><ST><![CDATA[// 명세 v2.85: 통신에러면 마지막 BAT·RACK·MODULE 값을 그대로 보내고 Status b0만 켬. 한 번도 못 읽었으면 나머지 칸 0
+    <Implementation><ST><![CDATA[// 통신에러면 마지막 BAT·RACK·MODULE 값을 그대로 보내고 Status b0만 켬. 한 번도 못 읽었으면 나머지 칸 0
 q_bValid := i_stState.bValid;
 IF NOT q_bValid AND _bHaveLast THEN
 	q_stBat.Status.0 := TRUE; // b0 통신에러
@@ -212,7 +212,7 @@ IF NOT _bCalculated OR i_stState.nSampleSeq <> _nLastSeq OR q_bValid <> _bLastVa
 			q_astRack[_nRack].Status.7 := _wOperation.1 OR _wOperation.2 OR _wOperation.3; // Online
 			q_astRack[_nRack].Status.10 := (SHR(i_stState.wRackContactor, _nRack - 1) AND 1) <> 0; // 랙 컨택터 붙음 (맵 v1.4 Input 27)
 			q_astRack[_nRack].DcVoltage := WORD_TO_REAL(i_stRaw.awRackAnalog[_nAnalog]) * 0.1;
-			q_astRack[_nRack].DcCurrent := F_UpsSignedWord(i_stRaw.awRackAnalog[_nAnalog + 1]) * 0.1;
+			q_astRack[_nRack].DcCurrent := INT_TO_REAL(WORD_TO_INT(i_stRaw.awRackAnalog[_nAnalog + 1])) * 0.1;
 			q_astRack[_nRack].Soc := WORD_TO_REAL(i_stRaw.awRackAnalog[_nAnalog + 2]) * 0.1;
 			q_astRack[_nRack].Soh := WORD_TO_REAL(i_stRaw.awRackAnalog[_nAnalog + 3]);
 			IF q_astRack[_nRack].Status.7 THEN
@@ -224,9 +224,9 @@ IF NOT _bCalculated OR i_stState.nSampleSeq <> _nLastSeq OR q_bValid <> _bLastVa
 
 			// 상세 데이터: 406칸. 모듈 슬롯 0부터 설치 수만큼 사용
 			IF i_stState.abDetailValid[_nRack] THEN
-				q_astRack[_nRack].MaxModuleTemp := F_UpsSignedWord(i_stRaw.aawDetail[_nRack, 0]) * 0.1;
-				q_astRack[_nRack].MinModuleTemp := F_UpsSignedWord(i_stRaw.aawDetail[_nRack, 1]) * 0.1;
-				q_astRack[_nRack].AvgModuleTemp := F_UpsSignedWord(i_stRaw.aawDetail[_nRack, 2]) * 0.1;
+				q_astRack[_nRack].MaxModuleTemp := INT_TO_REAL(WORD_TO_INT(i_stRaw.aawDetail[_nRack, 0])) * 0.1;
+				q_astRack[_nRack].MinModuleTemp := INT_TO_REAL(WORD_TO_INT(i_stRaw.aawDetail[_nRack, 1])) * 0.1;
+				q_astRack[_nRack].AvgModuleTemp := INT_TO_REAL(WORD_TO_INT(i_stRaw.aawDetail[_nRack, 2])) * 0.1;
 				q_astRack[_nRack].MaxCellVoltage := WORD_TO_REAL(i_stRaw.aawDetail[_nRack, 3]) * 0.001;
 				q_astRack[_nRack].MinCellVoltage := WORD_TO_REAL(i_stRaw.aawDetail[_nRack, 4]) * 0.001;
 				q_astRack[_nRack].AvgCellVoltage := WORD_TO_REAL(i_stRaw.aawDetail[_nRack, 5]) * 0.001;
@@ -239,7 +239,7 @@ IF NOT _bCalculated OR i_stState.nSampleSeq <> _nLastSeq OR q_bValid <> _bLastVa
 					// @MAP 랙 상세 D+15+m (첫 랙 30516부터), uint16 x0.01 V. m = 모듈 번호 - 1
 					q_astModule[_nIndex].ModuleVolatge1 := WORD_TO_REAL(i_stRaw.aawDetail[_nRack, 14 + _nModule]) * 0.01;
 					// ModuleVolatge2/3은 BMS 맵에 없어 _stModuleEmpty의 0 유지
-					_fTemp := F_UpsSignedWord(i_stRaw.aawDetail[_nRack, 31 + _nModule]) * 0.1; // 맵은 모듈당 최고 온도 1개
+					_fTemp := INT_TO_REAL(WORD_TO_INT(i_stRaw.aawDetail[_nRack, 31 + _nModule])) * 0.1; // 맵은 모듈당 최고 온도 1개
 					q_astModule[_nIndex].ModuleTemp1 := _fTemp;
 					IF _fTemp > _fTempMax THEN
 						_fTempMax := _fTemp;

@@ -30,7 +30,8 @@ TYPE E_UpsCommand : (
 	EcoOn := 122, // ECO ON
 	EcoOff := 123, // ECO OFF
 	PrltOn := 124, // PRLT ON
-	PrltOff := 125 // PRLT OFF
+	PrltOff := 125, // PRLT OFF
+	EmergencyStop := 126 // 원격 비상정지 (맵 v3.2 261202 V2, EMS 명령 27. v2.92: 사고 대응 경로도 열어 둠, 보낼 조건은 O-21)
 ) INT;
 END_TYPE]]></Declaration></DUT>
 </TcPlcObject>

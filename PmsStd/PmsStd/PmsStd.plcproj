@@ -117,9 +117,6 @@
     <Compile Include="10_Core\60_Dispatch\FB_PcsSeq.TcPOU">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="20_Module\Common\FB_CmdWriteRetry.TcPOU">
-      <SubType>Code</SubType>
-    </Compile>
     <Compile Include="20_Module\Common\FB_PcsLimit.TcPOU">
       <SubType>Code</SubType>
     </Compile>
@@ -1209,7 +1206,7 @@
     </PlcProjectOptions>
   </ProjectExtensions>
   <ItemGroup>
-    <Compile Include="20_Module\Ups\E_UpsResult.TcDUT">
+    <Compile Include="20_Module\Driver\Common\E_UpsResult.TcDUT">
       <SubType>Code</SubType>
     </Compile>
   </ItemGroup>
@@ -1219,17 +1216,12 @@
     </Compile>
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="20_Module\Driver\Esolution\E_EsolutionOperation.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
-  </ItemGroup>
-  <ItemGroup>
     <Compile Include="20_Module\Driver\Sebang\ST_UpsRaw.TcDUT">
       <SubType>Code</SubType>
     </Compile>
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="20_Module\Ups\ST_UpsState.TcDUT">
+    <Compile Include="20_Module\Driver\Sebang\ST_UpsState.TcDUT">
       <SubType>Code</SubType>
     </Compile>
   </ItemGroup>
@@ -1244,22 +1236,14 @@
     </Compile>
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="20_Module\Ups\F_UpsSignedWord.TcPOU">
+    <Compile Include="20_Module\Common\F_NextSeq.TcPOU">
       <SubType>Code</SubType>
     </Compile>
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="20_Module\Ups\F_UpsNextSeq.TcPOU">
-      <SubType>Code</SubType>
-    </Compile>
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="20_Module\Ups\FB_UpsConfigApply.TcPOU">
-      <SubType>Code</SubType>
-    </Compile>
-  </ItemGroup>
-  <ItemGroup>
-    <Compile Include="20_Module\Ups\FB_UpsModbusJob.TcPOU">
+    <Compile Include="20_Module\Driver\Esolution\FB_BmsModbusJob.TcPOU">
       <SubType>Code</SubType>
     </Compile>
   </ItemGroup>
@@ -1269,7 +1253,7 @@
     </Compile>
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="20_Module\Ups\I_Ups.TcIO">
+    <Compile Include="20_Module\Driver\Sebang\I_Ups.TcIO">
       <SubType>Code</SubType>
     </Compile>
   </ItemGroup>
@@ -1280,6 +1264,9 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="20_Module\Driver\Esolution\FB_EsolutionBms.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="20_Module\Driver\Esolution\I_BmsResp.TcIO">
       <SubType>Code</SubType>
     </Compile>
   </ItemGroup>
@@ -1344,13 +1331,10 @@
     <Compile Include="20_Module\Ups\FB_UpsSafetyStage.TcPOU">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="20_Module\Ups\ST_UpsDesiredSet.TcDUT">
+    <Compile Include="20_Module\Driver\Sebang\ST_UpsDesiredSet.TcDUT">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="20_Module\Ups\ST_IfUpsCmd.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="20_Module\Ups\FB_UpsCommand.TcPOU">
+    <Compile Include="20_Module\Driver\Sebang\ST_IfUpsCmd.TcDUT">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="20_Module\Common\F_WordsToReal.TcPOU">
@@ -1401,25 +1385,13 @@
     <Compile Include="20_Module\Report\FB_RptTempHum.TcPOU">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="20_Module\Ups\ST_BatRackCmd.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="20_Module\Ups\FB_UpsWritePort.TcPOU">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="20_Module\Ups\FB_UpsWriteRelay.TcPOU">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="20_Module\Ups\FB_BmsRackCommand.TcPOU">
+    <Compile Include="20_Module\Driver\Esolution\ST_BatRackCmd.TcDUT">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="20_Module\Mqtt\FB_EmsCmdGate.TcPOU">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="20_Module\Ups\ST_BatCtlCmd.TcDUT">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="20_Module\Ups\FB_BmsContactorCommand.TcPOU">
+    <Compile Include="20_Module\Driver\Esolution\ST_BatCtlCmd.TcDUT">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="20_Module\Ups\FB_UpsSafetyResponse.TcPOU">

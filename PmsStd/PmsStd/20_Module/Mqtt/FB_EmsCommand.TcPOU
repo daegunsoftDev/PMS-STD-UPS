@@ -93,11 +93,11 @@ FOR _i := 0 TO GVL_PARAM.BMS_COUNT - 1 DO
 		_n := _i + 1;
 		_eBatCmd := E_BatCmd.None;
 		CASE iq_astBatCommand[_i].CommandType OF
-			1..10:	// 1 닫기·2 열기(코어 순서를 거치지 않고 바로)·3 비상정지·4 초기화·컨택터 하나씩 (FB_BmsContactorCommand가 번호를 해석)
+			1..10:	// 1 닫기·2 열기(코어 순서를 거치지 않고 바로)·3 비상정지·4 초기화·컨택터 하나씩 (BMS 드라이버 FB_EsolutionBms가 번호를 해석, v2.90)
 				q_stCmd.astBatCtl[_n].nSeq := q_stCmd.astBatCtl[_n].nSeq + 1;
 				q_stCmd.astBatCtl[_n].nType := UDINT_TO_UINT(iq_astBatCommand[_i].CommandType);
 				q_bChanged := TRUE;
-			11, 12:	// 랙 컨택터 닫기·열기. Value = 랙 번호 (정수가 아니거나 범위 밖이면 0 → FB_BmsRackCommand가 거절)
+			11, 12:	// 랙 컨택터 닫기·열기. Value = 랙 번호 (정수가 아니거나 범위 밖이면 0 → BMS 드라이버 M_SetRack이 거절)
 				q_stCmd.astBatRack[_n].nSeq := q_stCmd.astBatRack[_n].nSeq + 1;
 				q_stCmd.astBatRack[_n].bClose := iq_astBatCommand[_i].CommandType = 11;
 				// NaN·무한대는 비교·변환 전에 비트로 거름. ST의 AND는 앞이 거짓이어도 뒤를 계산하므로 IF를 겹쳐 범위 안에서만 변환 (WR-BAT-01 정수 아님 → 거절)

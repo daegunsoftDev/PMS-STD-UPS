@@ -4,10 +4,10 @@
     <Declaration><![CDATA[(* UPS 1대에 맞춰 둘 설정 보관값 (장치: UPS).
    기반 없음(신규). GVL_PERSIST.g_astUpsDesired에 두어 PMS 재시작 후에도 남는다.
    명세: C:\gil\UPS\명세서\UPS_명세서.md CF-UPS-02·03
-   칸 0~11 = UPS Holding H50~H61 (FB_UpsConfigApply의 쓰기 대상과 같은 순서). 7칸 → 12칸 (간헐충전 H57~H61)
+   칸 0~11 = UPS Holding H50~H61 (FB_SebangUps 설정 쓰기 ITEM_ADDR와 같은 순서). 7칸 → 12칸 (간헐충전 H57~H61)
    12칸 → 14칸: 칸 12 = H7 부동 충전 전압, 13 = H10 충전 전류
    14칸 → 17칸: 칸 14 = H62 온도보상 기준전압/셀(0.01 V), 15 = H63 직렬 셀 수, 16 = H64 기울기(mV/℃)
-   bTempCompOn·bTrickleOn = 시작·정지 명령으로 정한 켜짐 상태 (FB_UpsCommand가 씀, 추가) *)
+   bTempCompOn·bTrickleOn = 시작·정지 명령으로 정한 켜짐 상태 (FB_SebangUps가 UPS 쓰기 성공 뒤 씀) *)
 TYPE ST_UpsDesiredSet :
 STRUCT
 	bValid		: BOOL;							// 한 번이라도 EMS 설정을 받아 보관함

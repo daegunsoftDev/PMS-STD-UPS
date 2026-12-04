@@ -1,42 +1,39 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
-<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.16">
   <POU Name="FB_UpsSafetyResponse" Id="{b3373821-7f6f-40e9-a2ae-b1e32705c8ce}" SpecialFunc="None">
     <Declaration><![CDATA[FUNCTION_BLOCK FB_UpsSafetyResponse		// 사고·고장 대응 동작 (C안): 원인 → UPS·BMS 명령, 될 때까지 2초마다 다시 보내고 10초 넘으면 오류 표시
-(* 명세 SQ-05, 동작시퀀스 7쪽 표. 기반 없음(신규).
-   변경: ESD(b12) 대응을 나눔: 바이패스 절체 빼고 인버터 정지(H105) 추가, 순서 기다리지 않고 연달아 보냄
-   변경: 화재(b11)는 ESD처럼: 바이패스 절체 안 함, 인버터·BBC·정류부를 기다리지 않고 연달아 (명세 SQ-05)
-   변경: 바이패스 이상(UPS Warning1 b16~25 = I49)이고 아직 바이패스가 아니면 바이패스 절체를 보내지 않음 → q_bBypassBlocked (O-17)
-   변경: 세방 맵 '인버터정지 To Bypass': 출력·인버터 중고장, 화재, MBS C/B Fail(대응 원인 b13)은 바이패스 절체가
-         확인된 뒤 인버터 정지(H105)도 보냄. 절체가 확인 안 되면 인버터를 끄지 않음(부하 유지). 원인은 q_nRespCause (명세 SQ-05)
-   변경: "3초 확인·최대 3번 → 실패로 멈춤"을 "될 때까지 2초마다 계속 보냄, 10초 넘게 안 되면 오류 표시(그 뒤에도 계속)"로 바꿈 (데스틴 PCS 통신 방식)
-   - 원인은 FB_UpsSafetyStage.q_nRespCause (지금 걸린 대응 원인). 여러 원인이면 동작을 합친다
-   - 동작 6개 (비트): 0 충전 컨택터 열기(BMS 40014=0), 1 BMS 컨택터 전부 열기(40013~15=0),
-     2 바이패스 절체(UPS H109), 3 BBC 정지(H107), 4 정류부 정지(H103), 5 인버터 정지(H105, ESD 또는 절체 확인 뒤)
-   - 먼저 확인해서 이미 그 상태면 명령하지 않는다. 명령 → i_tResend 기다림 → 안 됐으면 다시. 될 때까지 계속
-   - i_tFail 넘게 안 되면 q_wFailed(오류)를 켠다. 오류가 켜져도 계속 보낸다. 되면 오류는 꺼진다
-   - 드라이버가 못 받은 명령(바쁨·통신 끊김)은 기다리지 않고 다음 스캔에 다시 보낸다 (보낸 횟수에 넣지 않음)
-   - 된 동작은 원인이 사라졌다가 다시 생길 때까지 다시 하지 않는다 (사람이 다시 켠 것을 되돌리지 않음)
-   - UPS 명령은 스캔마다 하나. 순서는 바이패스 → 인버터(절체 확인 뒤) → BBC → 정류부: 앞 동작이 되거나 오류가 켜져야 다음 동작을 보낸다
-     BMS는 전부 열기가 필요하면 충전만 열기는 하지 않는다
-   - ESD나 화재가 걸려 있으면: 바이패스 절체는 하지 않는다(다른 원인이 요구해도). UPS 명령은 앞 동작을 기다리지 않고
-     인버터 → BBC → 정류부 순으로 연달아 보낸다
-   - i_bEnable(전체 스위치 AND 쓰기 관문)이 꺼지면 모두 처음 상태로
-   - UPS 명령은 i_ipUps(UPS 쓰기 포트, 세기 1)로 UPS 쓰기 중계에 넘긴다. BMS 명령은 q_eBmsReq(그 스캔만)로 내고 MAIN BMS 쓰기 중계가 드라이버를 부른다
-   - 복귀(다시 켜기), MCCB Trip, 바이패스 포함 출력 차단, BMS E-stop은 하지 않는다
-   변경: 이중화 절체 때 상대의 된 동작 기억을 이어받음 (명세 RED-01·SQ-05): i_bInheritLoad 때 i_wInheritDone을 담아 두고,
-         그 동작이 필요해지면 보내지 않고 '됨'으로 둠 (사람이 다시 켠 것을 되돌리지 않음). 쓰기 허가·UPS 읽기 뒤 i_tInheritSettle 동안 안 쓰인 비트와
-         i_tInheritMax가 지난 비트는 버림
-   변경: 오류 타이머(i_tFail)는 그 동작을 처음 보낸 뒤부터 셈. 앞 UPS 동작을 기다리는 동안은 세지 않음 (SQ-05 '앞 동작이 되거나 오류가 켜지면 다음')
-   변경: BMS 요청을 드라이버가 못 받으면(바쁨·통신 끊김) MAIN이 M_BmsResult(FALSE)로 알리고, 다음 스캔에 다시 보냄. 보낸 횟수에 넣지 않음 (SQ-05)
-   변경: 처음 볼 때(보낸 적 없을 때) 이미 그 상태면 i_tConfirm(3초) 계속 그대로여야 '됨'. 그 사이 바뀌면 보냄.
-         켜기 명령 직후 옛 상태(1초 주기 읽기)를 보고 정지를 빠뜨리지 않게. 확인하는 동안 뒤 UPS 동작은 막지 않음 (명세 SQ-05) *)
+(* 명세 SQ-05 (동작시퀀스 7쪽 표), RED-01. 원인 = FB_UpsSafetyStage.q_nRespCause (여러 원인이면 동작을 합침)
+   동작 8개 (비트): 0 충전 컨택터 열기 (BMS 40014 = 0), 1 BMS 컨택터 전부 열기 (40014·40015 = 0 → 40013 = 0),
+     2 바이패스 절체 (UPS H109), 3 BBC 정지 (H107), 4 정류부 정지 (H103), 5 인버터 정지 (H105),
+     6 UPS 원격 비상정지 (H126), 7 BMS 비상정지 (40012 = 1)
+   원인 → 동작:
+     BMS Minor → 0 / BMS Major·지락(RCD) 1·2·BBC 중고장 → 3 / 입력·정류부 중고장 → 4 + 0
+     출력·인버터 중고장·MBS C/B Fail → 2, 바이패스가 확인된 뒤 5 (인버터 정지 To Bypass. 확인 안 되면 인버터를 끄지 않음)
+     BMS Level 3 → 2·3·4·1, 바이패스 확인 뒤 5
+     화재 → 5·3·4·1, 바이패스 절체는 하지 않음 (다른 원인이 요구해도)
+     ESD → 6·7만 (UPS H126 + BMS 40012). 다른 원인의 동작은 하지 않음
+     전부 열기(1)가 필요하면 충전만 열기(0)는 하지 않음
+   보내기:
+     - 이미 그 상태면 보내지 않음. 보낸 적 없이 이미 그 상태면 i_tConfirm(3초) 계속 그대로일 때만 '됨'
+       비상정지(6·7)는 예외: 이미 그 상태여도 한 번은 보내고, 보낸 뒤 그 상태면 '됨' (ESD 때 UPS는 이미 I50 b0 = 1)
+     - 보낸 뒤 i_tResend(2초) 안에 안 되면 다시. 될 때까지 계속. i_tFail(10초, 처음 보낸 때부터) 넘으면 q_wFailed (보내기는 계속)
+     - 드라이버가 못 받으면(바쁨·통신 끊김) 다음 스캔에 다시, 보낸 횟수에 넣지 않음
+     - UPS·BMS 드라이버를 바로 부름 (i_ipUps·i_ipBms). UPS 명령은 스캔마다 하나, BMS 요청도 스캔마다 하나
+     - UPS 순서 = 바이패스 → 인버터 → BBC → 정류부: 앞 동작이 되거나 오류가 켜져야 다음. 화재·ESD 때는 기다리지 않고 연달아
+     - 바이패스 이상(UPS I49)이고 아직 바이패스가 아니면 절체를 보내지 않음 → q_bBypassBlocked (O-17)
+   된 동작은 원인이 사라졌다가 다시 생길 때까지 다시 하지 않음 (사람이 다시 켠 것을 되돌리지 않음)
+   이중화 (RED-01): i_bInheritLoad 때 상대의 된 동작(i_wInheritDone)을 담아, 필요해지면 보내지 않고 '됨'으로 둠.
+     쓰기 허가·UPS 읽기 뒤 i_tInheritSettle 동안 안 쓰인 비트와 i_tInheritMax가 지난 비트는 버림
+   i_bEnable(대응 스위치 AND 쓰기 관문)이 꺼지면 모두 처음 상태로
+   하지 않는 것: 복귀(다시 켜기, 비상정지 해제 포함), MCCB Trip, 바이패스 포함 출력 차단 *)
 VAR_INPUT
 	i_bEnable		: BOOL;					// GVL_PERSIST.g_bUpsSafetyRespEnable AND 장비 쓰기 관문
 	i_nCause		: UDINT;				// FB_UpsSafetyStage.q_nRespCause (대응 원인)
 	i_stUps			: ST_UpsState;			// UPS 장비 상태 (정류부·BBC·인버터 운전, 바이패스 공급·이상). 보고 레코드는 보지 않음 (R6)
 	i_bUpsValid		: BOOL;					// UPS 통신 정상
 	i_stBms			: ST_EsolutionState;	// BMS 상태 (컨택터 30026·30027)
-	i_ipUps			: I_Ups;				// UPS 쓰기 포트 (MAIN fbUpsPortSafety, 세기 1). 장비를 직접 부르지 않음
+	i_ipUps			: I_Ups;				// UPS 드라이버 (MAIN이 GVL_SITE.g_aipUps[n]을 넣음)
+	i_ipBms			: I_BmsResp;			// BMS 드라이버 (MAIN이 GVL_SITE.g_fbBms1을 넣음)
 	i_tResend		: TIME := T#2S;			// 보낸 뒤 다시 보내기까지 (응답 대기 1초 + 쉼 1초)
 	i_tFail			: TIME := T#10S;		// 이 시간 넘게 안 되면 오류 표시 (보내기는 계속)
 	i_tConfirm		: TIME := T#3S;			// 보낸 적 없는데 이미 그 상태면 이 시간 계속 그대로여야 '됨'
@@ -46,31 +43,29 @@ VAR_INPUT
 	i_tInheritMax	: TIME := T#30S;		// 이어받은 비트는 담은 뒤 이 시간이 지나면 버림
 END_VAR
 VAR_OUTPUT
-	q_wNeeded		: WORD;					// 지금 필요한 동작 (비트 0~5)
+	q_wNeeded		: WORD;					// 지금 필요한 동작 (비트 0~7)
 	q_wDone			: WORD;					// 된 동작
 	q_wFailed		: WORD;					// 오류: i_tFail 넘게 안 된 동작 (계속 보내는 중. EMS 칸 없음, PLC 안에서만)
-	q_eBmsReq		: UINT;					// BMS 요청: 0 없음, 1 충전 컨택터 열기, 2 전부 열기 (MAIN이 드라이버에 전달)
-	q_nBmsSeq		: UDINT;				// 전부 열기 명령 번호 (M_SetStateCmd 중복 거르기용, 16#7F000000부터)
-	q_anTry			: ARRAY[0..5] OF UINT;	// 동작별 보낸 횟수 (드라이버가 받은 것만, 65535에서 멈춤)
-	q_bEsd			: BOOL;					// ESD·화재 대응 중 (순서 기다리지 않음, 바이패스 절체 안 함, 화재 포함)
+	q_eBmsReq		: UINT;					// 이번 스캔 BMS 요청: 0 없음, 1 충전 컨택터 열기, 2 전부 열기, 3 비상정지 (드라이버가 못 받았어도 표시)
+	q_anTry			: ARRAY[0..7] OF UINT;	// 동작별 보낸 횟수 (드라이버가 받은 것만, 65535에서 멈춤)
+	q_bEsd			: BOOL;					// 화재·ESD 대응 중 (순서 기다리지 않음, 바이패스 절체 안 함)
 	q_bBypassBlocked : BOOL;				// 바이패스 이상이라 바이패스 절체를 보내지 않는 중 (기록 BypassBlocked)
 	q_wInherit		: WORD;					// 아직 쓰지 않은 이어받은 된 동작 비트
 END_VAR
 VAR
-	_anState		: ARRAY[0..5] OF UINT;	// 0 보낼 차례, 1 보낸 뒤 기다림, 2 됨
-	_atonResend		: ARRAY[0..5] OF TON;
-	_atonFail		: ARRAY[0..5] OF TON;
-	_atonConfirm	: ARRAY[0..5] OF TON;	// 보낸 적 없이 이미 그 상태인 시간
-	_abAchieved		: ARRAY[0..5] OF BOOL;
-	_abStarted		: ARRAY[0..5] OF BOOL;	// 이 동작을 보내기 시작함 (오류 타이머는 이때부터, 원인이 사라지면 지움)
-	_nBmsReqAct		: INT := -1;			// 이번 스캔에 BMS 요청을 낸 동작 (M_BmsResult가 되돌릴 대상)
-	_bBmsTryInc		: BOOL;					// 이번 스캔 BMS 요청으로 보낸 횟수를 올림
+	_anState		: ARRAY[0..7] OF UINT;	// 0 보낼 차례, 1 보낸 뒤 기다림, 2 됨
+	_atonResend		: ARRAY[0..7] OF TON;
+	_atonFail		: ARRAY[0..7] OF TON;
+	_atonConfirm	: ARRAY[0..7] OF TON;	// 보낸 적 없이 이미 그 상태인 시간
+	_abAchieved		: ARRAY[0..7] OF BOOL;
+	_abStarted		: ARRAY[0..7] OF BOOL;	// 이 동작을 보내기 시작함 (오류 타이머는 이때부터, 원인이 사라지면 지움)
 	_k				: INT;
 	_i				: INT;
 	_bNeed			: BOOL;
+	_bMustSend		: BOOL;					// 비상정지: 아직 한 번도 보내지 않음 (이미 그 상태여도 보냄)
+	_bOk			: BOOL;
 	_bUpsSent		: BOOL;					// 이번 스캔에 UPS 명령을 이미 시도함
-	_bUpsHold		: BOOL;					// 앞 UPS 동작이 진행 중이라 뒤 동작은 기다림 (ESD가 아닐 때)
-	_nBmsCount		: UDINT;
+	_bUpsHold		: BOOL;					// 앞 UPS 동작이 진행 중이라 뒤 동작은 기다림 (화재·ESD가 아닐 때)
 	_wBit			: WORD;
 	_eCmd			: E_UpsCommand;
 	_bInvStopArmed	: BOOL;					// 인버터 정지 To Bypass: 바이패스가 확인돼 인버터 정지를 시작함 (원인이 사라질 때까지 유지)
@@ -85,22 +80,24 @@ VAR CONSTANT
 	ACT_BBC_OFF		: INT := 3;
 	ACT_RECT_OFF	: INT := 4;
 	ACT_INV_OFF		: INT := 5;
-	// 진행 순서 (동작 번호). UPS는 바이패스 → 인버터 → BBC → 정류부
-	ORDER			: ARRAY[0..5] OF INT := [0, 1, 2, 5, 3, 4];
+	ACT_UPS_ESTOP	: INT := 6;				// UPS 원격 비상정지 H126 (ESD)
+	ACT_BMS_ESTOP	: INT := 7;				// BMS 비상정지 40012 = 1 (ESD)
+	// 진행 순서 (동작 번호). BMS는 충전 열기 → 전부 열기 → 비상정지, UPS는 바이패스 → 인버터 → BBC → 정류부 → 비상정지
+	ORDER			: ARRAY[0..7] OF INT := [0, 1, 7, 2, 5, 3, 4, 6];
 	// SQ-01 원인 비트
 	C_BMS_MINOR		: UDINT := 16#00000004;	// b2
 	C_BBC_GROUP		: UDINT := 16#00000388;	// b3 BMS Major, b7 지락(RCD)1, b8 BBC 중고장, b9 지락(RCD)2
 	C_RECT			: UDINT := 16#00000010;	// b4 입력·정류부 중고장
 	C_INV			: UDINT := 16#00002060;	// b5 출력, b6 인버터 중고장, b13 MBS C/B Fail → 바이패스 절체
-	C_INV_STOP		: UDINT := 16#00002460;	// b5, b6, b13 MBS: 맵 '인버터정지 To Bypass', b10 BMS Level 3: 7쪽 표 5단계 '인버터 정지/바이패스 절체'  → 절체 확인 뒤 인버터 정지 (화재는 v2.31부터 ESD처럼)
-	C_FULL			: UDINT := 16#00000400;	// b10 BMS Level 3 (화재는 v2.31부터 C_ESD)
-	C_ESD			: UDINT := 16#00001800;	// b11 화재, b12 ESD: 바이패스 절체 안 함, 인버터·BBC·정류부 정지 + BMS 전부 열기
-	BMS_SEQ_BASE	: UDINT := 16#7F000000;
+	C_INV_STOP		: UDINT := 16#00002460;	// b5, b6, b13 MBS: 맵 '인버터정지 To Bypass', b10 BMS Level 3: 7쪽 표 5단계 '인버터 정지/바이패스 절체'  → 절체 확인 뒤 인버터 정지 (화재는 C_ESD)
+	C_FULL			: UDINT := 16#00000400;	// b10 BMS Level 3 (화재는 C_ESD)
+	C_FIRE			: UDINT := 16#00000800;	// b11 화재: 바이패스 절체 안 함, 인버터·BBC·정류부 정지 + BMS 전부 열기
+	C_ESD			: UDINT := 16#00001000;	// b12 ESD: UPS 원격 비상정지(H126) + BMS 비상정지(40012)만
 END_VAR]]></Declaration>
     <Implementation>
       <ST><![CDATA[// 이중화 이어받기 (명세 RED-01·SQ-05): 담고, 오래되면 버림
 IF i_bInheritLoad THEN
-	_wInherit := i_wInheritDone AND 16#003F;
+	_wInherit := i_wInheritDone AND 16#00FF;
 	_tonInheritSettle(IN := FALSE);
 	_tonInheritMax(IN := FALSE);
 END_IF
@@ -117,11 +114,13 @@ _abAchieved[ACT_BYPASS] := i_bUpsValid AND i_stUps.bOnBypass;
 _abAchieved[ACT_BBC_OFF] := i_bUpsValid AND NOT i_stUps.bBbcOn;
 _abAchieved[ACT_RECT_OFF] := i_bUpsValid AND NOT i_stUps.bRectOn;
 _abAchieved[ACT_INV_OFF] := i_bUpsValid AND NOT i_stUps.bInverterOn;
+_abAchieved[ACT_UPS_ESTOP] := i_bUpsValid AND i_stUps.bEmergencyStop;	// I50 b0
+_abAchieved[ACT_BMS_ESTOP] := i_stBms.bValid AND i_stBms.bSystemLock;	// 어느 랙이든 System Lock (BMS 비상차단)
 
 // 1) 원인 → 필요한 동작
 q_wNeeded := 0;
 q_bBypassBlocked := FALSE;
-q_bEsd := i_bEnable AND (i_nCause AND C_ESD) <> 0;
+q_bEsd := i_bEnable AND (i_nCause AND (C_FIRE OR C_ESD)) <> 0;
 IF i_bEnable THEN
 	IF (i_nCause AND C_BMS_MINOR) <> 0 THEN
 		q_wNeeded := q_wNeeded OR SHL(WORD#1, ACT_CHG_OPEN);
@@ -153,9 +152,14 @@ IF i_bEnable THEN
 		q_bBypassBlocked := TRUE;
 		q_wNeeded := q_wNeeded AND NOT SHL(WORD#1, ACT_BYPASS);
 	END_IF
-	IF q_bEsd THEN
+	IF (i_nCause AND C_FIRE) <> 0 THEN
 		q_wNeeded := q_wNeeded OR SHL(WORD#1, ACT_INV_OFF) OR SHL(WORD#1, ACT_BBC_OFF) OR SHL(WORD#1, ACT_RECT_OFF) OR SHL(WORD#1, ACT_BMS_OPEN);
-		q_wNeeded := q_wNeeded AND NOT SHL(WORD#1, ACT_BYPASS);	// 비상정지 중에 부하를 바이패스로 다시 살리지 않음
+	END_IF
+	IF q_bEsd THEN
+		q_wNeeded := q_wNeeded AND NOT SHL(WORD#1, ACT_BYPASS);	// 화재·비상정지 중에 부하를 바이패스로 다시 살리지 않음
+	END_IF
+	IF (i_nCause AND C_ESD) <> 0 THEN
+		q_wNeeded := SHL(WORD#1, ACT_UPS_ESTOP) OR SHL(WORD#1, ACT_BMS_ESTOP);	// ESD: 비상정지 두 명령만 (다른 원인의 동작은 하지 않음)
 	END_IF
 	IF (q_wNeeded AND SHL(WORD#1, ACT_BMS_OPEN)) <> 0 THEN
 		q_wNeeded := q_wNeeded AND NOT SHL(WORD#1, ACT_CHG_OPEN);	// 전부 열기가 충전 열기를 포함
@@ -168,12 +172,11 @@ END_IF
 _bUpsSent := FALSE;
 _bUpsHold := FALSE;
 q_eBmsReq := 0;
-_nBmsReqAct := -1;
-_bBmsTryInc := FALSE;
-FOR _k := 0 TO 5 DO
+FOR _k := 0 TO 7 DO
 	_i := ORDER[_k];
 	_wBit := SHL(WORD#1, _i);
 	_bNeed := (q_wNeeded AND _wBit) <> 0;
+	_bMustSend := (_i = ACT_UPS_ESTOP OR _i = ACT_BMS_ESTOP) AND q_anTry[_i] = 0;
 	_atonResend[_i](IN := _bNeed AND _anState[_i] = 1, PT := i_tResend);
 	_atonConfirm[_i](IN := _bNeed AND _anState[_i] = 0 AND _abAchieved[_i] AND NOT _abStarted[_i], PT := i_tConfirm);
 	IF NOT _bNeed THEN
@@ -186,26 +189,29 @@ FOR _k := 0 TO 5 DO
 				IF (_wInherit AND _wBit) <> 0 THEN
 					_anState[_i] := 2;	// 상대가 이미 한 동작 (이중화 이어받기): 다시 보내지 않음
 					_wInherit := _wInherit AND NOT _wBit;
-				ELSIF _abAchieved[_i] THEN
+				ELSIF _abAchieved[_i] AND NOT _bMustSend THEN
 					IF _abStarted[_i] OR _atonConfirm[_i].Q THEN
 						_anState[_i] := 2;	// 이미 그 상태 (보낸 적 없으면 i_tConfirm 동안 계속 그대로일 때만)
 					END_IF	// 확인하는 동안은 보내지 않음. 그 사이 바뀌면 다음 스캔에 보냄
-				ELSIF _i = ACT_CHG_OPEN OR _i = ACT_BMS_OPEN THEN
-					IF q_eBmsReq = 0 THEN
-						IF _i = ACT_BMS_OPEN THEN
+				ELSIF _i = ACT_CHG_OPEN OR _i = ACT_BMS_OPEN OR _i = ACT_BMS_ESTOP THEN
+					IF q_eBmsReq = 0 AND i_ipBms <> 0 THEN	// BMS는 스캔마다 하나
+						_abStarted[_i] := TRUE;
+						IF _i = ACT_BMS_ESTOP THEN
+							q_eBmsReq := 3;
+							_bOk := i_ipBms.M_RequestEstop();
+						ELSIF _i = ACT_BMS_OPEN THEN
 							q_eBmsReq := 2;
-							_nBmsCount := _nBmsCount + 1;
-							q_nBmsSeq := BMS_SEQ_BASE + (_nBmsCount AND 16#00FFFFFF);
+							_bOk := i_ipBms.M_RequestOpen(i_bAll := TRUE);
 						ELSE
 							q_eBmsReq := 1;
+							_bOk := i_ipBms.M_RequestOpen(i_bAll := FALSE);
 						END_IF
-						_bBmsTryInc := q_anTry[_i] < 65535;
-						IF _bBmsTryInc THEN
-							q_anTry[_i] := q_anTry[_i] + 1;
-						END_IF
-						_anState[_i] := 1;
-						_abStarted[_i] := TRUE;
-						_nBmsReqAct := _i;	// 드라이버가 못 받으면 M_BmsResult가 0으로 되돌림
+						IF _bOk THEN
+							IF q_anTry[_i] < 65535 THEN
+								q_anTry[_i] := q_anTry[_i] + 1;
+							END_IF
+							_anState[_i] := 1;
+						END_IF	// 못 받았으면 0에 남아 다음 스캔에 다시
 					END_IF
 				ELSIF NOT _bUpsSent AND NOT _bUpsHold AND i_ipUps <> 0 THEN
 					CASE _i OF
@@ -217,6 +223,8 @@ FOR _k := 0 TO 5 DO
 							_eCmd := E_UpsCommand.RectifierOff;
 						ACT_INV_OFF:
 							_eCmd := E_UpsCommand.InverterOff;
+						ACT_UPS_ESTOP:
+							_eCmd := E_UpsCommand.EmergencyStop;
 					END_CASE
 					_bUpsSent := TRUE;	// UPS는 스캔마다 하나
 					_abStarted[_i] := TRUE;	// 오류 타이머는 처음 보낸 때부터 (드라이버가 못 받아도 시작)
@@ -236,16 +244,16 @@ FOR _k := 0 TO 5 DO
 		END_CASE
 	END_IF
 	_atonFail[_i](IN := _bNeed AND _anState[_i] <> 2 AND _abStarted[_i], PT := i_tFail);	// 기다리는 동안은 세지 않음
-	// ESD가 아니면 앞 UPS 동작이 되거나 오류가 켜질 때까지 뒤 UPS 동작은 기다림
+	// 화재·ESD가 아니면 앞 UPS 동작이 되거나 오류가 켜질 때까지 뒤 UPS 동작은 기다림
 	// 이미 그 상태라 확인만 하는 동작은 뒤 동작을 막지 않음
-	IF _i >= ACT_BYPASS AND _bNeed AND _anState[_i] <> 2 AND NOT (_anState[_i] = 0 AND _abAchieved[_i]) AND NOT _atonFail[_i].Q AND NOT q_bEsd THEN
+	IF ((_i >= ACT_BYPASS AND _i <= ACT_INV_OFF) OR _i = ACT_UPS_ESTOP) AND _bNeed AND _anState[_i] <> 2 AND NOT (_anState[_i] = 0 AND _abAchieved[_i]) AND NOT _atonFail[_i].Q AND NOT q_bEsd THEN
 		_bUpsHold := TRUE;
 	END_IF
 END_FOR
 
 q_wDone := 0;
 q_wFailed := 0;
-FOR _i := 0 TO 5 DO
+FOR _i := 0 TO 7 DO
 	IF _anState[_i] = 2 THEN
 		q_wDone := q_wDone OR SHL(WORD#1, _i);
 	END_IF
@@ -255,23 +263,5 @@ FOR _i := 0 TO 5 DO
 END_FOR
 q_wInherit := _wInherit;]]></ST>
     </Implementation>
-    <Method Name="M_BmsResult" Id="{6d2f4a8e-3c1b-4f7a-9e25-b81c0d4a7f31}">
-      <Declaration><![CDATA[METHOD M_BmsResult	// MAIN이 이번 스캔 q_eBmsReq를 드라이버에 넘긴 결과를 알림. 못 받았으면 다음 스캔에 다시 (SQ-05)
-VAR_INPUT
-	i_bAccepted	: BOOL;		// 드라이버 M_SetControl·M_SetStateCmd 반환값
-END_VAR]]></Declaration>
-      <Implementation>
-        <ST><![CDATA[IF q_eBmsReq <> 0 AND NOT i_bAccepted AND _nBmsReqAct >= 0 AND _nBmsReqAct <= 5 THEN
-	IF _anState[_nBmsReqAct] = 1 THEN
-		_anState[_nBmsReqAct] := 0;		// 보낼 차례로 되돌림 (2초를 기다리지 않음)
-		IF _bBmsTryInc AND q_anTry[_nBmsReqAct] > 0 THEN
-			q_anTry[_nBmsReqAct] := q_anTry[_nBmsReqAct] - 1;	// 드라이버가 받은 것만 셈
-		END_IF
-	END_IF
-	_nBmsReqAct := -1;
-	_bBmsTryInc := FALSE;
-END_IF]]></ST>
-      </Implementation>
-    </Method>
   </POU>
 </TcPlcObject>

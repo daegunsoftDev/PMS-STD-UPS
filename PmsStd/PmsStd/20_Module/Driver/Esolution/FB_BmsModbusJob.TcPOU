@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
-<POU Name="FB_UpsModbusJob" Id="{a844d21a-7d55-41f6-acd0-89fac562fee0}"><Declaration><![CDATA[FUNCTION_BLOCK FB_UpsModbusJob
-// One latched Modbus transaction. FC03/04 read, FC06 single write, FC16 block write (max 3 words, BMS 40013~40015).
+<POU Name="FB_BmsModbusJob" Id="{a844d21a-7d55-41f6-acd0-89fac562fee0}"><Declaration><![CDATA[FUNCTION_BLOCK FB_BmsModbusJob
+// Modbus 일 하나 (시작하면 끝날 때까지 붙잡음). FC03·04 읽기, FC06 한 칸 쓰기, FC16 여러 칸 쓰기 (최대 3칸, 시각 동기 40005~40007·컨택터 40014~40015)
 VAR_INPUT
 	i_sIpAddr : STRING(15);
 	i_nPort : UINT := 502;
@@ -13,7 +13,7 @@ VAR_INPUT
 	i_nAddress : WORD;
 	i_nQuantity : WORD;
 	i_wValue : WORD;
-	i_awValues : ARRAY[0..2] OF WORD; // FC16 values (i_nQuantity words)
+	i_awValues : ARRAY[0..2] OF WORD; // FC16 칸별 값 (i_nQuantity칸)
 END_VAR
 VAR_OUTPUT
 	q_bBusy : BOOL;
@@ -80,7 +80,7 @@ IF _rtExecute.Q AND NOT q_bBusy THEN
 		_bStartMulti := _nFunction = 16;
 	END_IF
 END_IF
-// Call all instances every scan, also while disabled, to drain an in-flight transaction.
+// 꺼져 있어도 매 스캔 불러야 진행 중인 요청이 끝남
 _fbInput(sIPAddr:=_sIpAddr,nTCPPort:=_nPort,nUnitID:=_nUnitId,nMBAddr:=_nAddress,nQuantity:=_nQuantity,
 	cbLength:=SIZEOF(q_awData),pDestAddr:=ADR(q_awData),tTimeout:=_tTimeout,bExecute:=_bStartInput);
 _fbHolding(sIPAddr:=_sIpAddr,nTCPPort:=_nPort,nUnitID:=_nUnitId,nMBAddr:=_nAddress,nQuantity:=_nQuantity,
