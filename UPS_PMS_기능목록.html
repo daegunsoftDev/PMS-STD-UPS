@@ -52,7 +52,7 @@ details.code ul{margin-top:6px}
 <body>
 <main id="top">
 <h1>LiB-UPS PMS 기능 목록</h1>
-<p class="sub">대건소프트 · 2026-12-04 · 명세 v2.94 기준 · 제어기 Beckhoff (이중화 2대)</p>
+<p class="sub">대건소프트 · 2026-12-04 · 명세 v2.95 기준 · 제어기 Beckhoff (이중화 2대)</p>
 
 <div class="box">
 PMS는 UPS·배터리(BMS)·안전 센서를 읽어 1초마다 EMS로 보내고, EMS의 명령과 설정을 UPS·BMS에 전달하며, 사고·고장 단계를 판정해 UPS·BMS에 직접 대응 명령을 보냅니다. <b>사고·고장 대응은 PMS 몫</b>이라 PMS가 판단하고, <b>EMS를 통한 제어는 사용자 몫</b>이라 PMS는 UPS 상태를 따지지 않고 그대로 보냅니다. 둘이 겹치면 대응이 먼저 나갑니다.
@@ -505,6 +505,7 @@ PMS는 UPS·배터리(BMS)·안전 센서를 읽어 1초마다 EMS로 보내고,
 <tr><td>대응 명령·완료·오류</td><td>대응 명령을 보냄 / 완료 / 10초 넘게 안 됨</td></tr>
 <tr><td>바이패스 절체 안 함</td><td>바이패스 이상이라 절체하지 않음</td></tr>
 <tr><td>EMS UPS 명령 보냄·안 보냄</td><td>명령마다 <code>CmdSent</code> / <code>CmdMode</code> / <code>CmdNotSent</code> + 이유 (2-2)</td></tr>
+<tr><td>EMS BAT 명령 보냄·안 보냄</td><td>명령마다 <code>BatCmdSent</code> "BMS로 보냄 (레지스터 = 값)" / <code>BatCmdNotSent</code> + 이유 (쓰기 허가·BMS 통신 불가·쓰기 칸 바쁨·모르는 번호·랙 거절·새 명령으로 버림). Modbus 쓰기 실패는 코어 'BMS 쓰기 실패' 알람</td></tr>
 <tr><td>UPS 설정 적용됨·안 됨</td><td>실제로 쓴 칸이 있을 때 <code>CfgApplied</code>, 못 쓰고 끝나면 <code>CfgNotApplied</code>와 이유 (9-3)</td></tr>
 <tr><td>보호 규칙 알람</td><td>BMS 고장, 연기 감지 등 (5-1)</td></tr>
 <tr><td>그 밖</td><td>브로커 끊김, 저장 실패, 설정 변경, 재기동 기록, 이중화 상태</td></tr>

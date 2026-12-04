@@ -1923,6 +1923,16 @@
 				<DisplayName TxtId=""><![CDATA[{0} EMS 설정 적용: {1}]]></DisplayName>
 				<Severity>Info</Severity>
 			</EventId>
+			<EventId>
+				<Name Id="16">BatCmdSent</Name>
+				<DisplayName TxtId=""><![CDATA[{0} EMS BAT 명령 {1}({2}) BMS로 보냄 ({3})]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="17">BatCmdNotSent</Name>
+				<DisplayName TxtId=""><![CDATA[{0} EMS BAT 명령 {1}({2}) 안 보냄: {3}]]></DisplayName>
+				<Severity>Warning</Severity>
+			</EventId>
 		</DataType>
 	</DataTypes>
 	<ImageDatas>

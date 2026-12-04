@@ -4,7 +4,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 판 | **v2.94** |
+| 판 | **v2.95** |
 | 대상 코드 | `C:\gil\UPS\UPSstd-P\PmsStd.sln` (이중화 P 폴더만 고침) |
 | 작성 | 에너지기술부 길범석 |
 
@@ -327,6 +327,11 @@ command 레코드는 WR-CMD-01 버전 2 (DeviceIndex · CommandType · Value · 
 - **거절:** 랙 번호 범위 밖·정수 아님, 마지막 남은 랙 열기(전체 열기는 2번). 드라이버가 바쁘면 5초 동안 다시 시도.
 - 실제 쓰기는 `GVL_PARAM.UPS_CONTROL_ENABLED`와 쓰기 허가(설정 정상, 이중화 Active)가 있어야 함.
 - 충·방전 명령은 BMS로 보내지 않음.
+- **명령 기록 (사용자 결정, v2.95):** EMS BAT 명령 1~12마다 끝 결과를 PMS 이벤트 로그(클래스 PmsUps, EMS로는 안 감)에 1번 남깁니다 (UPS '명령 기록'과 같은 꼴, BMS 드라이버 `M_CmdEnd`). `BatCmdSent` "BMS1 EMS BAT 명령 n(이름) BMS로 보냄 (레지스터 = 값)" = 쓰기 칸에 넣음. 그 뒤 Modbus 쓰기가 실패하면 코어 'BMS 쓰기 실패' 알람이 남깁니다. 1·2는 1단계를 넣을 때 남깁니다. `BatCmdNotSent` "BMS1 EMS BAT 명령 n(이름) 안 보냄: 이유". 이유: **BMS 드라이버 꺼짐 (i_bEnable)** / **제어 꺼짐 (UPS_CONTROL_ENABLED)** / **쓰기 허가 꺼짐**, **BMS 통신 불가**, **쓰기 칸이 계속 바쁨 (시간 초과)**, **모르는 명령 번호**, **랙 번호가 설치 랙 밖이거나 마지막 남은 랙 열기**, **새 명령이 와서 버림**. 결과 글은 드라이버 출력 `q_sCmdResult`에도 남습니다. 사고 대응(SQ-05)이 보낸 BMS 명령은 여기서 남기지 않고 대응 기록(RespCmd·RespDone·RespFail)이 남깁니다.
+
+**시험 기준 (`FB_Test_EsolutionBmsCmd` 명령 기록)**
+- 쓰기 허가 없음 7 → BatCmdNotSent 1건 "쓰기 허가 꺼짐", 같은 번호는 다시 남기지 않음
+- 13 → "모르는 명령 번호", BMS 데이터 없음 3 → "BMS 통신 불가", 랙 9 → "랙 번호가 설치 랙 밖이거나 마지막 남은 랙 열기"
 
 **시험 기준 (`FB_Test_BmsRackCommand`)**
 - 저장값 없음 → 선택표 0x00FF (8랙)
@@ -511,6 +516,7 @@ PMS가 장비(UPS·BMS)에 쓰는 모든 것(EMS 명령, 설정 쓰기·복구, 
   | CfgNotApplied (드라이버가 남김) | 메시지 (Warning) | UPS1 설정 적용 안 됨: 이유 (CF-UPS-01 '설정 기록'). 설정 쓰기가 못 쓰고 끝날 때 1번 |
   | CfgApplied | 메시지 (Info) | UPS1 EMS 설정 적용: H 주소 n개 써서 확인함 / 복구: … 다시 씀. 실제로 쓴 칸이 있을 때만 |
   | CmdSent·CmdMode·CmdNotSent | 메시지 (Info·Info·Warning) | EMS UPS 명령마다 끝 결과 1번 (WR-UPS-01 '명령 기록'). UPS 드라이버가 남김 |
+  | BatCmdSent·BatCmdNotSent | 메시지 (Info·Warning) | EMS BAT 명령마다 끝 결과 1번 (WR-BAT-01 '명령 기록'). BMS 드라이버가 남김 |
 
   PMS가 켜진 뒤 15초 동안은 기록하지 않습니다 (통신이 붙기 전 값으로 기록하지 않기 위해).
 - **통신장애:** 단계와 별도 상태로 띄웁니다. UPS나 BMS 통신이 끊긴 동안에는 그 장비 조건으로 단계를 내리지 않습니다.

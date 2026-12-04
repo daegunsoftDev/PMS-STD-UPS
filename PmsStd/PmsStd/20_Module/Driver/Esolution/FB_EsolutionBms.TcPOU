@@ -15,6 +15,7 @@
    현장에서 볼 값:
      상태 q_stState, 원시 레지스터 q_stRaw, Modbus 오류 번호 q_nTransportError
      EMS 명령 결과 q_nCtlSeq·q_eCtlResult (1~10), q_nRackSeq·q_eRackResult (11·12), 사고 대응 요청 결과 q_eRequestResult
+     마지막 EMS 명령 결과 글 q_sCmdResult. 결과마다 이벤트 로그 BatCmdSent(BMS로 보냄)·BatCmdNotSent(안 보냄 + 이유)
      랙 선택표 q_wRackMask, 시각 동기 횟수 q_nTimeSyncCount
    --------------------------------------------------------------- *)
 
@@ -83,6 +84,9 @@ VAR_OUTPUT
 	q_nCtlSeq : UDINT; // 마지막으로 받은 1~10 명령 번호
 	q_eRackResult : E_UpsResult; // EMS BAT 11·12 마지막 명령 결과
 	q_nRackSeq : UDINT; // 마지막으로 받은 11·12 명령 번호
+	q_sCmdResult : WSTRING(63); // 마지막 EMS BAT 명령 결과 글 (로그와 같음)
+	q_nCmdSentMsg : UDINT; // 보냄(BatCmdSent) 기록 수
+	q_nCmdNotSentMsg : UDINT; // 안 보냄(BatCmdNotSent) 기록 수
 END_VAR
 VAR
 	_stWork : ST_EsolutionRaw;
@@ -119,10 +123,16 @@ VAR
 	_bTried : BOOL; // 이번 스캔에 쓰기 칸을 이미 시도함 (한 스캔에 하나)
 	_bOk : BOOL;
 	_eRes : E_UpsResult;
+	// 이벤트 로그 (EMS BAT 명령 결과)
+	_fbLogCmdSent : FB_LogMsg;
+	_fbLogCmdNotSent : FB_LogMsg;
+	_asArg : ARRAY[1..6] OF WSTRING(63); // 로그 인자 (FB_LogMsg.M_SendEvent 꼴)
 END_VAR
 VAR CONSTANT
 	ALL_SEQ_BASE : UDINT := 16#7E000000; // EMS 1·2 일괄 명령 번호 (코어 명령 번호와 겹치지 않게)
 	EXT_SEQ_BASE : UDINT := 16#7F000000; // 사고 대응 전부 열기 명령 번호
+	CMD_NAME : ARRAY[1..12] OF WSTRING(15) := ["일괄 닫기", "일괄 열기", "비상정지", "초기화", "랙 전체 닫기", "랙 전체 열기",
+		"충전 닫기", "충전 열기", "방전 닫기", "방전 열기", "랙 하나 닫기", "랙 하나 열기"]; // EMS BAT 명령 이름 (로그)
 END_VAR]]></Declaration>
     <Implementation>
       <ST><![CDATA[]]></ST>
@@ -133,10 +143,16 @@ END_VAR]]></Declaration>
 // 쓰기 칸이 하나라 한 스캔에 하나만 시도: 사고 대응 > EMS 1~10 > EMS 11·12 (그 스캔에 못 한 명령은 바쁜 것과 같음)
 // EMS 명령: 받으면 Accepted로 끝. 바쁘면 i_tCmdTimeout 동안 다시, 그 밖의 거절(쓰기 허가 없음·통신 불가·잘못된 번호)은 그 결과로 끝
 // 대응 중에도 EMS 닫기 명령을 거절하지 않음. 코어 순서(PCS 정지 확인)는 거치지 않음
+// EMS 명령이 끝나면 M_CmdEnd가 결과 글과 이벤트 로그를 한 번 남김 (사고 대응 요청은 FB_UpsSafetyLog가 남김)
 _bTried := FALSE;
+_fbLogCmdSent(i_stEntry := TC_EVENTS.PmsUps.BatCmdSent);	// 이벤트 로그 FB는 매 스캔 부름
+_fbLogCmdNotSent(i_stEntry := TC_EVENTS.PmsUps.BatCmdNotSent);
 
 // 새 EMS 명령 (처리 중인 명령은 버리고 새 명령으로)
 IF i_stCtlCmd.nSeq <> q_nCtlSeq AND i_stCtlCmd.nSeq <> 0 THEN
+	IF _bCtlReq THEN
+		M_CmdEnd(i_nType := _nCtlType, i_eResult := E_UpsResult.Busy, i_sReason := "새 명령이 와서 버림");
+	END_IF
 	q_nCtlSeq := i_stCtlCmd.nSeq;
 	_nCtlType := i_stCtlCmd.nType;
 	_tonCtlWait(IN := FALSE);
@@ -145,9 +161,13 @@ IF i_stCtlCmd.nSeq <> q_nCtlSeq AND i_stCtlCmd.nSeq <> 0 THEN
 		q_eCtlResult := E_UpsResult.None;
 	ELSE
 		q_eCtlResult := E_UpsResult.BadRequest;
+		M_CmdEnd(i_nType := _nCtlType, i_eResult := q_eCtlResult, i_sReason := "");
 	END_IF
 END_IF
 IF i_stRackCmd.nSeq <> q_nRackSeq AND i_stRackCmd.nSeq <> 0 THEN
+	IF _bRackReq THEN
+		M_CmdEnd(i_nType := SEL(_stRack.bClose, UINT#12, UINT#11), i_eResult := E_UpsResult.Busy, i_sReason := "새 명령이 와서 버림");
+	END_IF
 	q_nRackSeq := i_stRackCmd.nSeq;
 	_stRack := i_stRackCmd;
 	_tonRackWait(IN := FALSE);
@@ -210,6 +230,7 @@ IF _bCtlReq THEN
 	END_IF
 	IF NOT _bCtlReq THEN
 		_tonCtlWait(IN := FALSE);
+		M_CmdEnd(i_nType := _nCtlType, i_eResult := q_eCtlResult, i_sReason := "");
 	END_IF
 END_IF
 
@@ -235,6 +256,7 @@ IF _bRackReq THEN
 	END_IF
 	IF NOT _bRackReq THEN
 		_tonRackWait(IN := FALSE);
+		M_CmdEnd(i_nType := SEL(_stRack.bClose, UINT#12, UINT#11), i_eResult := q_eRackResult, i_sReason := "");
 	END_IF
 END_IF]]></ST>
       </Implementation>
@@ -546,6 +568,77 @@ IF NOT i_bEnable THEN
 	_bLaunch:=FALSE;
 	_bCycle:=FALSE;
 	_bDetailReq:=FALSE;
+END_IF]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="M_CmdEnd" Id="{b42e9a5a-4891-4e2c-b584-631e639356ec}">
+      <Declaration><![CDATA[METHOD PRIVATE M_CmdEnd		// EMS BAT 명령 하나의 끝 결과: 결과 글과 이벤트 로그 1번 (UPS 드라이버 M_CmdEnd와 같은 꼴)
+(* 보냄 = 쓰기 칸에 넣음. 그 뒤 Modbus 쓰기가 실패하면 코어 'BMS 쓰기 실패' 알람(_stBat.bWriteFail)이 남김.
+   일괄 닫기·열기(1·2)는 1단계를 넣은 때 보냄. 2단계는 1단계 응답이 정상이면 드라이버가 이어서 씀 *)
+VAR_INPUT
+	i_nType : UINT;				// EMS BAT 명령 번호 1~12
+	i_eResult : E_UpsResult;	// Accepted = 보냄, 그 밖 = 안 보냄
+	i_sReason : WSTRING(63);	// 안 보낸 이유. 빈 글이면 결과로 글을 만듦
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[_asArg[1] := STRING_TO_WSTRING(i_sName);
+_asArg[2] := TO_WSTRING(i_nType);
+IF i_nType >= 1 AND i_nType <= 12 THEN
+	_asArg[3] := CMD_NAME[i_nType];
+ELSE
+	_asArg[3] := "?";
+END_IF
+IF i_eResult = E_UpsResult.Accepted THEN
+	CASE i_nType OF
+		1:	_asArg[4] := "40013 = 1 → 40014·40015 = 1";
+		2:	_asArg[4] := "40014·40015 = 0 → 40013 = 0";
+		3:	_asArg[4] := "40012 = 1";
+		4:	_asArg[4] := "40031 = 1";
+		5:	_asArg[4] := "40013 = 1";
+		6:	_asArg[4] := "40013 = 0";
+		7:	_asArg[4] := "40014 = 1";
+		8:	_asArg[4] := "40014 = 0";
+		9:	_asArg[4] := "40015 = 1";
+		10:	_asArg[4] := "40015 = 0";
+		11, 12:	_asArg[4] := WCONCAT(WCONCAT("40001 랙 선택표, 랙 ", TO_WSTRING(_stRack.nRack)), " 바꿈");
+	ELSE
+		_asArg[4] := "";
+	END_CASE
+	q_sCmdResult := "BMS로 보냄";
+	_fbLogCmdSent.M_SendEvent(i_nArgs := 4, i_asArg := _asArg);
+	q_nCmdSentMsg := q_nCmdSentMsg + 1;
+ELSE
+	IF i_sReason <> "" THEN
+		_asArg[4] := i_sReason;
+	ELSE
+		CASE i_eResult OF
+			E_UpsResult.Disabled:
+				IF NOT i_bEnable THEN
+					_asArg[4] := "BMS 드라이버 꺼짐 (i_bEnable)";
+				ELSIF NOT GVL_PARAM.UPS_CONTROL_ENABLED THEN
+					_asArg[4] := "제어 꺼짐 (UPS_CONTROL_ENABLED)";
+				ELSE
+					_asArg[4] := "쓰기 허가 꺼짐";
+				END_IF
+			E_UpsResult.CommUnavailable:
+				_asArg[4] := "BMS 통신 불가";
+			E_UpsResult.Busy:
+				_asArg[4] := "쓰기 칸이 계속 바쁨 (시간 초과)";
+			E_UpsResult.BadRequest:
+				IF i_nType = 11 OR i_nType = 12 THEN
+					_asArg[4] := "랙 번호가 설치 랙 밖이거나 마지막 남은 랙 열기";
+				ELSE
+					_asArg[4] := "모르는 명령 번호";
+				END_IF
+			E_UpsResult.BadConfig:
+				_asArg[4] := "랙 수 설정 오류 (i_nRackCount)";
+		ELSE
+			_asArg[4] := WCONCAT("거절, 결과 ", TO_WSTRING(TO_INT(i_eResult)));
+		END_CASE
+	END_IF
+	q_sCmdResult := _asArg[4];
+	_fbLogCmdNotSent.M_SendEvent(i_nArgs := 4, i_asArg := _asArg);
+	q_nCmdNotSentMsg := q_nCmdNotSentMsg + 1;
 END_IF]]></ST>
       </Implementation>
     </Method>
