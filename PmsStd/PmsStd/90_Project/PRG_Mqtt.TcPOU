@@ -214,7 +214,7 @@ IF bCfgNew THEN
 	GVL_IF.g_nCfgSeq := GVL_IF.g_nCfgSeq + 1;
 END_IF
 
-(* 6. UPS 명령 (명세 WR-UPS-01): command/ups 레코드 → GVL_IF.g_astUpsCmd. 받은 레코드는 지움. UPS 드라이버(FB_SebangUps)가 실행·기록 (v2.89) *)
+(* 6. UPS 명령 (명세 WR-UPS-01): command/ups 레코드 → GVL_IF.g_astUpsCmd. 받은 레코드는 지움. UPS 드라이버(FB_SebangUps)가 실행·기록 *)
 FOR i := 0 TO GVL_PARAM.UPS_COUNT - 1 DO
 	IF g_astUpsCommand[i].CommandType <> 0 THEN
 		GVL_IF.g_nUpsCmdSeq := GVL_IF.g_nUpsCmdSeq + 1;	// 홀수 = 쓰는 중

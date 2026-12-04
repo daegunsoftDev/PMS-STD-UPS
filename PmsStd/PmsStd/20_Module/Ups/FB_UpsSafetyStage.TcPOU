@@ -2,19 +2,17 @@
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
   <POU Name="FB_UpsSafetyStage" Id="{5bd31c92-5c17-41dd-a2a8-87310af043e4}" SpecialFunc="None">
     <Declaration><![CDATA[(* LiB-UPS 사고·고장 단계 판정 (④보호 표시 / 장치: UPS·BAT).
-   기반 없음(신규). 동작시퀀스 7쪽(이솔루션) 단계표를 따른다.
+   동작시퀀스 7쪽(이솔루션) 단계표를 따른다. 명세 SQ-01, SQ-05, RED-02
    입력은 장비 상태: UPS는 ST_UpsState의 판정용 값(드라이버가 맵 알람 칸에서 뽑음), BMS는 Level 3. 보고 레코드는 보지 않는다 (R6)
-   변경: 기록(FB_UpsSafetyLog)용 출력 q_nLatched·q_bAckPulse·q_nAckCleared 추가 (명세 SQ-01). 판정은 그대로
-   변경: 대응(SQ-05)용 원인 q_nRespCause 추가 (명세 SQ-05, 세방 맵 Alarm Flag 비트별 동작). 단계 판정은 그대로
-         - b4: '기동 안 됨' 2비트(Fault1 b7 입력 상회전, b18 Pre Magnet Fail) 뺌
-         - b5: 출력 중고장 (출력 과전류 R/S/T도 v2.67부터 바로)
-         - b8: BBC 중고장 (배터리 과전류도 v2.67부터 바로)
+   출력: 단계 q_nStage·원인 q_nActiveCause (기록 FB_UpsSafetyLog용), 대응 원인 q_nRespCause (FB_UpsSafetyResponse용, 세방 맵 Alarm Flag 비트별)
+         - b4: '기동 안 됨' 2비트(Fault1 b7 입력 상회전, b18 Pre Magnet Fail)는 넣지 않음
+         - b5: 출력 중고장 (출력 과전류 R/S/T 포함, 바로)
+         - b8: BBC 중고장 (배터리 과전류 포함, 바로)
          - b13: MBS C/B Fail(Fault2 b14, I50 b7). 단계 없음, 대응만
-   변경: Fault(4~6단계)도 원인이 풀리면 바로 내림. 확인 전 유지(래치)와 i_bAck·q_bAckPending·q_nLatched·q_bAckPulse·q_nAckCleared 없앰
-         (명세 SQ-01 : 확인은 EMS가 하므로 PMS에 확인 신호가 오지 않아, 붙잡은 Fault가 재시작 전까지 안 풀렸음)
-   변경: i_bClear 추가: 이중화 대기 중에는 원인을 비움 (명세 RED-02 : 장비를 읽지 않으니 마지막 값이 옛 값. 넘겨받는 순간 옛 값으로 대응하지 않게)
-   변경: 출력 과전류 15분·배터리 과전류 10분 지연(i_tOutOcDelay·i_tBattOcDelay)을 없앰. UPS가 스스로 기다린 뒤 비트를 띄우므로 바로 대응 (명세 SQ-05)
-   부호·단위: 해당 없음. 명세: C:\gil\UPS\명세작업\UPS_명세서.md SQ-01, SQ-05
+   Warning(1~3단계)·Fault(4~6단계) 모두 원인이 풀리면 바로 내림 (붙잡지 않음). 확인은 EMS가 하고 PMS에는 확인 신호가 오지 않음 (SQ-01)
+   i_bClear: 이중화 대기 중에는 원인을 비움 (RED-02: 장비를 읽지 않아 마지막 값이 옛 값. 넘겨받는 순간 옛 값으로 대응하지 않게)
+   과전류 지연은 두지 않음: UPS가 스스로 기다린 뒤 비트를 띄우므로 바로 대응 (SQ-05)
+   부호·단위: 해당 없음
    차단·정지는 UPS(UMS)와 BMS가 스스로 한다. 이 FB는 판정과 표시만 하고 장비에 아무것도 쓰지 않는다. *)
 FUNCTION_BLOCK FB_UpsSafetyStage
 VAR_INPUT

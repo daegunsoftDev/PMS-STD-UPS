@@ -13,7 +13,7 @@ VAR_OUTPUT
 END_VAR
 VAR
 	_stEmpty : ST_UpsPublish_V1;
-	_bHaveLast : BOOL; // 한 번이라도 읽은 값이 있음. 통신에러 때 마지막 값을 그대로 보냄 (명세 v2.85)
+	_bHaveLast : BOOL; // 한 번이라도 읽은 값이 있음. 통신에러 때 마지막 값을 그대로 보냄
 	_awWarn : ARRAY[0..7] OF WORD; // 워드별 경고장 비트 (I44~I51)
 	_awFault : ARRAY[0..7] OF WORD; // 워드별 중고장 비트 (I44~I51)
 	_i : INT;
@@ -32,7 +32,7 @@ END_VAR]]></Declaration>
     <Implementation>
       <ST><![CDATA[q_bValid := i_stState.bValid;
 IF NOT q_bValid THEN
-	// 명세 v2.85: 통신에러면 마지막 값을 그대로 보내고 Status b0만 켬. 한 번도 못 읽었으면 나머지 칸 0
+	// 통신에러면 마지막 값을 그대로 보내고 Status b0만 켬. 한 번도 못 읽었으면 나머지 칸 0
 	IF NOT _bHaveLast THEN
 		q_stUps := _stEmpty;
 	END_IF

@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
-<POU Name="F_DecodeSebangUps" Id="{855fd95c-86f5-4cb2-8137-59cedb64a62b}"><Declaration><![CDATA[FUNCTION F_DecodeSebangUps : ST_UpsState
+<POU Name="F_DecodeSebangUps" Id="{855fd95c-86f5-4cb2-8137-59cedb64a62b}"><Declaration><![CDATA[FUNCTION F_DecodeSebangUps : ST_UpsState		// 세방 UPS 원시 레지스터(ST_UpsRaw) → 상태(ST_UpsState): 배율·단위, 운전 상태, 사고·고장 판정용 비트
 VAR_INPUT
 	i_stRaw : ST_UpsRaw;
 END_VAR

@@ -8,5 +8,8 @@ VAR_INPUT
 	i_bAll : BOOL;		// TRUE = 컨택터 전부 열기, FALSE = 충전 컨택터만 열기
 END_VAR]]></Declaration>
     </Method>
+    <Method Name="M_RequestEstop" Id="{ae3a4d3f-e7f9-4e35-b7df-1bd0bb6c3d4f}">
+      <Declaration><![CDATA[METHOD M_RequestEstop : BOOL		// BMS 비상정지 (ESD). TRUE = 받음. FALSE면 (바쁨·통신 끊김·쓰기 허가 없음) 다음 스캔에 다시]]></Declaration>
+    </Method>
   </Itf>
 </TcPlcObject>
