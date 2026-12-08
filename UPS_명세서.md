@@ -4,7 +4,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 판 | **v2.95** |
+| 판 | **v2.98** |
 | 대상 코드 | `C:\gil\UPS\UPSstd-P\PmsStd.sln` (이중화 P 폴더만 고침) |
 | 작성 | 에너지기술부 길범석 |
 
@@ -25,6 +25,7 @@
 | DV-02 | 확정 | BMS: 이솔루션, Modbus TCP, 맵 v1.3 (2026-10-23) |
 | DV-03 | 확정 | 랙 8개, 랙당 모듈 9개, 모듈당 셀 14개 (BAT 질의 Q5 답변) |
 | DV-04 | 확정 | **읽기 주기 (사용자 결정): UPS 1초, BMS 1초, 랙 상세 100 ms.** UPS는 1초마다 4개 요청(입력 2·설정 2)을 연달아 읽어 전체 값이 1초마다 갱신. BMS는 1초마다 시스템·랙 아날로그·랙 상태 3개를 연달아 읽고, 그 사이 100 ms마다 랙 상세 한 조각(125 레지스터)을 읽음 (8랙 한 바퀴 약 3.2초). 장비 쓰기는 읽기보다 먼저. |
+| DV-06 | 확정 | **현장 IP (사용자 지정, 192.168.10.x 대역, 마지막 자리):** 221 web1, 222 web2, 223 middleware1, 224 middleware2, 225 db1, 226 db2, 227 pms1, 228 pms2, 229 ups. PMS 두 대(227·228)가 이중화 P·S, UPS는 192.168.10.229. |
 
 ### DV-05 현장 설정값 — 잠정
 
@@ -44,6 +45,28 @@
 | BMS 시각 동기 | 주기 | 1시간 | `FB_EsolutionBms.i_tTimeSync` |
 | 이중화 | 사용·Net ID / EAP·접점 끊김 / 절체 지연 / 복귀 안정 / 넘겨받기 제한 / 쓰기 대기 / 시작 유예 | 끔 / 0.5 s·0.5 s / 0.5 s / 10 s / 3 s / 1 s / 3 s | `GVL_SITE.RED_SET` |
 | 장비 쓰기 관문 | `DEVICE_WRITE`, `UPS_CONTROL_ENABLED` | 커밋 값 꺼짐 (WR-GATE-01) | `GVL_SITE`, `GVL_PARAM` |
+
+## 1-1. 데이터 흐름 — 확정 (코어 지침 `PMS_STD.md` 구조를 UPS에 적용)
+
+이 구조는 코어 지침 `PMS_STD.md`가 정한 것이고, 명세는 이 틀에 UPS 현장 내용(맵·칸·동작)을 채워 넣습니다. 틀이 명세와 부딪히면 지침이 이깁니다. 장치 맵에서 회사 EMS까지 단계마다 하는 일이 하나씩 정해져 있습니다. 읽기와 명령은 방향만 반대이고 같은 단계를 지납니다. 장비를 바꿔도 MAIN과 MQTT 쪽은 고치지 않고 드라이버·보고 매핑만 바꿉니다.
+
+**읽기 (장치 → EMS)**
+
+| 단계 | 하는 일 | UPS | BMS |
+|---|---|---|---|
+| 1. 장치 맵 | 제조사 프로토콜 맵 (Modbus TCP 레지스터·비트) | 세방 맵 v3.2 (DV-01) | 이솔루션 맵 v1.3 (DV-02) |
+| 2. 드라이버 | 장비를 읽어 원시값을 상태로 풀기. 장비 하나당 FB 하나, 제조사별 폴더 (`20_Module/Driver`) | `FB_SebangUps` → `ST_UpsRaw` → `F_DecodeSebangUps` → `ST_UpsState` | `FB_EsolutionBms` → `ST_EsolutionRaw` → `ST_EsolutionState` |
+| 3. 보고 매핑 | 장치 상태를 EMS 인터페이스 칸에 맞춰 옮기기 (`20_Module/Report`). 보고 전용이고 제어는 이 값을 읽지 않음 (코어 R6) | `FB_RptSebangUps` → `ST_UpsPublish_V1` | `FB_RptEsolutionBat` → `ST_BatPublish_V1`·`ST_RackPublish_V1`·모듈 |
+| 4. 공통 인터페이스 | 회사 EMS 인터페이스 양식(`인터페이스\*.xlsx`)의 칸 구조. 장비가 달라도 EMS가 보는 모양은 같음 | `08.UPS.xlsx` (RD-UPS-01·02) | `03.BAT`·`04.Rack`·`10. Module` (RD-BAT-01~03) |
+| 5. 모으기 | MAIN 액션 `A_Report`가 장치 칸마다 받아 `GVL_IF.g_stReport`에 씀. 칸이 비면 건드리지 않음 | `abUpsMapped`·`astUps` | `abBatMapped`·`astBat`·`astRack`·`astModule` |
+| 6. MQTT 발행 | `PRG_Mqtt`가 복사해 발행 구조체에 담고 장치 번호(DeviceIndex, 1부터)를 채움. `FB_MqttPublish`가 1초마다 발행 (RD-MQTT-01) | `GVL_MQTT.g_stUpsPublish` → 토픽 `ups` | `g_stBatPublish` 등 → 토픽 `bat`·`rack`·`module` |
+| 7. 회사 EMS | 브로커로 받아 화면·판단에 씀 | | |
+
+**명령·설정 (EMS → 장치)**
+
+`command/ups`·`command/bat`·`config/*` (MQTT) → `FB_EmsCmdGate`·`PRG_Mqtt` (받아서 걸러 `GVL_IF`에 넣음) → MAIN이 드라이버 입력에 넣음 → 드라이버 (`FB_SebangUps`·`FB_EsolutionBms`)가 쓰기 대기열로 장비에 씀 (WR-GATE-01) → 장치. 장비에 쓰는 곳은 드라이버 한 곳입니다 (P-01·P-02). 자세한 규칙은 3·4절.
+
+**사고·고장 대응**은 같은 읽기 경로의 UPS·BMS 상태로 단계를 판정하고(`FB_UpsSafetyStage`), 대응 명령도 드라이버를 거쳐 나갑니다 (`FB_UpsSafetyResponse`, SQ-05). 기록은 `FB_EventLog`가 합니다.
 
 ## 2. 읽기 (PMS → EMS)
 
@@ -221,6 +244,7 @@ S = 랙 상태 영역 시작(랙 1 = I90, 랙마다 +9), D = 랙 상세 영역 �
 - **보내는 주소:** `dgspms/ups/{사이트}/{토픽}`, 받은 설정 되돌려 주기 `dgspms/ups/{사이트}/config/{장치}`, 이벤트 로그 `dgspms/ups/{사이트}/pms_log` (이벤트가 생길 때 1건씩).
 - **받는 주소:** `dgsems/ups/{사이트}/command/{장치}`, `dgsems/ups/{사이트}/config/{장치}`. 레코드의 DeviceIndex는 모든 토픽 **1부터**.
 - **형식:** 바이너리 (장치 헤더 40 B + 레코드, config는 헤더 64 B). JSON 아님.
+- **config/bat 레코드 (v2.96, 구글 시트 101.Config Project BAT_CONFIG):** DeviceId UDINT, SocMin·SocMax `REAL_FIELD`(값 REAL + is_available UDINT, COMMON_VALUE_TYPE). BMS 한 대 20 B (이전 REAL만 12 B였던 것을 회사 STD 형식으로 되돌림). is_available 0이면 하한 0 %·상한 100 %로 봄. echo는 적용값, is_available 1. PCS가 없는 현장이라 값은 검사·저장·echo만 합니다.
 - **발행 주기:** 모든 장치 토픽 **1초** (대기·충방전 구분 없음).
 - **보내는 토픽:** `ups`, `bat`, `rack`, `module`, `imd`, `fire_detector`, `temperature_sensor`, config echo. `pms` 토픽은 EMS가 쓰지 않습니다.
 - **브로커:** Cloud·Local·Azure 세 칸 중 쓰는 것만 (`GVL_SITE.MQTT_SET`, 지금 Local). 고른 브로커 접속이 30초 넘게 끊기면 이벤트 로그 알람 '브로커 끊김' (`GVL_PERSIST.g_stBrokerWatch`). **알람만** 띄우고 운전 모드는 바꾸지 않습니다. 접속 = 구독·발행 클라이언트가 둘 다 붙어 있음.
@@ -734,7 +758,7 @@ PMS 제어기 2대(수집장치, 3차년도 구입)를 **프라이머리·세컨
 | 항목 | 내용 |
 |---|---|
 | 시험 묶음 (TcUnit) | `tests\` 아래 ReadMapping(보고 매핑), Command(UPS·BAT 명령), ConfigRecover(설정 복구), Safety(사고·고장 단계·대응·기록), AuxDevice(보조 장비). 입력은 맵 원시값을 직접 넣어 결과 확인 |
-| 사고·고장 시뮬레이터 | `tests\sil\safety_stage_gui.py`: UPS(포트 2323)·BMS(1502) 가짜 장비. 단계별 고장 비트 넣기, PMS 명령을 받아 상태 바꾸기, 기대 동작과 비교, BMS 악화 자동(2 → 3 → 5단계, 7초씩) |
+| 사고·고장 시뮬레이터 | `tests\UPS Simulator\safety_stage_gui.py`: UPS(포트 2323)·BMS(1502) 가짜 장비. 단계별 고장 비트 넣기, PMS 명령을 받아 상태 바꾸기, 기대 동작과 비교, BMS 악화 자동(2 → 3 → 5단계, 7초씩) |
 | 시험 EMS 화면 | `tests\mqtt\ems_test` (http://127.0.0.1:8080): MQTT로 받은 ups·bat·rack·module 보기, EMS 방식 단계 계산, UPS 설정·UPS 명령·BAT 명령 보내기 |
 | 검증 | Claude: 정적 검사·사본 빌드·시험 빌드 (`명세작업\검증기준.md`). 사람: 로컬 런타임·시험 PLC 실행 |
 
