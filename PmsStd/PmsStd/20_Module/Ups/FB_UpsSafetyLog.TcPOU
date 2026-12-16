@@ -22,10 +22,10 @@ VAR_INPUT
 	i_nStage		: UINT;					// FB_UpsSafetyStage.q_nStage
 	i_nActiveCause	: UDINT;				// FB_UpsSafetyStage.q_nActiveCause
 	i_bUpsCommFault	: BOOL;					// FB_UpsSafetyStage.q_bUpsCommFault
-	i_wRespNeeded	: WORD;					// FB_UpsSafetyResponse.q_wNeeded (지금 필요한 동작, 비트 0~7)
+	i_wRespNeeded	: WORD;					// FB_UpsSafetyResponse.q_wNeeded (지금 필요한 동작, 비트 0~8)
 	i_wRespDone		: WORD;					// FB_UpsSafetyResponse.q_wDone
 	i_wRespFailed	: WORD;					// FB_UpsSafetyResponse.q_wFailed (10초 넘게 안 된 동작)
-	i_anRespTry		: ARRAY[0..7] OF UINT;	// FB_UpsSafetyResponse.q_anTry (동작별 보낸 횟수)
+	i_anRespTry		: ARRAY[0..8] OF UINT;	// FB_UpsSafetyResponse.q_anTry (동작별 보낸 횟수)
 	i_bBypassBlocked : BOOL;				// FB_UpsSafetyResponse.q_bBypassBlocked
 	i_tSettle		: TIME := T#15S;		// 켜진 뒤 기록하지 않는 시간
 END_VAR
@@ -50,7 +50,7 @@ VAR
 	_stEntry		: TcEventEntry;
 	_i				: INT;
 	_bActive		: BOOL;
-	_afbRespFail	: ARRAY[0..7] OF FB_LogAlarm;
+	_afbRespFail	: ARRAY[0..8] OF FB_LogAlarm;
 	_fbRespCmd		: FB_LogMsg;
 	_fbRespDone		: FB_LogMsg;
 	_fbBypassBlocked : FB_LogAlarm;
@@ -66,10 +66,11 @@ VAR CONSTANT
 		"SPD", "UPS 경고장", "BMS Minor", "BMS Major", "입력·정류부 중고장", "출력 중고장", "인버터 중고장",
 		"지락(RCD) 1단계", "배터리 컨버터 중고장", "지락(RCD) 2단계", "BMS Level 3", "화재", "ESD"];
 	(* 대응 동작 이름 = FB_UpsSafetyResponse 동작 번호 순서 (명세 SQ-05) *)
-	RESP_NAME		: ARRAY[0..7] OF WSTRING(39) := [
+	RESP_NAME		: ARRAY[0..8] OF WSTRING(39) := [
 		"충전 컨택터 열기(BMS 40014=0)", "BMS 컨택터 전부 열기(40013~15=0)", "바이패스 절체(H109)",
 		"BBC 정지(H107)", "정류부 정지(H103)", "인버터 정지(H105)",
-		"UPS 원격 비상정지(H126)", "BMS 비상정지(40012=1)"];
+		"UPS 원격 비상정지(H126)", "BMS 비상정지(40012=1)",
+		"충전·방전 컨택터 열기(40014·40015=0)"];
 END_VAR
 ]]></Declaration>
     <Implementation>
@@ -79,7 +80,7 @@ END_IF
 _tonSettle(IN := TRUE, PT := i_tSettle);
 q_bSettled := _tonSettle.Q;
 _wSent := 0;
-FOR _i := 0 TO 7 DO
+FOR _i := 0 TO 8 DO
 	IF i_anRespTry[_i] > 0 THEN
 		_wSent := _wSent OR SHL(WORD#1, _i);
 	END_IF
@@ -139,7 +140,7 @@ q_bUpsCommRaised := _fbUpsComm.q_bRaised;
 _fbRespCmd(i_stEntry := TC_EVENTS.PmsUps.RespCmd);
 _fbRespDone(i_stEntry := TC_EVENTS.PmsUps.RespDone);
 q_wRespFailRaised := 0;
-FOR _i := 0 TO 7 DO
+FOR _i := 0 TO 8 DO
 	_wBit := SHL(WORD#1, _i);
 	IF (_wSent AND _wBit) <> 0 AND (_wSentLast AND _wBit) = 0 THEN
 		_asArg[1] := TO_WSTRING(i_nUps);

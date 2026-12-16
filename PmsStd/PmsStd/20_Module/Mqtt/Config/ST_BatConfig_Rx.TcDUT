@@ -4,10 +4,11 @@
     <Declaration><![CDATA[{attribute 'pack_mode' := '1'}
 TYPE ST_BatConfig_Rx :
 STRUCT
-	DeviceId : UDINT;
-	SocMin : REAL;
-	SocMax : REAL;
+	DeviceId	:	UDINT;
+	SocMin		:	ST_CommonConfig_REAL;	// %
+	SocMax		:	ST_CommonConfig_REAL;	// %
 END_STRUCT
-END_TYPE]]></Declaration>
+END_TYPE
+]]></Declaration>
   </DUT>
 </TcPlcObject>

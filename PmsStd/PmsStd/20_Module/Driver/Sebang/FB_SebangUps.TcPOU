@@ -22,7 +22,7 @@
          명령마다 끝 결과를 이벤트 로그에 1번: 보냄 CmdSent, 101·102 CmdMode, 안 보냄 CmdNotSent + 이유
    설정 쓰기 (CF-UPS-01~03): EMS config/ups → H50~H61·H7·H10·H62~H64 (보관값 칸 0~16), H65는 받을 때 한 번만 씀.
          받은 값은 보관값(i_pDesired^, PERSISTENT)에 남기고 i_tCfgRecheck마다 UPS 값과 비교:
-         PMS가 쓰다 실패한 칸은 다시 쓰고, UPS 쪽(현장 HMI 등)에서 바뀐 값은 받아들임.
+         다른 칸은 보관값을 다시 씀 (v2.102 사용자 결정: UPS HMI 변경·UPS 재기동 기본값·PMS 재시작 뒤 모두. 받아들이지 않음).
          끝나면 CfgApplied, 못 쓰면 CfgNotApplied + 이유 (복구 중 실패는 처음 한 번만 기록, 횟수 제한 없이 다시 씀)
    온도보상 복구 (CF-UPS-03): 켜 둬야 하는데 꺼져 있으면 i_tTempRecheck마다 H120. 비상정지 중에는 쉼
    현장에서 볼 값:
@@ -68,7 +68,6 @@ VAR_OUTPUT
 	q_sCfgNotApplied : WSTRING(63);			// 못 쓴 이유 (마지막 값 유지)
 	q_nCfgWriteCount : UDINT;				// 설정 주소를 써서 확인한 수 누계
 	q_nCfgRecoverCount : UDINT;				// 그중 복구로 다시 쓴 수
-	q_nCfgAdoptCount : UDINT;				// UPS 쪽에서 바뀐 값을 보관값으로 받아들인 칸 수 누계
 	q_nTempRestoreCount : UDINT;			// 온도보상 자동 복구로 H120을 보낸 수
 END_VAR
 VAR CONSTANT
@@ -136,7 +135,7 @@ VAR
 	_tonCfgTimeout : TON;					// 한 칸 쓰기·되읽기 제한 (i_tCfgTimeout)
 	_tonCfgRecheck : TON;					// 보관값과 비교 주기 (i_tCfgRecheck)
 	_bCfgRecover : BOOL;					// 지금 쓰기가 복구인지 (EMS 수신이 아니라)
-	_nCfgFail : UINT;						// 잇달아 실패한 수 (>0이면 다음 비교 때 다시 씀)
+	_nCfgFail : UINT;						// 잇달아 실패한 수 (복구 중 실패 기록을 처음 한 번만 남기는 데 씀)
 	_nCfgWritten : UINT;					// 이번 적용에서 쓴 주소 수
 	_bCfgWriteDone : BOOL;					// 설정 한 칸 쓰기 응답이 옴
 	_bCfgWriteOk : BOOL;					// 그 응답이 성공
@@ -375,29 +374,19 @@ CASE _nCfgStep OF
 				_abCfgUse[_nCfgCheck] := i_pDesired^.abUse[_nCfgCheck];
 				_awCfgTarget[_nCfgCheck] := i_pDesired^.awValue[_nCfgCheck];
 			END_FOR
-			_abCfgUse[ITEM_ONCE] := FALSE;	// H65는 UPS가 다시 계산하는 값: 복구·받아들이기 안 함
+			_abCfgUse[ITEM_ONCE] := FALSE;	// H65는 UPS가 다시 계산하는 값: 복구 안 함
 			_bCfgRecover := FALSE;
-			IF _nCfgFail > 0 THEN
-				// PMS가 쓰다가 실패한 뒤: 보관값과 다른 칸을 다시 씀 (CF-UPS-03)
-				FOR _nCfgCheck := 0 TO ITEM_ONCE - 1 DO
-					IF _abCfgUse[_nCfgCheck] AND q_stRaw.awParam[ITEM_ADDR[_nCfgCheck]] <> _awCfgTarget[_nCfgCheck] THEN
-						_bCfgRecover := TRUE;
-					END_IF
-				END_FOR
-				IF NOT _bCfgRecover THEN
-					_nCfgFail := 0;	// 실패했던 칸이 이제 맞음 (UPS 반영이 늦었음). 다음 비교부터 UPS 쪽 변경을 받아들임
-					q_eCfgResult := E_UpsResult.Accepted;
-					q_nCfgErrorAddress := 0;
+			// CF-UPS-03 (v2.102 사용자 결정): 보관값과 다른 칸이 있으면 보관값을 다시 씀.
+			// UPS 쪽(현장 HMI 등)에서 바꾼 값, UPS 재기동으로 돌아간 기본값, PMS 재시작 뒤 달라진 값 모두 되돌림 (받아들이지 않음)
+			FOR _nCfgCheck := 0 TO ITEM_ONCE - 1 DO
+				IF _abCfgUse[_nCfgCheck] AND q_stRaw.awParam[ITEM_ADDR[_nCfgCheck]] <> _awCfgTarget[_nCfgCheck] THEN
+					_bCfgRecover := TRUE;
 				END_IF
-			ELSE
-				// UPS 쪽(현장 HMI 등)에서 바뀐 값은 받아들임: 보관값을 UPS 값으로, 되돌려 쓰지 않음
-				FOR _nCfgCheck := 0 TO ITEM_ONCE - 1 DO
-					IF _abCfgUse[_nCfgCheck] AND q_stRaw.awParam[ITEM_ADDR[_nCfgCheck]] <> _awCfgTarget[_nCfgCheck] THEN
-						i_pDesired^.awValue[_nCfgCheck] := q_stRaw.awParam[ITEM_ADDR[_nCfgCheck]];
-						q_nCfgAdoptCount := q_nCfgAdoptCount + 1;
-						q_bDesiredChanged := TRUE;
-					END_IF
-				END_FOR
+			END_FOR
+			IF NOT _bCfgRecover AND _nCfgFail > 0 THEN
+				_nCfgFail := 0;	// 실패했던 칸이 이제 맞음 (UPS 반영이 늦었음)
+				q_eCfgResult := E_UpsResult.Accepted;
+				q_nCfgErrorAddress := 0;
 			END_IF
 			IF _bCfgRecover THEN
 				q_nCfgErrorAddress := 0;

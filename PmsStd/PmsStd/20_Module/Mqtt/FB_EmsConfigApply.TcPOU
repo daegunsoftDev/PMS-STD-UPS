@@ -6,8 +6,7 @@
    - is_available = 0인 값은 기본값으로 반영 (원래: 바꾸지 않고 기존 값 유지 → EMS가 한도를 풀 수 없었음)
        pcs 충전·방전 한도 0 → 그 방향 정격 (= 제한 없음). 두 방향 모두 0 → 그 PCS 유닛의 사용자 P 한도 끔 (bPEnable FALSE, 값은 ±정격)
        bat SOC 하한 0 → 0 %, 상한 0 → 100 % (감발 폭 fBand·재개 마진은 HMI 설정 그대로)
-   - UPS 현장의 config/bat 레코드는 103.Config BAT UPS_V1 형식 (SocMin·SocMax = REAL, is_available 없음. UPS_MQTT_INTERFACE.md).
-       그래서 bat 값은 받은 BMS(_abBatRx)만 계산에 넣고 항상 '있음'으로 봄. 아직 못 받은 BMS는 기본값(0 %·100 %)과 같아 결과에 영향 없음. pcs 쪽은 STD 그대로
+   - config/bat 레코드는 101.Config Project BAT_CONFIG 형식 (SocMin·SocMax = REAL_FIELD: 값 REAL + is_available UDINT, 레코드 20 B). 회사 STD와 같음
    - pcs: 충전·방전 전력 한도 (kW) → 사용자 한도 stPcsLimit (코어 11-26: 유닛 → PCS). 그 PCS에, 충전은 fPMin (−). PvMarginRate는 쓰지 않음 (사양 대기)
    - bat: SOC 최소·최대 (%) → SOC 정책 stSocLimit. 배터리 그룹 전체 한 세트라 받은 BMS 값(기본값 포함) 중 가장 엄격한 값 (하한 = 가장 큰 값, 상한 = 가장 작은 값)
    - 범위 검사를 먼저 하고 통과한 값만 씀 (SOC는 FB_SocLimit.M_CheckSet과 같은 F_SocLimitSetErr). 버리면 q_bRejected (이벤트 로그 '잘못된 설정 값')
@@ -43,8 +42,6 @@ VAR
 	_anBatSeq		: ARRAY[1..GVL_PARAM.BMS_COUNT] OF UDINT;
 	_astBat			: ARRAY[1..GVL_PARAM.BMS_COUNT] OF ST_BatConfig_Rx;	// BMS마다 받아 둔 레코드 (가장 엄격한 SOC 계산)
 	_astBatBefore	: ARRAY[1..GVL_PARAM.BMS_COUNT] OF ST_BatConfig_Rx;
-	_abBatRx		: ARRAY[1..GVL_PARAM.BMS_COUNT] OF BOOL;	// [UPS] 그 BMS 레코드를 한 번이라도 받아 둠 (REAL 형식이라 빈 칸을 is_available로 못 가림)
-	_abBatRxBefore	: ARRAY[1..GVL_PARAM.BMS_COUNT] OF BOOL;
 	_stPcs			: ST_PcsLimitSet;
 	_stSoc			: ST_SocLimitSet;
 	_sErr			: WSTRING(63);
@@ -119,22 +116,21 @@ END_IF
 
 (* BMS: SOC 최소·최대 → SOC 정책 (가장 엄격한 값). 값마다 숫자·0~100 먼저, 합친 설정은 F_SocLimitSetErr *)
 _astBatBefore := _astBat;
-_abBatRxBefore := _abBatRx;
 bNewBat := FALSE;
 FOR b := 1 TO GVL_PARAM.BMS_COUNT DO
 	IF i_stCfg.anBatSeq[b] <> _anBatSeq[b] THEN
 		_anBatSeq[b] := i_stCfg.anBatSeq[b];
 		bBad := FALSE;
-		// [UPS] SocMin·SocMax는 REAL (is_available 없음) → 둘 다 항상 검사
-		bBad := NOT (F_RealOk(i_stCfg.astBat[b].SocMin) AND_THEN (i_stCfg.astBat[b].SocMin >= 0.0 AND i_stCfg.astBat[b].SocMin <= 100.0));
-		IF NOT bBad THEN
-			bBad := NOT (F_RealOk(i_stCfg.astBat[b].SocMax) AND_THEN (i_stCfg.astBat[b].SocMax >= 0.0 AND i_stCfg.astBat[b].SocMax <= 100.0));
+		IF i_stCfg.astBat[b].SocMin.is_available <> 0 THEN
+			bBad := NOT (F_RealOk(i_stCfg.astBat[b].SocMin.value) AND_THEN (i_stCfg.astBat[b].SocMin.value >= 0.0 AND i_stCfg.astBat[b].SocMin.value <= 100.0));
+		END_IF
+		IF i_stCfg.astBat[b].SocMax.is_available <> 0 AND NOT bBad THEN
+			bBad := NOT (F_RealOk(i_stCfg.astBat[b].SocMax.value) AND_THEN (i_stCfg.astBat[b].SocMax.value >= 0.0 AND i_stCfg.astBat[b].SocMax.value <= 100.0));
 		END_IF
 		IF bBad THEN
 			M_Reject(F_TxtNum("EMS config bat SOC 숫자·범위(0~100) 아님: BMS ", b));
 		ELSE
 			_astBat[b] := i_stCfg.astBat[b];
-			_abBatRx[b] := TRUE;
 			bNewBat := TRUE;
 		END_IF
 	END_IF
@@ -145,11 +141,11 @@ IF bNewBat THEN
 	fMin := SOC_MIN_DEFAULT;
 	fMax := SOC_MAX_DEFAULT;
 	FOR b := 1 TO GVL_PARAM.BMS_COUNT DO
-		IF _abBatRx[b] AND_THEN _astBat[b].SocMin > fMin THEN		// [UPS] 받은 BMS만 (원래 SocMin.is_available <> 0 AND_THEN SocMin.value > fMin)
-			fMin := _astBat[b].SocMin;
+		IF _astBat[b].SocMin.is_available <> 0 AND_THEN _astBat[b].SocMin.value > fMin THEN
+			fMin := _astBat[b].SocMin.value;
 		END_IF
-		IF _abBatRx[b] AND_THEN _astBat[b].SocMax < fMax THEN
-			fMax := _astBat[b].SocMax;
+		IF _astBat[b].SocMax.is_available <> 0 AND_THEN _astBat[b].SocMax.value < fMax THEN
+			fMax := _astBat[b].SocMax.value;
 		END_IF
 	END_FOR
 	_stSoc := iq_stSocLimit;
@@ -158,7 +154,6 @@ IF bNewBat THEN
 	_sErr := F_SocLimitSetErr(_stSoc);
 	IF _sErr <> "" THEN
 		_astBat := _astBatBefore;		// 이번에 받은 BMS 값은 버림 (다음 계산에 쓰지 않음)
-		_abBatRx := _abBatRxBefore;
 		M_Reject(WCONCAT("EMS config bat: ", _sErr));
 	ELSIF MEMCMP(ADR(_stSoc), ADR(iq_stSocLimit), SIZEOF(_stSoc)) <> 0 THEN
 		iq_stSocLimit := _stSoc;
@@ -237,8 +232,10 @@ END_VAR]]></Declaration>
 END_FOR
 FOR b := 1 TO GVL_PARAM.BMS_COUNT DO
 	q_stEcho.astBat[b - 1].DeviceId					:= UINT_TO_UDINT(b);	// 번호 1부터
-	q_stEcho.astBat[b - 1].SocMin					:= iq_stSocLimit.fSocMin;	// [UPS] REAL 형식 (원래 SocMin.value + is_available 1)
-	q_stEcho.astBat[b - 1].SocMax					:= iq_stSocLimit.fSocMax;
+	q_stEcho.astBat[b - 1].SocMin.value				:= iq_stSocLimit.fSocMin;
+	q_stEcho.astBat[b - 1].SocMin.is_available		:= 1;
+	q_stEcho.astBat[b - 1].SocMax.value				:= iq_stSocLimit.fSocMax;
+	q_stEcho.astBat[b - 1].SocMax.is_available		:= 1;
 END_FOR]]></ST>
       </Implementation>
     </Method>

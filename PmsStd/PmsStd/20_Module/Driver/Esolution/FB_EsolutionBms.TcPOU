@@ -111,7 +111,7 @@ VAR
 	_bTimeSyncDue : BOOL := TRUE; // 통신이 붙으면 먼저 한 번
 	_awPendingValues : ARRAY[0..2] OF WORD; // FC16 칸별 값 (보통은 셋 다 같은 값, 시각 동기만 다름)
 	// 쓰기 일 (A_Commands)
-	_nExtReq : UINT; // 사고 대응 요청: 0 없음, 1 충전 컨택터 열기, 2 전부 열기 (M_RequestOpen), 3 비상정지 40012 (M_RequestEstop)
+	_nExtReq : UINT; // 사고 대응 요청: 0 없음, 1 충전 컨택터 열기, 2 전부 열기 (M_RequestOpen), 3 비상정지 40012 (M_RequestEstop), 4 충전·방전 컨택터 열기 (M_RequestOpenDc)
 	_nExtCount : UDINT; // 대응 전부 열기 명령 번호 세기
 	_bCtlReq : BOOL; // EMS 1~10 명령을 쓰기 칸에 넣으려는 중
 	_nCtlType : UINT;
@@ -185,6 +185,9 @@ IF _nExtReq <> 0 THEN
 		_stCmdWork.eCmd := E_BatCmd.Open;	// 40014·40015 = 0 → 응답 정상 → 40013 = 0
 		_stCmdWork.nSeq := EXT_SEQ_BASE + (_nExtCount AND 16#00FFFFFF);
 		_bOk := M_SetStateCmd(i_stCmd := _stCmdWork);
+	ELSIF _nExtReq = 4 THEN
+		M_CancelSeq();	// 남은 일괄 닫기·열기 단계는 취소 (M_SetControl과 같음)
+		_bOk := M_QueueWrite(i_nAddress := INT_TO_WORD(TO_INT(E_EsolutionControl.ChargeContactor)), i_wValue := 0, i_nQuantity := 2);	// 40014·40015 = 0 (FC16 한 번, 40013은 건드리지 않음)
 	ELSE
 		_bOk := M_SetControl(i_eControl := E_EsolutionControl.ChargeContactor, i_bOn := FALSE);	// 40014 = 0
 	END_IF
@@ -712,6 +715,26 @@ ELSE
 END_IF
 q_eRequestResult := E_UpsResult.Accepted;
 M_RequestOpen := TRUE;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="M_RequestOpenDc" Id="{19e6bea7-e325-4e6e-8179-67c7aef2b654}">
+      <Declaration><![CDATA[METHOD M_RequestOpenDc : BOOL		// 사고 대응(SQ-05, BMS Major)이 부름. 충전·방전 컨택터만 열기 (40014·40015 = 0, 40013은 그대로). TRUE = 받음 (다음 M_Cycle에 쓰기 칸에 넣음). FALSE면 대응이 다음 스캔에 다시]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[q_eRequestResult := E_UpsResult.Disabled;
+IF NOT GVL_PARAM.UPS_CONTROL_ENABLED OR NOT i_bWritePermit OR NOT i_bEnable THEN
+	RETURN;
+END_IF
+q_eRequestResult := E_UpsResult.CommUnavailable;
+IF NOT q_stState.bValid THEN
+	RETURN;
+END_IF
+q_eRequestResult := E_UpsResult.Busy;
+IF _nExtReq <> 0 THEN
+	RETURN;
+END_IF
+_nExtReq := 4;
+q_eRequestResult := E_UpsResult.Accepted;
+M_RequestOpenDc := TRUE;]]></ST>
       </Implementation>
     </Method>
     <Method Name="M_RequestEstop" Id="{5b055e2c-620f-4edd-b1b1-bdbe604af334}">
