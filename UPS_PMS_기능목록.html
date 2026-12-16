@@ -52,12 +52,13 @@ details.code ul{margin-top:6px}
 <body>
 <main id="top">
 <h1>LiB-UPS PMS 기능 목록</h1>
-<p class="sub">대건소프트 · 2026-12-04 · 명세 v2.95 기준 · 제어기 Beckhoff (이중화 2대)</p>
+<p class="sub">대건소프트 · 2026-12-16 · 명세 v2.107 기준 · 제어기 Beckhoff (이중화 2대)</p>
 
 <div class="box">
 PMS는 UPS·배터리(BMS)·안전 센서를 읽어 1초마다 EMS로 보내고, EMS의 명령과 설정을 UPS·BMS에 전달하며, 사고·고장 단계를 판정해 UPS·BMS에 직접 대응 명령을 보냅니다. <b>사고·고장 대응은 PMS 몫</b>이라 PMS가 판단하고, <b>EMS를 통한 제어는 사용자 몫</b>이라 PMS는 UPS 상태를 따지지 않고 그대로 보냅니다. 둘이 겹치면 대응이 먼저 나갑니다.
+<br>모든 인터페이스(MQTT 레코드·명령·설정)와 이벤트 맵은 <b>구글 드라이브 대건 인터페이스 폴더</b>를 기준으로 합니다 (<a href="https://drive.google.com/drive/folders/157yO4H6_uDlge99rGfKBFkTAQA8aBiaa?usp=drive_link">폴더</a>, 명세 v2.107).
 </div>
-<p class="sub">각 장은 기능(무엇을 하나) → 동작 흐름(어떤 순서로 처리하나) 순서입니다. 장 끝의 "코드 위치"를 펼치면 해당 PLC 파일이 나옵니다 (경로는 <code>PmsStd/PmsStd/</code> 아래).</p>
+<p class="sub">각 장은 기능(무엇을 하나) → 동작 흐름(어떤 순서로 처리하나) 순서입니다. 장 끝의 "코드 위치"를 펼치면 해당 PLC 파일이 나옵니다 (경로는 <code>code/UPS-P/PmsStd/PmsStd/</code> 아래).</p>
 
 <nav class="toc">
 <b>목차</b>
@@ -82,7 +83,7 @@ PMS는 UPS·배터리(BMS)·안전 센서를 읽어 1초마다 EMS로 보내고,
 <div class="wrap"><table>
 <tr><th>장비</th><th>제조사·모델</th><th>통신</th><th>읽기 주기</th><th>PMS가 하는 것</th></tr>
 <tr><td>UPS</td><td>세방전기</td><td>Modbus TCP</td><td>1 s (전체 값)</td><td>상태·경보 읽기, 설정·명령 쓰기</td></tr>
-<tr><td>BMS (배터리)</td><td>이솔루션</td><td>Modbus TCP</td><td>1 s (시스템·랙 8개 상태)<br>랙 상세 100 ms마다 한 조각 (8랙 약 3.2 s)</td><td>8랙 읽기, 컨택터 명령·시각 동기</td></tr>
+<tr><td>BMS (배터리)</td><td>이솔루션</td><td>Modbus TCP</td><td>1 s (시스템·랙 8개 상태)<br>랙 상세 100 ms마다 한 조각 (8랙 약 3.2 s)</td><td>8랙 읽기, 컨택터·비상정지·초기화 명령, 시각 동기</td></tr>
 <tr><td>절연감시 IMD</td><td>LS IMD1000</td><td>RS-485 → TCP 게이트웨이</td><td>1 s</td><td>절연저항·경보 읽기</td></tr>
 <tr><td>온습도계</td><td>ITGuard IE-SX</td><td>Modbus TCP</td><td>1 s</td><td>배터리실 온·습도</td></tr>
 <tr><td>연기감지기</td><td>가스디엔에이 TS-60</td><td>접점 → EtherCAT DI</td><td>매 스캔</td><td>연기 알람</td></tr>
@@ -116,7 +117,7 @@ PMS는 UPS·배터리(BMS)·안전 센서를 읽어 1초마다 EMS로 보내고,
 <h2 id="s1">1. 배터리 (BMS)</h2>
 <h3>1-1. 읽기</h3>
 <ul>
-<li><b>시스템 값</b>: SOC·전압·전류·온도, 충전·방전 컨택터 상태, 랙 컨택터 상태</li>
+<li><b>시스템 값</b>: SOC·전압·전류·온도, 충전·방전 컨택터 상태, 랙 컨택터 상태, BMS 충전·방전 허용 전력·전류 (30022~30025, 보고만 하고 제어에는 쓰지 않음, v2.106)</li>
 <li><b>랙 8개 상태</b>: 랙마다 SOC·SOH·전압·전류, 셀 전압·모듈 온도 평균·최대·최소와 위치, 경보</li>
 <li>통신이 끊기면 <code>bat</code>·<code>rack</code>·<code>module</code> 보고는 Status 통신에러 비트만 켜고 나머지 칸은 마지막으로 읽은 값을 보냅니다. 한 번도 못 읽었으면 Status = 1, 나머지 0입니다.</li>
 <li>랙 상세 (System Lock 1·2, Self Test 1·2, 모듈 전압): 100 ms마다 한 조각씩 랙을 돌아가며 읽어, 8랙 전체가 약 3.2초마다 새로 들어옵니다.</li>
@@ -211,8 +212,8 @@ PMS는 UPS·배터리(BMS)·안전 센서를 읽어 1초마다 EMS로 보내고,
 <pre class="flow">EMS 설정 ─▶ 범위 검사 ─▶ UPS 레지스터에 씀 (운전 모드 상관없이) ─▶ 되읽어 확인 ─▶ 보관값으로 저장
                                                                           │
       1초마다 UPS 값과 비교 ◀────────────────────────────────────────────┘
-        · UPS 쪽(현장 화면 등)에서 바뀐 값 → 그 값을 새 보관값으로 받아들임 (되돌려 쓰지 않음)
-        · PMS가 쓰다가 실패한 값 → 비교 때마다 다시 씀 (횟수 제한·알람 없음, 처음 실패만 로그)</pre>
+        · 보관값과 다른 값 (UPS 화면 변경·UPS 재기동 기본값·PMS 재시작 뒤) → 보관값을 다시 씀 (v2.102)
+        · 다시 쓰다 실패 → 비교 때마다 계속 다시 씀 (횟수 제한·알람 없음, 처음 실패만 로그)</pre>
 <div class="wrap"><table>
 <tr><th>설정</th><th>UPS 레지스터</th><th>쓰는 값</th></tr>
 <tr><td>부동 충전 전압 / 충전 전류</td><td>H7 / H10</td><td>× 10 (0.1 V / 0.1 A)</td></tr>
@@ -290,7 +291,7 @@ PMS는 UPS·배터리(BMS)·안전 센서를 읽어 1초마다 EMS로 보내고,
 <tr><td><code>fire_detector</code></td><td>연기감지기 2개 알람·통신 이상 (토픽 틀만 있고 값 연결 전, 5-3)</td></tr>
 <tr><td><code>temperature_sensor</code></td><td>배터리실 온·습도 (토픽 틀만 있고 값 연결 전, 5-3)</td></tr>
 <tr><td><code>config/ups</code></td><td>UPS 실제 설정값 (2-3)</td></tr>
-<tr><td><code>config/bat</code>, <code>config/protection</code></td><td>SOC 하한·상한 (기본 5·95 %), 보호 설정 (받은 값)</td></tr>
+<tr><td><code>config/bat</code>, <code>config/protection</code></td><td>SOC 하한·상한 (기본 5·95 %, SocMin·SocMax = 값 + is_available, 레코드 20 B), 보호 설정 (받은 값)</td></tr>
 </table></div>
 <h3>3-3. 받는 것 (EMS → PMS)</h3>
 <div class="wrap"><table>
@@ -328,7 +329,7 @@ PMS는 UPS·배터리(BMS)·안전 센서를 읽어 1초마다 EMS로 보내고,
 <tr class="w"><td class="c">2</td><td>Warning</td><td>BMS Minor (I51 b10)</td><td>Warning1 b29</td></tr>
 <tr class="w"><td class="c">3</td><td>Warning</td><td>BMS Major (I51 b11), 입력·정류부 (I44·I45), 출력 (I47), 인버터 (I48) 중고장, RCD 1단계 (I51 b12)</td><td>Fault2 b15, Fault1 b0~b21, Fault2 b0~b12, Fault2 b16</td></tr>
 <tr class="f"><td class="c">4</td><td>Fault</td><td>배터리 컨버터(BBC) 중고장 (I46), RCD 2단계 (I51 b13)</td><td>Fault1 b22~b29, Fault2 b17</td></tr>
-<tr class="f"><td class="c">5</td><td>Fault</td><td>BMS Level 3 (어느 랙이든 System Lock), 화재 (I51 b14)</td><td>BAT Status b9, Fault2 b18</td></tr>
+<tr class="f"><td class="c">5</td><td>Fault</td><td>BMS Level 3 (어느 랙이든 System Lock. System Lock = Level 3이 맞는지 세방 답변 대기, 미결 O-22), 화재 (I51 b14)</td><td>BAT Status b9, Fault2 b18</td></tr>
 <tr class="f"><td class="c">6</td><td>Fault</td><td>ESD (I50 b0)</td><td>Fault2 b13</td></tr>
 </table></div>
 <ul>
@@ -341,13 +342,14 @@ PMS는 UPS·배터리(BMS)·안전 센서를 읽어 1초마다 EMS로 보내고,
 <div class="wrap"><table>
 <tr><th>원인</th><th>단계</th><th>PMS가 보내는 것</th></tr>
 <tr><td>BMS Minor</td><td class="c">2</td><td>충전 컨택터 열기 (BMS 40014 = 0)</td></tr>
-<tr><td>BMS Major, RCD 1·2</td><td class="c">3·4</td><td>BBC 정지 (H107)</td></tr>
+<tr><td>BMS Major</td><td class="c">3</td><td>BBC 정지 (H107) → BBC 정지가 된 뒤 BMS 충전·방전 컨택터 열기 (40014·40015 = 0, 랙 전체 40013은 열지 않음, v2.100)</td></tr>
+<tr><td>RCD 1·2</td><td class="c">3·4</td><td>BBC 정지 (H107)</td></tr>
 <tr><td>입력·정류부 중고장</td><td class="c">3</td><td>정류부 정지 (H103) + 충전 컨택터 열기. 입력 상회전·Pre Magnet Fail은 명령 없음 (맵: 기동 안 됨)</td></tr>
 <tr><td>출력·인버터 중고장, MBS C/B Fail</td><td class="c">3</td><td>바이패스 절체 (H109) → 확인되면 인버터 정지 (H105)</td></tr>
 <tr><td>BBC 중고장</td><td class="c">4</td><td>BBC 정지 (H107)</td></tr>
 <tr><td>BMS Level 3</td><td class="c">5</td><td>바이패스 절체 → 확인되면 인버터 정지, BBC·정류부 정지, BMS 컨택터 전부 열기</td></tr>
 <tr><td>화재</td><td class="c">5</td><td>인버터·BBC·정류부 정지를 연달아, BMS 컨택터 전부 열기. 바이패스 절체 안 함</td></tr>
-<tr><td>ESD</td><td class="c">6</td><td>UPS 원격 비상정지(H126) + BMS 비상정지(40012 = 1) 두 명령만. 다른 원인의 동작은 하지 않음</td></tr>
+<tr><td>ESD</td><td class="c">6</td><td>BMS 비상정지(40012 = 1) 하나만. UPS에는 보내지 않음 (UPS가 스스로 ESD 처리, 세방 회신, v2.99). 다른 원인의 동작은 하지 않음</td></tr>
 <tr><td>바이패스 이상</td><td class="c">—</td><td>바이패스 절체를 보내지 않고 인버터 유지 (알람). 바이패스가 정상이 되면 절체</td></tr>
 </table></div>
 <ul>
@@ -358,8 +360,8 @@ PMS는 UPS·배터리(BMS)·안전 센서를 읽어 1초마다 EMS로 보내고,
 <li><b>대응이 먼저 나감</b>: UPS·BMS 드라이버의 쓰기 차례에서 대응이 EMS 명령보다 먼저 나갑니다 (대응은 두 드라이버를 바로 부름). 대응 중이라고 EMS 명령·설정을 기다리게 하거나 BMS 닫기를 거절하지는 않습니다. EMS가 대응과 반대 명령을 보내면 그대로 나가고, 대응은 된 동작을 원인이 다시 생길 때까지 반복하지 않습니다.</li>
 <li><b>복귀는 운영자</b>가 합니다 (다시 켜기, 열린 컨택터 닫기).</li>
 <li>바이패스 회로까지 끊는 완전 차단은 UPS 비상정지 접점(하드웨어)으로 합니다.</li>
-<li><b>비상정지 (ESD)</b>: ESD가 뜨면 UPS에 원격 비상정지(H126), BMS에 비상정지(40012 = 1)를 각각 보냅니다. 이미 비상정지 상태여도 한 번은 보내고, UPS Emergency Stop(I50 b0)·BMS System Lock이 확인될 때까지 2초마다 다시 보냅니다 (10초 넘으면 오류 알람). 해제는 운영자가 합니다.</li>
-<li><b>원격 비상정지 (H126)를 PMS 센서 사고에서</b>: 화재·감전·수해/침수처럼 PMS 센서로 아는 사고에서 보낼 조건은 아직 없습니다 (미결 O-21).</li>
+<li><b>비상정지 (ESD)</b>: ESD가 뜨면 BMS에 비상정지(40012 = 1)만 보냅니다. UPS는 ESD를 스스로 처리하므로 PMS는 I50 b0로 6단계를 보고·기록만 하고 UPS에는 명령하지 않습니다 (세방 회신, v2.99). 이미 비상정지 상태여도 한 번은 보내고, BMS System Lock이 확인될 때까지 2초마다 다시 보냅니다 (10초 넘으면 오류 알람). 해제는 운영자가 합니다.</li>
+<li><b>원격 비상정지 (H126)</b>: 사고·고장 대응(ESD 포함)에서는 보내지 않고 EMS 명령 27로만 씁니다. 화재·감전·수해/침수처럼 PMS 센서로 아는 사고에서 보낼 조건은 아직 없습니다 (미결 O-21).</li>
 </ul>
 <h3>4-3. 대응 명령을 보내는 방식</h3>
 <ol>
@@ -442,7 +444,7 @@ PMS는 UPS·배터리(BMS)·안전 센서를 읽어 1초마다 EMS로 보내고,
 <div class="wrap"><table>
 <tr><th>지금 배터리 상태로 충·방전을 막는 것</th><th>누가 판단</th><th>PMS 동작</th></tr>
 <tr><td>BMS Minor (충전 정지·방전 가능)</td><td>BMS</td><td>충전 컨택터 열기 (4-2, 2단계)</td></tr>
-<tr><td>BMS Major</td><td>BMS</td><td>BBC 정지 (3단계)</td></tr>
+<tr><td>BMS Major</td><td>BMS</td><td>BBC 정지 뒤 충전·방전 컨택터 열기 (3단계)</td></tr>
 <tr><td>BMS Level 3 (System Lock)</td><td>BMS</td><td>바이패스 절체 후 인버터·BBC·정류부 정지, BMS 컨택터 전부 열기 (5단계)</td></tr>
 <tr><td>배터리 종지전압 정지, 배터리 과전류</td><td>UPS (BBC 중고장 비트)</td><td>BBC 정지 (4단계)</td></tr>
 </table></div>
@@ -524,7 +526,7 @@ PMS는 UPS·배터리(BMS)·안전 센서를 읽어 1초마다 EMS로 보내고,
 <p>저장은 <b>주기 저장</b>과 <b>값이 바뀔 때 바로 저장</b>하는 두 가지가 기본입니다. 중요한 설정은 바뀌는 즉시 파일에 남기 때문에, 언제 전원이 꺼져도 마지막 설정으로 다시 시작합니다. 여기에 더해 제어기 내장 UPS가 정전을 알려 주면 그 순간 한 번 더 저장해, 마지막 주기 저장 이후의 짧은 틈까지 채웁니다.</p>
 <div class="wrap"><table>
 <tr><th>언제 저장하나</th><th>무엇이</th></tr>
-<tr><td><b>바뀌면 바로</b></td><td>UPS 설정 보관값, BMS 랙 선택, 이중화로 받은 설정</td></tr>
+<tr><td><b>바뀌면 바로</b></td><td>UPS 설정 보관값, BMS 랙 선택, 사고·고장 대응 켜짐, 이중화로 받은 설정</td></tr>
 <tr><td><b>바뀌면 1초 뒤</b></td><td>운영 설정 (연달아 바뀌면 모아서 한 번)</td></tr>
 <tr><td><b>60초마다</b></td><td>전체 (마지막 동작 시각 포함)</td></tr>
 <tr><td><b>정전 순간</b> (보완)</td><td>제어기 내장 UPS가 전원 장애를 알리면 한 번 더 전체 저장</td></tr>
@@ -539,7 +541,8 @@ PMS는 UPS·배터리(BMS)·안전 센서를 읽어 1초마다 EMS로 보내고,
 </table></div>
 <ul>
 <li>저장에 실패하면 알람을 띄웁니다.</li>
-<li>PMS가 다시 켜지면 Manual로 시작하지 않고, 저장된 UPS 설정 보관값으로 1초 맞추기를 이어 가 운전을 계속합니다.</li>
+<li>PMS가 다시 켜지면 사람 조작 없이 저장된 UPS 설정 보관값으로 1초 맞추기를 이어 가 운전을 계속합니다. 코어 운전 모드(자동·수동, 재시작 때 Manual)는 PCS에만 적용되고 UPS·BAT 명령과 사고 대응에는 상관없습니다.</li>
+<li>EMS 보고 운전 모드(101·102)는 저장하지 않습니다. 다시 켜지면 자동(1)으로 시작합니다.</li>
 </ul>
 <details class="code"><summary>코드 위치</summary><ul>
 <li>저장: <code>10_Core/02_Util/FB_PersistSave.TcPOU</code> · 저장 값: <code>90_Project/GVL_PERSIST.TcGVL</code> · 마지막 동작 시각: MAIN <code>fbAlive</code></li>
@@ -571,10 +574,10 @@ PMS는 UPS·배터리(BMS)·안전 센서를 읽어 1초마다 EMS로 보내고,
 <p><b>설정 동기화</b>: 동작 중인 제어기가 설정 값을 네트워크로 계속 보내고, 대기 중인 제어기는 달라진 값만 받아 맞춘 뒤 바로 저장합니다. 두 제어기 프로그램 버전이 다르면 받은 값을 쓰지 않습니다.</p>
 <div class="wrap"><table>
 <tr><th>맞추는 값</th><th>맞추지 않는 값 (이유)</th></tr>
-<tr><td>UPS 설정 보관값, 사고·고장 대응 켜짐, 운영 설정(알람 규칙, 브로커 감시 등), 사고 대응으로 이미 된 동작</td><td>BMS 랙 선택 (BMS의 실제 랙 상태를 보고 명령함), SOC 한계 등 EMS·화면 설정 (EMS·화면이 두 제어기에 각각 씀), UPS 온도보상 적용 충전전압 (한 번 쓰기만 함)</td></tr>
+<tr><td>UPS 설정 보관값, 사고·고장 대응 켜짐, 운영 설정(알람 규칙, 브로커 감시, 제어 모드 요청 등), 사고 대응으로 이미 된 동작</td><td>BMS 랙 선택 (BMS의 실제 랙 상태를 보고 명령함), SOC 한계 등 EMS·화면 설정 (EMS·화면이 두 제어기에 각각 씀), UPS 온도보상 적용 충전전압 (한 번 쓰기만 함)</td></tr>
 </table></div>
 <p><b>EAP로 넘어가는 값</b>: 하트비트 16 B, 설정 묶음 512 B (고정 크기). 이더넷 프레임 하나에 들어갑니다.</p>
-<p><b>장비 접속</b>: 두 제어기가 모두 장비에 접속해 읽고, 장비에 쓰는 것은 동작 중인 제어기만 합니다. 그래서 UPS·BMS가 같은 포트로 접속 2개를 동시에 받아야 합니다 (실 장비 확인 필요).</p>
+<p><b>장비 접속</b>: 두 제어기가 모두 장비에 접속해 읽고, 장비에 쓰는 것은 동작 중인 제어기만 합니다. UPS·BMS 모두 같은 포트로 접속 2개를 동시에 받습니다 (사용자 확인 2026-12-16, v2.101, 옛 미결 O-20).</p>
 <div class="wrap"><table>
 <tr><th></th><th>동작 중 (평소 Primary)</th><th>대기 중 (평소 Secondary)</th></tr>
 <tr><td>UPS·BMS·센서 읽기</td><td>함</td><td>함</td></tr>
@@ -591,7 +594,7 @@ PMS는 UPS·배터리(BMS)·안전 센서를 읽어 1초마다 EMS로 보내고,
 <p><b>넘겨받을 때</b>: 대기 쪽도 장비를 계속 읽고 있어 바로 이어서 제어합니다. 상대가 이미 끝낸 사고 대응 동작은 끝난 것으로 이어받아 같은 명령을 다시 보내지 않고, 동기화해 둔 설정으로 UPS 설정을 맞추고 BMS 시각도 맞춥니다.</p>
 <ul>
 <li><b>장비 쓰기 시작</b>: 동작 중이 된 뒤 1초가 지나야 쓰기 권한이 켜집니다.</li>
-<li><b>된 동작 이어받기</b>: 동작 중인 쪽이 된 동작 비트(충전 컨택터 열기, BMS 전부 열기, 바이패스 절체, BBC·정류부·인버터 정지)를 함께 보냅니다. 넘겨받은 쪽은 그 원인이 다시 잡히면 '됨'으로 두고 보내지 않습니다. 넘겨받은 뒤 3초 동안 원인이 안 잡히면 버리고, 어떤 경우든 30초 뒤 버립니다 (옛 기억이 새 고장을 막지 않도록).</li>
+<li><b>된 동작 이어받기</b>: 동작 중인 쪽이 된 동작 비트 9개(충전 컨택터 열기, BMS 전부 열기, 바이패스 절체, BBC·정류부·인버터 정지, UPS 원격 비상정지(v2.99부터 안 켜짐), BMS 비상정지, 충전·방전 컨택터 열기)를 함께 보냅니다 (v2.104). 충전·방전 컨택터 열기를 넘겨받으면 BBC 정지 확인을 기다리지 않습니다. 넘겨받은 쪽은 그 원인이 다시 잡히면 '됨'으로 두고 보내지 않습니다. 넘겨받은 뒤 3초 동안 원인이 안 잡히면 버리고, 어떤 경우든 30초 뒤 버립니다 (옛 기억이 새 고장을 막지 않도록).</li>
 <li><b>역할 못 정함</b>: 이중화를 쓰는데 10초 넘게 역할(Primary·Secondary)이 정해지지 않으면 설정 오류 알람을 띄웁니다. 그동안은 MQTT 접속도 장비 쓰기도 하지 않습니다.</li>
 </ul>
 
@@ -785,7 +788,7 @@ EMS ◀─⑥echo 1초─ MQTT 발행 ◀─⑤태스크 넘김─ 실제 값 �
 <tr><td class="c"><span class="fn fnw">3</span></td><td><code>g_astUpsConfig</code> → <code>GVL_IF.g_stUpsConfigRx</code></td><td><code>PRG_Mqtt</code>: <b>수신 횟수가 바뀌었을 때만</b> 복사 + <code>nRxCount</code>. 쓰는 동안 seq 홀수, 끝나면 짝수</td></tr>
 <tr><td class="c"><span class="fn fnw">4</span></td><td>GVL_IF → <code>MAIN.stUpsConfigReceived</code></td><td>MAIN이 매 스캔: seq가 짝수이고 복사 전후 seq가 같을 때만 복사 (반쯤 쓰인 값 막기)</td></tr>
 <tr><td class="c"><span class="fn fnw">5</span></td><td>→ 드라이버 <code>A_Config</code></td><td>MAIN이 드라이버 입력에 넣음: <code>i_nCfgRxCount</code> = <code>nRxCount</code>, <code>i_stConfig</code> = <code>astConfig[0]</code>, <code>i_pDesired</code> = 보관값 주소. <code>A_Config</code>는 대기 단계(0)에서 <code>i_nCfgRxCount</code> ≠ 마지막 처리 번호면 새 설정으로 봄. 쓰기 허가가 없으면 버리고 기록 → 범위 검사(하나라도 밖이면 이번 설정 전체를 버리고 기록) → 통과하면 ⑥. 적용 중에 새 설정이 오면 지금 것을 끝낸 뒤 받음</td></tr>
-<tr><td class="c"><span class="fn fnw">6</span></td><td><code>A_Config</code> ↔ <code>g_astUpsDesired[1]</code></td><td>받은 설정을 레지스터 단위로 바꿔 보관값에 저장 (H65는 보관 안 함). <code>q_bDesiredChanged</code>가 켜지면 MAIN <code>fbPersistSave</code>가 바로 PERSISTENT 저장. 1초 비교 때 보관값을 읽고, UPS 쪽 변경을 받아들이면 보관값을 UPS 값으로 바꿈 (9-3)</td></tr>
+<tr><td class="c"><span class="fn fnw">6</span></td><td><code>A_Config</code> ↔ <code>g_astUpsDesired[1]</code></td><td>받은 설정을 레지스터 단위로 바꿔 보관값에 저장 (H65는 보관 안 함). <code>q_bDesiredChanged</code>가 켜지면 MAIN <code>fbPersistSave</code>가 바로 PERSISTENT 저장. 1초 비교 때 보관값을 읽어 UPS 값과 다른 칸을 다시 씀 (9-3, v2.102)</td></tr>
 <tr><td class="c"><span class="fn fnw">7</span></td><td><code>A_Config</code> → <code>A_WriteQueue</code></td><td><b>UPS 값과 다른 칸만</b> 한 칸씩 쓰기 대기열에 넣음 (앞 칸의 쓰기 응답을 받은 뒤 다음 칸). 대기열은 하나이고 사고 대응 &gt; EMS 명령 &gt; 온도보상 복구 &gt; 설정 순서로 고름</td></tr>
 <tr><td class="c"><span class="fn fnw">8</span></td><td>드라이버 → UPS</td><td>Modbus FC06으로 H 주소 하나씩 씀 (단위 변환된 값, 예: 33 A → 330). 쓰기 사이 100 ms(<code>i_tWriteGap</code>), 읽는 중이면 끝날 때까지 기다림. 쓰기 허가는 <code>i_bWritePermit</code> 한 곳에서만 봄</td></tr>
 <tr><td class="c"><span class="fn fnr">9</span></td><td>UPS → <code>q_stRaw</code></td><td><code>A_ReadRegisters</code>가 1초(<code>i_tReadPeriod</code>)마다 블록 4개를 읽음. <code>q_stRaw.awParam[H주소]</code> = 원본 레지스터 값</td></tr>
@@ -814,8 +817,8 @@ UPS 원본 GVL_SITE.g_fbUps1.q_stRaw.awParam[10] = ? ─┘</pre>
 <li><b>실패하면 (<code>_nCfgStep</code> 900):</b> 남은 칸은 쓰지 않고 대기로 돌아갑니다. <code>q_nCfgErrorAddress</code>에 주소, 로그 <code>CfgNotApplied</code>에 이유(쓰기 실패 오류 번호 / 시간 초과: 못 보냄 / UPS가 받지 않음: 되읽은 값이 다름). 쓰는 중 쓰기 허가가 꺼지면 "H주소부터 못 씀, 허가 없음: 이유".</li>
 <li><b>평소 1초마다 (대기 단계 0, 쓰기 허가 있고 UPS 데이터 유효일 때):</b> 보관값과 UPS 원본을 비교합니다 (H65는 빼고).
   <ul>
-  <li>다르고 PMS가 실패한 적이 없으면: UPS 쪽(현장 화면 등)에서 바꾼 값으로 보고 <b>보관값을 UPS 값으로 바꿈</b> (<code>q_nCfgAdoptCount</code>). UPS에 되돌려 쓰지 않습니다.</li>
-  <li>PMS가 쓰다 실패한 뒤라면: 다른 칸을 다시 씀 (<code>q_nCfgRecoverCount</code>). <b>횟수 제한·알람 없이</b> 비교 때마다 계속 다시 쓰고, 로그는 처음 실패 1번만 "복구 중 …"으로 남깁니다. 실패했던 칸이 나중에 맞아지면 실패 표시를 지우고 다시 UPS 쪽 변경을 받아들입니다.</li>
+  <li>다르면: <b>보관값을 UPS에 다시 씀</b> (명세 v2.102, 2026-12-16 사용자 결정). UPS 쪽(현장 화면 등)에서 바꾼 값, UPS 재기동 기본값, PMS 재시작 뒤 달라진 값 모두 되돌립니다 (<code>q_nCfgRecoverCount</code>).</li>
+  <li>PMS가 쓰다 실패한 뒤라면: 다른 칸을 다시 씀 (<code>q_nCfgRecoverCount</code>). <b>횟수 제한·알람 없이</b> 비교 때마다 계속 다시 쓰고, 로그는 처음 실패 1번만 "복구 중 …"으로 남깁니다. 실패했던 칸이 나중에 맞아지면 실패 표시를 지웁니다.</li>
   </ul></li>
 <li><b>UPS 데이터가 무효일 때</b> (통신 끊김·아직 못 읽음): 10단계에서 기다립니다. 실패로 세지 않습니다. 보관값에는 이미 EMS 값(330)이 들어가 있고, 1초 비교는 단계 0에서만 돌기 때문에 기다리는 동안 보관값이 UPS 값으로 덮이지 않습니다. 고장·e-stop·운전 모드는 기다리는 이유가 아닙니다.</li>
 </ul>
