@@ -615,6 +615,18 @@ PMS는 UPS·배터리(BMS)·안전 센서를 읽어 1초마다 EMS로 보내고,
 <!-- ===================== 9 ===================== -->
 <h2 id="s9">9. UPS 설정 값 흐름 (config/ups)</h2>
 <p>EMS가 보낸 UPS 설정이 PLC를 거쳐 UPS에 써지고, UPS의 실제 값이 다시 EMS로 돌아가는 길입니다. 2-3(설정 쓰기·보관·맞추기)을 변수 단위로 풀어 쓴 것입니다. 설정 검사·쓰기·되읽기·비교·echo 값 만들기는 모두 <b>UPS 드라이버 FB 하나(<code>GVL_SITE.g_fbUps1 : FB_SebangUps</code>)</b>가 합니다.</p>
+<p><b>한눈에 보기 (8단계)</b></p>
+<div class="wrap"><table>
+<tr><th>#</th><th>단계</th><th>하는 일</th><th>코드 위치</th></tr>
+<tr><td class="c"><span class="fn fnw">1</span></td><td><b>받기</b></td><td>EMS <code>config/ups</code>를 받아 둠 (적용은 안 함)</td><td><code>FB_MqttSubscribe</code>·<code>F_MqttDistribute</code> → <code>GVL_MQTT.g_astUpsConfig</code> → <code>PRG_Mqtt</code> → <code>GVL_IF.g_stUpsConfigRx</code></td></tr>
+<tr><td class="c"><span class="fn fnw">2</span></td><td><b>넘기기</b></td><td>받은 설정을 깨지지 않게 복사해 UPS 드라이버에 넘김</td><td><code>MAIN</code> 본문 (<code>g_nUpsConfigSeq</code> 확인) → 드라이버 입력 <code>i_stConfig</code></td></tr>
+<tr><td class="c"><span class="fn fnw">3</span></td><td><b>검사·적용</b></td><td>칸마다 범위 검사 → 레지스터 값으로 바꿈. 하나라도 틀리면 전체 거부</td><td><code>FB_SebangUps.A_Config</code> → <code>M_CfgLoad</code></td></tr>
+<tr><td class="c"><span class="fn fnw">4</span></td><td><b>보관</b></td><td>EMS가 보낸 값을 보관 (정전 뒤에도 남음)</td><td><code>GVL_PERSIST.g_astUpsDesired</code> (<code>A_Config</code>가 넣고 <code>MAIN.fbPersistSave</code>가 저장)</td></tr>
+<tr><td class="c"><span class="fn fnw">5</span></td><td><b>비교·다시 쓰기</b></td><td>1초마다 UPS 값과 보관값을 비교해 다른 칸을 FC06으로 다시 씀</td><td><code>A_Config</code>(1초 비교) → <code>A_WriteQueue</code>(FC06 쓰기) → <code>M_CfgEnd</code>(결과 기록)</td></tr>
+<tr><td class="c"><span class="fn fnw">6</span></td><td><b>온도보상 복구</b></td><td>온도보상이 꺼져 있으면 10초마다 H120 시작 명령</td><td><code>FB_SebangUps.A_TempCompRestore</code></td></tr>
+<tr><td class="c"><span class="fn fnw">7</span></td><td><b>echo</b></td><td>UPS 실제 설정값을 <code>config/ups</code> echo로 보냄</td><td><code>A_Config</code>(<code>q_stCfgActual</code>) → <code>PRG_Mqtt</code> → <code>FB_MqttMain</code>(<code>g_stUpsConfigEcho</code>)</td></tr>
+<tr><td class="c"><span class="fn fnw">8</span></td><td><b>이중화</b></td><td>보관값을 상대 PLC와 맞춤</td><td><code>FB_RedSync</code>, <code>ST_RedSyncCfg</code></td></tr>
+</table></div>
 <p><b>개요</b></p>
 <pre class="flow">EMS ─①설정─▶ MQTT 수신 ─②태스크 넘김─▶ UPS 드라이버 ─③다른 칸만 쓰기─▶ UPS
                                        │ 보관값 저장 · 1초 비교

@@ -1,11 +1,16 @@
 ﻿# LiB-UPS PMS 명세서
 
-> **문서 우선순위:** 회사 코어 지침 `코어코드\PMS-STD-main\PMS-STD-main\PMS_STD.md`가 가장 위이고, 그다음이 이 명세서다. 명세 결정과 지침이 부딪히면 지침이 이기고 명세를 지침에 맞게 고친다. 현장 동작(무엇을 언제 하나)은 이 명세를 따른다. 코드 문서 중에서는 `UPSstd\PMS_STD.md`가 우선하고, 그다음이 나머지 UPSstd md다.
+> **문서 우선순위와 작업 흐름 (사용자 결정 2026-12-16, v2.108): PMS-STD > 명세(원본) → PRD → AI**
+> 1. **PMS-STD가 가장 위다** (회사 코어 지침 PMS_STD.md, 저장소 사본 `code\UPS-P\PMS_STD.md`와 STD PRD 본문). 코드를 어떻게 만드나(모듈 방식, 장비 쓰기 한 곳, 보호 틀, 기록은 FB_EventLog, 코어 수정 금지)는 PMS-STD를 따른다. 이 명세가 PMS-STD와 부딪히면 PMS-STD가 이기고, 명세를 PMS-STD에 맞게 고친다.
+> 2. **이 명세서가 UPS 현장 동작의 원본이다.** 현장 동작(무엇을 언제 하나)은 이 명세가 정하고, 사람이 고친다.
+> 3. **PRD**(`C:\gil\UPS\PMS STD PRD`: STD 절 끝 "U. UPS 현장" 부분, UPS 추가 절 P17~P19, 색인 TBD-U)는 이 명세를 PRD 틀로 옮긴 것이다. 명세가 바뀌면 PRD를 먼저 맞춘다. 명세와 PRD가 다르면 명세가 맞고 PRD를 고친다.
+> 4. **AI(Claude)는 PRD와 장비 맵·인터페이스(아래 '인터페이스 기준')만 보고 코드를 만든다.** 무엇을 하나는 PRD를, 어떻게 만드나는 PMS-STD를 따른다. PRD에 없는 동작은 코드에 넣지 않고, 필요하면 명세 → PRD를 먼저 고친다. 코드가 PRD와 다르면 PRD를 따른다.
+> 5. 코드 문서 중에서는 `code\UPS-P\PMS_STD.md`(코어 지침 + UPS 현장 설명)가 우선한다.
 
 | 항목 | 내용 |
 |---|---|
-| 판 | **v2.107** |
-| 대상 코드 | `C:\gil\UPS\UPSstd-P\PmsStd.sln` (이중화 P 폴더만 고침) |
+| 판 | **v2.116** |
+| 대상 코드 | `C:\gil\UPS\code\UPS-P\PmsStd.sln` (이 폴더만 고침. 이중화 P·S 두 제어기에 같은 프로그램을 올림) |
 | 작성 | 에너지기술부 길범석 |
 | 인터페이스 기준 | **모든 인터페이스(MQTT 레코드·명령·설정)와 이벤트 맵(UPS·BAT eventMap)은 구글 드라이브 대건 인터페이스 폴더를 본다** (사용자 지시 2026-12-16, v2.107): https://drive.google.com/drive/folders/157yO4H6_uDlge99rGfKBFkTAQA8aBiaa?usp=drive_link . 로컬 `인터페이스\*.xlsx`는 내보내기본(시험 도구가 읽음)이고, 다르면 구글 드라이브가 맞다. |
 
@@ -16,17 +21,24 @@
 | P-01 | 확정 | 운전 명령(설정값 쓰기 + 시작·정지·충방전 모드)은 UPS에만 한다. |
 | P-02 | 확정 | BMS에는 충·방전 운전 명령을 보내지 않는다. BMS에 쓰는 것은 EMS BAT 명령(컨택터·비상정지·초기화, WR-BAT-01), 사고·고장 대응의 컨택터 열기·ESD 비상정지(SQ-05), 시각 동기뿐이다. |
 | P-03 | 확정 | 1차 보호(차단·정지)는 BMS·UPS가 스스로 한다. PMS는 사고·고장 단계를 판정하고, 백업 대응으로 UPS·BMS에 직접 명령한다 (C안, SQ-05). 복귀는 사람이 한다. |
-| P-04 | 확정 | 알람 칸에는 장비 맵 워드의 비트를 위치 그대로 담는다. |
+| P-04 | 확정 | 알람 칸에는 장비 맵 워드의 비트를 회사 eventMap 자리대로 담는다 (RD-UPS-02, RD-BAT-01). |
 
 ## 1. 장치와 통신
 
 | ID | 상태 | 요구사항 |
 |---|---|---|
 | DV-01 | 확정 | UPS: 세방전기, Modbus TCP, 맵 v3.2 (2026-10-22) |
-| DV-02 | 확정 | BMS: 이솔루션, Modbus TCP, 맵 v1.3 (2026-10-23) |
+| DV-02 | 확정 | BMS: 이솔루션, Modbus TCP, 맵 v1.3 (2026-10-23). 명령 40001~40031과 컨택터 상태 30026·30027은 v1.4 |
 | DV-03 | 확정 | 랙 8개, 랙당 모듈 9개, 모듈당 셀 14개 (BAT 질의 Q5 답변) |
-| DV-04 | 확정 | **읽기 주기 (사용자 결정): UPS 1초, BMS 1초, 랙 상세 100 ms.** UPS는 1초마다 4개 요청(입력 2·설정 2)을 연달아 읽어 전체 값이 1초마다 갱신. BMS는 1초마다 시스템·랙 아날로그·랙 상태 3개를 연달아 읽고, 그 사이 100 ms마다 랙 상세 한 조각(125 레지스터)을 읽음 (8랙 한 바퀴 약 3.2초). 장비 쓰기는 읽기보다 먼저. |
-| DV-06 | 확정 | **현장 IP (사용자 지정, 192.168.10.x 대역, 마지막 자리):** 221 web1, 222 web2, 223 middleware1, 224 middleware2, 225 db1, 226 db2, 227 pms1, 228 pms2, 229 ups. PMS 두 대(227·228)가 이중화 P·S, UPS는 192.168.10.229. |
+| DV-04 | 확정 | **읽기 주기 (사용자 결정): UPS 1초, BMS 1초, 랙 상세 100 ms.** UPS는 1초마다 4개 요청(입력 2·설정 2)을 연달아 읽어 전체 값이 1초마다 갱신. BMS는 1초마다 시스템·랙 아날로그·랙 상태 3개를 연달아 읽고, 그 사이 100 ms마다 랙 상세 한 조각(125 레지스터)을 읽음 (8랙 한 바퀴 약 3.2초). BMS는 장비 쓰기를 읽기보다 먼저 한다. UPS는 연결 하나를 나눠 써서, 읽기 회차(4요청)가 도는 중이거나 같은 스캔에 시작되면 쓰기는 그 회차가 끝난 뒤 나간다 (2026-12-16 사용자 확정). |
+| DV-06 | 확정 | **현장 IP (사용자 지정, 192.168.10.x 대역, 마지막 자리):** 221 web1, 222 web2, 223 middleware1, 224 middleware2, 225 db1, 226 db2, 227 pms1, 228 pms2, 229 ups. PMS 두 대(227·228)가 이중화 P·S, UPS는 192.168.10.229. BMS 현장 IP·포트는 아직 정하지 않았다 (지금 GVL_SITE 값은 시험용). |
+
+### DV-07 PMS-STD 장비 드라이버(STD P16)와 다른 점 — 확정 (2026-12-16 사용자, 코드 그대로)
+
+- **명령을 담아 둠:** STD는 "드라이버가 지금 못 받는 상태 명령은 담아 두지 않고 버림"이다. UPS 드라이버는 쓰기 대기 칸 4개(사고 대응·EMS 명령·온도보상 복구·설정)에 담아 두고 하나씩 쓴다. EMS UPS·BAT 명령은 쓰기 칸이 차 있으면 5초(`i_tCmdTimeout`) 동안 다시 시도하고, 못 넣으면 시간 초과로 끝낸다(WR-UPS-01, WR-BAT-01). 사고 대응 요청은 사고 대응 FB가 스캔마다 다시 넣는다.
+- **통신 끊김 때 보고:** STD는 "보고 레코드 전부 0"이다. 이 현장은 그 토픽 Status 통신 비트(b0)만 켜고 나머지 칸은 마지막으로 읽은 값을 보낸다. 한 번도 못 읽었으면 Status = 1이고 번호 칸만 채운다 (RD-MQTT-01 '통신 끊김 공통').
+- **쓰기 실패 알람:** STD는 "잇달아 3번 실패하면 장비 쓰기 실패 알람"이다. BMS는 그대로 코어 "BMS 쓰기 실패" 알람이 뜬다. UPS는 드라이버가 상태 `bWriteFail`은 채우지만 코어 알람이 없고, 실패는 명령·설정마다 PmsUps 기록(CmdNotSent "쓰기 실패 (오류 번호)", CfgNotApplied)으로만 남는다.
+- **들어 있는 드라이버:** STD의 "BMS·계측기 실제 드라이버는 없음"과 달리, 이 현장은 실제 UPS 드라이버(`FB_SebangUps`)와 BMS 드라이버(`FB_EsolutionBms`)를 쓴다. 플라스포 PCS 드라이버는 등록하지 않는다.
 
 ### DV-05 현장 설정값 — 잠정
 
@@ -36,7 +48,7 @@
 |---|---|---|---|
 | 태스크 주기 | PlcTask·MqttTask·FastTask·RedundancyTask | 각 10 ms (우선순위 20·30·2·1) | `PmsStd.tsproj` |
 | 장비 읽기 | UPS·BMS 한 바퀴 / 랙 상세 한 조각 / 센서 | 1 s / 100 ms / 1 s (DV-04) | `GVL_SITE` 인스턴스 |
-| 통신 끊김 판정 | 정상 응답 없음 | 10 s | `FB_DeviceBase.i_tCommTimeout` |
+| 통신 끊김 판정 | 정상 응답 없음 (UPS: 4요청이 모두 성공한 회차, BMS: 3요청이 모두 성공한 회차. BMS는 하트비트 30001이 10초 동안 안 바뀌어도 끊김, `i_tHeartbeatTimeout`) | 10 s | `FB_DeviceBase.i_tCommTimeout` |
 | 장비 주소 | IP·포트·국번, 사이트 번호, 브로커 주소·계정 | 시험값 (사이트 5) | `GVL_SITE` |
 | UPS 설정 | 비교·다시 쓰기 주기 | **1 s** | `FB_SebangUps.i_tCfgRecheck` |
 | UPS 설정 표현 한도 | 임의 운전 상한 없음 (사용자 지시). U16/I16에 들어가는 값만 허용 | 0.1 A·V: 6553.5 / H62 0.01 V: 655.35 / 분·초·횟수·일·셀 수: 65535 / H64: -32768~32767 | `GVL_PARAM.UPS_CFG_*`, `FB_SebangUps` |
@@ -44,8 +56,8 @@
 | 저장·기록 | PERSISTENT 주기 저장 / 켜진 뒤 기록 안 하는 시간 | 60 s / 15 s | `GVL_SITE.LOG_SET`, `FB_UpsSafetyLog` |
 | MQTT | 발행 주기 / 브로커 끊김 알람 | 1 s / 30 s (Local) | `FB_MqttPublish`, `GVL_PERSIST.g_stBrokerWatch` |
 | BMS 시각 동기 | 주기 | 1시간 | `FB_EsolutionBms.i_tTimeSync` |
-| 이중화 | 사용·Net ID / EAP·접점 끊김 / 절체 지연 / 복귀 안정 / 넘겨받기 제한 / 쓰기 대기 / 시작 유예 | 끔 / 0.5 s·0.5 s / 0.5 s / 10 s / 3 s / 1 s / 3 s | `GVL_SITE.RED_SET` |
-| 장비 쓰기 관문 | `DEVICE_WRITE`, `UPS_CONTROL_ENABLED` | 커밋 값 꺼짐 (WR-GATE-01) | `GVL_SITE`, `GVL_PARAM` |
+| 이중화 | 사용·Net ID / EAP·접점 끊김 / 절체 지연 / 복귀 안정 / 넘겨받기 제한 / 쓰기 대기 / 시작 유예 | 켬 (현장 P·S Net ID) / 0.5 s·0.5 s / 0.5 s / 10 s / 3 s / 1 s / 3 s | `GVL_SITE.RED_SET` |
+| 장비 쓰기 관문 | `DEVICE_WRITE`, `UPS_CONTROL_ENABLED` | 커밋 값 켬 (WR-GATE-01) | `GVL_SITE`, `GVL_PARAM` |
 
 ## 1-1. 데이터 흐름 — 확정 (코어 지침 `PMS_STD.md` 구조를 UPS에 적용)
 
@@ -80,9 +92,9 @@
 | SystemOperationMode | enum 0 수동, 1 모드스케줄 | **0 고정** (PMS는 모드를 나누지 않음) |
 | OperationMode | enum 0 수동, 1 자동 | **UPS 명령 101→0, 102→1** (사용자 지시). 시작 기본값 1. 장치 명령·사고 대응 허용 조건은 그대로 |
 | Status | b0 통신에러 / b1 경고 있음 / b2 고장 있음 / b3 e-stop / b4 충전 중 | 통신 끊김 / Warning1~3 ≠ 0 / Fault1~3 ≠ 0 / I50 b0 / I50 b13 |
-| UPS_ModeStatus | b0~b5 부동·균등·대기·주기적 방전·펄스 방전·간헐충전 | I50 BAT Mode 값 0~5를 비트로 나눔 |
+| UPS_ModeStatus | b0~b5 부동·균등·대기·주기적 방전·펄스 방전·간헐충전 | I50 b8~b10 BAT Mode 값 0~5를 비트로 나눔 (6·7이면 b0~b5 모두 0) |
 | | b6 비상 방전 / b7 온도보상 / b8 ECO / b9 PRLT / b10 Droop / b11 VSM / b12 Regen | I45 b8 / I51 b2 / I48 b7 / I50 b12 / I50 b11 / I45 b15 / I45 b8 |
-| MCCB_Status | b0 바이패스 M/C / b1 인버터 M/C / b2 입력 Pre M/C / b3 입력 M/C / b4 MBS C/B (1 = close) / b5 Out C/B (**1 = 개방**) / b6 배터리 MCCB Trip (**1 = Trip**) | b0~b5: I50 b1~b6, b6: H11 OP-CODE b3 |
+| MCCB_Status | b0 바이패스 M/C / b1 인버터 M/C / b2 입력 Pre M/C / b3 입력 M/C / b4 MBS C/B (b0~b4는 1 = 닫힘) / b5 Out C/B (**1 = 개방**) / b6 배터리 MCCB Trip (**1 = Trip**) | b0~b5: I50 b1~b6, b6: H11 OP-CODE b3 |
 | RectStatus | b0 기동 / b1 정상 / b2 Regen | I45 b11 / b12 / b8 |
 | BBCStatus | b0 기동 / b1 정상 | I46 b12 / b13 |
 | InverterStatus | b0 기동 / b1 정상 / b2 인버터 출력 | I48 b6 / b14 / b13 |
@@ -112,7 +124,7 @@
 **시험 기준**
 - I46 b0 = 1 (배터리 저전압) → Warning1 b5 = 1 (0x20), Status b1 = 1, b2 = 0
 - I50 b0 = 1 (긴급정지) → Fault2 b13 = 1 (0x00002000), Status b2 = 1, b3 = 1
-- I50 = 0x3860, I45 b8 = 1, I48 b7 = 1, BAT Mode = 5, 온도보상 = 1 → Status = 0x10, UPS_ModeStatus = 0x17E0, MCCB_Status = 0x30
+- I50 = 0x3D60 (b8~b10 BAT Mode 5), I45 b8 = 1, I48 b7 = 1, 온도보상 = 1 → Status = 0x10, UPS_ModeStatus = 0x17E0, MCCB_Status = 0x30
 - 위 상태에 H11 = 0x0008 (Batt CB Trip) → MCCB_Status = 0x70. H11 = 0x0007 (b3 아님) → b6 = 0
 - SystemOperationMode는 언제나 0. OperationMode는 시작 1, UPS 명령 101 → 0, 102 → 1
 - 통신 끊김 → Status b0 = 1, 나머지 칸은 마지막 값 그대로. 한 번도 못 읽었으면 Status = 1, 나머지 0
@@ -281,9 +293,11 @@ S = 랙 상태 영역 시작(랙 1 = I90, 랙마다 +9), D = 랙 상세 영역 �
 
 **시험 기준:** TS-60 DI 1 = 1 → Status 0x02 / ASD-57 통신 끊김 → Status 0x01
 
+**지금 코드:** 코어 11-26 합치기(f1ac14a)에서 MAIN의 보고 매핑이 빠져, fire_detector는 두 대 모두 Status = 1(통신 이상)로만 나갑니다 (O-32).
+
 ### RD-TMP-01 온습도 보고 — 잠정
 
-토픽 `temperature_sensor` (인터페이스 `07. Temperature Sensor`). 칸: DeviceIndex, status, location, temperature(℃), humidity(%). 장비 ITGuard IE-SX (DV-10), location 2 = 배터리실 (잠정). EMS가 이 값으로 배터리실 온·습도를 직접 판정합니다 (CF-PRT-01).
+토픽 `temperature_sensor` (인터페이스 `07. Temperature Sensor`). 칸: DeviceIndex, status, location, temperature(℃), humidity(%). 장비 ITGuard IE-SX (DV-10), location 2 = 배터리실 (잠정). EMS가 이 값으로 배터리실 온·습도를 직접 판정합니다 (CF-PRT-01). 지금 코드는 보고 매핑이 빠져(f1ac14a) 번호 칸만 채운 빈 값으로 나갑니다 (O-32).
 
 **시험 기준:** 온도 24.18 ℃, 습도 35.45 % → temperature 24.18, humidity 35.45, location 2 / 통신 끊김 → status b0, 온도·습도는 마지막 값
 
@@ -292,9 +306,10 @@ S = 랙 상태 영역 시작(랙 1 = I90, 랙마다 +9), D = 랙 상세 영역 �
 - **보내는 주소:** `dgspms/ups/{사이트}/{토픽}`, 받은 설정 되돌려 주기 `dgspms/ups/{사이트}/config/{장치}`, 이벤트 로그 `dgspms/ups/{사이트}/pms_log` (이벤트가 생길 때 1건씩).
 - **받는 주소:** `dgsems/ups/{사이트}/command/{장치}`, `dgsems/ups/{사이트}/config/{장치}`. 레코드의 DeviceIndex는 모든 토픽 **1부터**.
 - **형식:** 바이너리 (장치 헤더 40 B + 레코드, config는 헤더 64 B). JSON 아님.
-- **config/bat 레코드 (v2.96, 구글 시트 101.Config Project BAT_CONFIG):** DeviceId UDINT, SocMin·SocMax `REAL_FIELD`(값 REAL + is_available UDINT, COMMON_VALUE_TYPE). BMS 한 대 20 B (이전 REAL만 12 B였던 것을 회사 STD 형식으로 되돌림). is_available 0이면 하한 0 %·상한 100 %로 봄. echo는 적용값, is_available 1. PCS가 없는 현장이라 값은 검사·저장·echo만 합니다.
+- **config/bat 레코드 (v2.96, 구글 시트 101.Config Project BAT_CONFIG):** DeviceId UDINT, SocMin·SocMax `REAL_FIELD`(값 REAL + is_available UDINT, COMMON_VALUE_TYPE). BMS 한 대 20 B (이전 REAL만 12 B였던 것을 회사 STD 형식으로 되돌림). is_available 0이면 하한 0 %·상한 100 %로 봄. echo는 적용값, is_available 1. PCS가 없는 현장이라 값은 검사·보관(메모리만, 재시작하면 0, 저장하지 않음)·echo만 합니다.
 - **발행 주기:** 모든 장치 토픽 **1초** (대기·충방전 구분 없음).
-- **보내는 토픽:** `ups`, `bat`, `rack`, `module`, `imd`, `fire_detector`, `temperature_sensor`, config echo. `pms` 토픽은 EMS가 쓰지 않습니다.
+- **보내는 토픽:** `ups`, `bat`, `rack`, `module`, `imd`, `fire_detector`, `temperature_sensor`, config echo. `pms` 토픽은 EMS가 쓰지 않습니다. 코어 발행 표의 `pms`·`pv_meter`·`ess_meter`·`airconditioner` 토픽도 값 0인 레코드로 1초마다 나갑니다 (EMS가 쓰지 않음, 대수 상수가 1).
+- **통신 끊김 공통:** 장비 응답이 10초 없으면 그 토픽 Status b0를 켜고 나머지 칸은 마지막 값을 보냅니다 (fire_detector는 Status = 1만). 한 번도 못 읽었으면 Status = 1이고 번호·개수·location 칸만 채우고 나머지는 0입니다 (ups OperationMode도 0).
 - **브로커:** Cloud·Local·Azure 세 칸 중 쓰는 것만 (`GVL_SITE.MQTT_SET`, 지금 Local). 고른 브로커 접속이 30초 넘게 끊기면 이벤트 로그 알람 '브로커 끊김' (`GVL_PERSIST.g_stBrokerWatch`). **알람만** 띄우고 운전 모드는 바꾸지 않습니다. 접속 = 구독·발행 클라이언트가 둘 다 붙어 있음.
 - **이중화 (RED-02):** 동작 중인 PLC만 발행하고, 두 PLC 모두 구독합니다. 접속 이름(ClientId)에 -P / -S를 붙여 서로 끊지 않습니다.
 - `pms_log`에는 PMS 코어 이벤트(RD-LOG-01)가 갑니다. 사고·고장 기록(PmsUps 클래스)은 보내지 않습니다 (SQ-01).
@@ -303,18 +318,18 @@ S = 랙 상태 영역 시작(랙 1 = I90, 랙마다 +9), D = 랙 상세 영역 �
 
 ### RD-LOG-01 PMS 이벤트 로그 — 확정
 
-TwinCAT 이벤트 로거(XAE Error List)에 남깁니다. 사고·고장 관련(PmsUps)은 SQ-01 표, 그 밖(PmsSystem)은 아래입니다.
+TwinCAT 이벤트 로거(XAE Error List)에 남깁니다. 사고·고장 관련(PmsUps)은 SQ-01 표, 그 밖의 코어 이벤트(클래스 PmsSystem·PmsProt·PmsOutput·PmsSeq, 모두 pms_log로 감)는 아래입니다. PmsUps 기록은 FB_EventLog를 거치지 않고 FB_UpsSafetyLog(사고·고장·대응), FB_SebangUps(UPS 명령·설정), FB_EsolutionBms(BAT 명령)가 FB_LogAlarm·FB_LogMsg로 직접 남깁니다. PMS-STD의 "기록은 FB_EventLog"에 대한 이 현장 예외로 사용자가 확정했습니다 (2026-12-16).
 
 | 종류 | 이벤트 |
 |---|---|
-| 알람 | 설정 저장 실패, 설정 오류로 장비 제어 중지, MQTT 브로커 끊김, 상대 PLC 끊김, 이중화 통신 한쪽 고장, 동기화 값 못 받음, 이중화 설정 오류, 보호 규칙 발생(규칙 1~7, 모두 알람만) |
-| 메시지 | PMS 시작(마지막 동작 시각·꺼져 있던 시간), 운영 설정 바뀜·되돌림, 이중화 시작·절체·복귀·양보·이어짐·동기화로 맞춤 |
+| 알람 | 설정 저장 실패, 설정 오류로 장비 제어 중지, 장비(BMS) 쓰기 실패, 상대 PLC 끊김, 이중화 통신 한쪽 고장, 동기화 값 못 받음, 이중화 설정 오류 (이상 PmsSystem), MQTT 브로커 끊김 (PmsOutput), 보호 규칙 발생 (PmsProt, 규칙 1~7, 모두 알람만) |
+| 메시지 | PMS 시작(마지막 동작 시각·꺼져 있던 시간), 설정 오류 문구(ConfigError), 운영 설정 바뀜·되돌림, 이중화 시작·절체·복귀·양보·이어짐·동기화로 맞춤 |
 
 - 이중화 대기 중에도 장비를 읽으므로 장비 통신 끊김 알람(보호 규칙 4, PmsUps CommLost)을 띄웁니다 (RED-02).
 
 ### RD-X-01 표기하지 않는 항목 — 확정
 
-모듈별 Module Status, 랙 상세 6~10·13·14번. (BMS 충방전 제한값 I21~I24는 v2.106부터 보고함, RD-BAT-02 사용자 결정 2026-12-16)
+모듈별 Module Status, 랙 상세 D+6~D+10 (D+11~14는 Fault3·Fault5로 보고). (BMS 충방전 제한값 I21~I24는 v2.106부터 보고함, RD-BAT-02 사용자 결정 2026-12-16)
 
 ## 3. 쓰기 (EMS → PMS 명령)
 
@@ -323,7 +338,7 @@ TwinCAT 이벤트 로거(XAE Error List)에 남깁니다. 사고·고장 관련(
 command 레코드(pcs·bat·ups 공통, 16 B)는 **DeviceIndex · CommandType · Value · Delay** 순서입니다. CommandVersion은 2이며, 헤더 64 B와 명령 1건의 전체 길이는 80 B입니다.
 
 - **SequenceNumber 없음:** 같은 명령을 다시 보내도 처리합니다. PLC 내부의 태스크 전달용 nSeq는 그대로 사용하며 통신 레코드에는 넣지 않습니다. 디스크의 `100.Command.xlsx` A4에는 옛 SequenceNumber 행이 남아 있으나, 사용자 지시와 실제 80 B 수신 형식을 따릅니다.
-- **Delay (ms):** 이만큼 기다렸다가 실행합니다. 0이면 바로. 기다리는 동안 같은 장치에 새 명령이 오면 기다리던 명령은 버리고 새 명령을 따릅니다. 1시간(3 600 000 ms)을 넘으면 버립니다. 재시작하면 기다리던 명령은 실행하지 않습니다.
+- **Delay (ms):** 이만큼 기다렸다가 실행합니다. 0이면 바로. 기다리는 동안 같은 장치에 새 명령이 오면 기다리던 명령은 버리고 새 명령을 따릅니다. 1시간(3 600 000 ms)을 넘으면 버립니다. 재시작하면 기다리던 명령은 실행하지 않습니다. Delay 단계에서 버린 명령(새 명령에 밀림, 1시간 넘음, 재시작)은 이벤트를 남기지 않고 `FB_EmsCmdGate` 카운터에만 셉니다. 1시간 넘는 새 명령이 와도 기다리던 명령은 버립니다.
 - **위치:** `FB_EmsCmdGate`가 PRG_Mqtt에서 명령 핸들러(FB_EmsCommand, UPS 칸)보다 먼저 처리합니다. `F_MqttDistribute`는 DeviceIndex를 레코드 맨 앞에서 읽습니다(`nIndexOffset = 0`).
 
 **시험 기준:** 같은 명령 두 번 → 둘 다 처리 / 충전 컨택터 닫기 80 B → 장치 1·명령 7로 해석 / Delay 600 000 → 보관, 핸들러에 안 보임 / 기다리는 중 새 명령 → 새 명령 바로 / Delay 3 600 001 → 버림
@@ -352,20 +367,20 @@ command 레코드(pcs·bat·ups 공통, 16 B)는 **DeviceIndex · CommandType ·
 |  |  |  | 27 | **원격 비상정지 (Emergency stop)** | H126 |
 
 - **일괄 기동 (UPS 보드 시험):** 13 Auto ON 하나로 정류부·BBC·인버터가 모두 기동한다. 3·5·7(정류부·인버터·BBC ON)을 하나씩 보낼 필요가 없다.
-- **다시 확인:** 명령을 받을 때뿐 아니라 드라이버가 바빠 기다리는 동안에도 매 스캔 다시 본다. 기다리는 중에 쓰기 허가가 꺼지면 취소(Disabled)한다. e-stop이 생겨도 취소하지 않는다.
-- **거부 조건:** 통신이상이면 모두 거부. **UPS 고장(b2)·e-stop(b3) 중에도 막지 않고 모두 보냅니다** (사용자 결정, 막을지는 EMS가 정함). 1~27 밖은 모르는 명령으로 셉니다.
-- **명령 바꾸기:** 드라이버가 바빠 기다리는 명령이 있는데 새 명령이 오면 앞 명령은 버리고 새 명령을 보냅니다(마지막 명령이 우선). 이때 드라이버 대기 5초(`FB_SebangUps.i_tCmdTimeout`)는 새 명령부터 다시 셉니다. 버린 앞 명령은 '새 명령으로 바뀜'으로 기록합니다.
+- **다시 확인:** 명령을 받을 때뿐 아니라 드라이버가 바빠 기다리는 동안에도 매 스캔 다시 본다. 기다리는 중에 쓰기 허가가 꺼지면 취소(Disabled)하고, UPS 통신이 끊기면 "UPS 통신 불가"(CommUnavailable)로 끝낸다. e-stop·고장이 생겨도 취소하지 않는다.
+- **거부 조건:** 통신이상(아직 못 읽었거나 10초 넘게 응답 없음)이면 모두 거부. **UPS 고장(b2)·e-stop(b3) 중에도 막지 않고 모두 보냅니다** (사용자 결정, 막을지는 EMS가 정함). 1~27·101·102 말고는 모르는 명령으로 셉니다. CommandType 0은 빈 칸이라 버리고 기록하지 않습니다. Value와 CommandVersion은 보지 않습니다.
+- **명령 바꾸기:** 드라이버가 바빠 기다리는 명령이 있는데 보낼 수 있는 새 명령(1~27, 허가·통신 정상)이 오면 앞 명령은 버리고 새 명령을 보냅니다(마지막 명령이 우선). 새 명령이 101·102이거나 거절되면 앞 명령은 계속 기다립니다. 이때 드라이버 대기 5초(`FB_SebangUps.i_tCmdTimeout`)는 새 명령부터 다시 셉니다. 버린 앞 명령은 '새 명령으로 바뀜'으로 기록합니다.
 - **보관값:** 19·20이면 간헐충전, 21·22이면 온도보상 켜짐 상태를 저장합니다(CF-UPS-03). UPS 쓰기가 성공한 뒤에 저장합니다.
 - **명령 기록 (사용자 결정):** EMS 명령마다 끝 결과를 PMS 이벤트 로그(클래스 PmsUps, EMS로는 안 감)에 1번 남깁니다. `CmdSent` "UPS1 EMS 명령 n(이름) UPS로 보냄 (H주소 ← 0x55)" = UPS가 쓰기에 응답함. `CmdMode` = 101·102 보고 모드만 바꿈. `CmdNotSent` "UPS1 EMS 명령 n(이름) 안 보냄: 이유". 이유: **쓰기 허가 없음: 조건**(UPS 드라이버 꺼짐 (i_bEnable) / UPS 제어 꺼짐 (UPS_CONTROL_ENABLED) / PMS 설정 점검 오류 / 대기 PLC (이중화 Standby) / 장비 쓰기 스위치 꺼짐 (DEVICE_WRITE) / UPS 설정 오류 (주소·UPS_BMS)), **UPS 통신 불가**, **시간 초과** (5초 안에 쓰기를 시작 못 함), **쓰기 실패 (오류 번호 n)**, **모르는 명령 번호**, **새 명령으로 바뀜: m**. 결과 코드는 드라이버 출력 `q_eCmdResult`(Busy 보내는 중, Accepted 보냄, Disabled, CommUnavailable, BadRequest)·`q_sCmdResult`에도 남습니다.
 - **Fault 확인:** EMS가 합니다.
 - **결과 확인:** PMS는 명령(예: 14 Auto OFF)을 UPS에 쓰기만 하고, 그 뒤 UPS 동작(바이패스로 넘어가는지 등)은 판단하지 않습니다. 결과는 상태 칸(BypassStatus, InverterStatus, MCCB_Status)으로 EMS에 보고합니다.
-- **경로:** EMS `command/ups`(DeviceIndex 1~3) → PRG_Mqtt(FB_EmsCmdGate → GVL_IF.g_astUpsCmd) → MAIN이 UPS 드라이버 입력(`i_stCmd`)에 넣음 → UPS 드라이버 `FB_SebangUps`(PlcTask, FB 하나) → 드라이버 쓰기 대기열 → UPS. 실제 쓰기는 `UPS_CONTROL_ENABLED`와 쓰기 허가가 모두 켜져야 나갑니다 (드라이버가 한 번만 봄).
+- **경로:** EMS `command/ups`(DeviceIndex 1~`UPS_COUNT`, 지금 1. 그 밖은 기록 없이 버림) → PRG_Mqtt(FB_EmsCmdGate → GVL_IF.g_astUpsCmd) → MAIN이 UPS 드라이버 입력(`i_stCmd`)에 넣음 → UPS 드라이버 `FB_SebangUps`(PlcTask, FB 하나) → 드라이버 쓰기 대기열 → UPS. 실제 쓰기는 `UPS_CONTROL_ENABLED`와 쓰기 허가가 모두 켜져야 나갑니다 (드라이버가 한 번만 봄).
 
 **시험 기준**
 - 18 → H117 요청 1회
 - e-stop 중 19 → 보냄. 이어서 18 → 보냄 (요청 2회, 거부 0)
 - 1, 10, 26 → H100, H109, H125
-- 28, 0 → 요청 없음, 모르는 명령으로 셈 (CmdNotSent "모르는 명령 번호")
+- 28 → 요청 없음, CmdNotSent "모르는 명령 번호" / 0 → 빈 칸이라 버림, 기록 없음
 - 27 → H126 = 0x55 요청 1회 (UPS를 아직 못 읽었으면 "UPS 통신 불가", 모르는 번호 아님)
 - 쓰기 허가 없음(대기 PLC) 중 3 → Disabled, 기록 "쓰기 허가 없음: 대기 PLC (이중화 Standby)". UPS를 아직 못 읽음 → "UPS 통신 불가"
 - 13 Auto ON을 드라이버가 바빠 기다리는 중 e-stop 발생 → 그대로 보냄, 거부 0
@@ -390,7 +405,7 @@ command 레코드는 WR-CMD-01 버전 2 (DeviceIndex · CommandType · Value · 
 
 - **11·12의 Value = 랙 번호 1~8** (정수). 예: 1번 BAT 6번 랙 닫기 = DeviceIndex 1, CommandType 11, Value 6 (DeviceIndex는 모든 command·config 토픽 1부터).
 - 랙 선택표(비트 n-1 = 랙 n)는 PERSISTENT(`GVL_PERSIST.g_awBmsRackMask`), 저장값이 없으면 설치된 랙 전부. 명령마다 표 전체를 다시 씀. 표 계산·실제 상태 바탕·랙 번호 범위·마지막 랙 열기 거절은 BMS 드라이버(`M_SetRack`)가 함.
-- **BMS 쓰기는 드라이버 한 곳:** 1~12는 BMS 드라이버(`FB_EsolutionBms`)가 직접 받아 쓰고, 사고 대응(SQ-05)은 드라이버를 바로 부릅니다. 드라이버 쓰기 칸은 하나라 한 스캔에 하나만 넣습니다. 순서 = 일괄 닫기·열기 2단계 > 사고 대응 > 1~10 > 11·12 > 시각 동기. 못 넣은 명령은 5초 동안 다시 시도하고, 그래도 못 넣으면 Busy로 끝냅니다. 쓰기 허가 없음·통신 불가·잘못된 번호는 그 결과로 바로 끝냅니다. 대응 중에도 EMS 닫기 명령을 거절하지 않습니다.
+- **BMS 쓰기는 드라이버 한 곳:** 1~12는 BMS 드라이버(`FB_EsolutionBms`)가 직접 받아 쓰고, 사고 대응(SQ-05)은 드라이버를 바로 부릅니다. 드라이버 쓰기 칸은 하나라 한 스캔에 하나만 넣습니다. 순서 = 일괄 닫기·열기 2단계 > 사고 대응 > 1~10 > 11·12 > 시각 동기 (코어 디스패처는 그 뒤). 2단계를 쓰기 전에 다른 BMS 컨택터·비상정지·초기화 쓰기(EMS 2~10, 사고 대응)가 오면 남은 2단계는 취소합니다. 11·12와 시각 동기는 취소하지 않습니다. 못 넣은 명령은 5초 동안 다시 시도하고, 그래도 못 넣으면 Busy로 끝냅니다. 쓰기 허가 없음·통신 불가·잘못된 번호는 그 결과로 바로 끝냅니다. 대응 중에도 EMS 닫기 명령을 거절하지 않습니다.
 - BMS 데이터가 유효하면 실제 랙 컨택터 상태(Input 30027)를 바탕으로 그 랙 비트만 바꿔 씀. 40013으로 전 랙이 붙은 뒤 옛 표로 다른 랙을 떼는 일을 막음. 데이터가 없으면 기억한 표.
 - **40013과 40001:** 40013 = 1이면 40001과 상관없이 랙 8개가 다 붙음(맵 v1.4 이름 Rack Contactor Control). 40001은 랙 하나씩 (사용자 설명).
 - **컨택터 상태 (Input, 읽기 전용):** 30026 System Contactor State b0 충전·b1 방전, 30027 Rack Contactor State b0~b9 랙 1~10. 맵의 RW 표기는 틀림(사용자 확정). PMS는 System 데이터를 30001~30027(27칸)로 읽음.
@@ -399,7 +414,7 @@ command 레코드는 WR-CMD-01 버전 2 (DeviceIndex · CommandType · Value · 
 - **거절:** 랙 번호 범위 밖·정수 아님, 마지막 남은 랙 열기(전체 열기는 2번). 드라이버가 바쁘면 5초 동안 다시 시도.
 - 실제 쓰기는 `GVL_PARAM.UPS_CONTROL_ENABLED`와 쓰기 허가(설정 정상, 이중화 Active)가 있어야 함.
 - 충·방전 명령은 BMS로 보내지 않음.
-- **명령 기록 (사용자 결정, v2.95):** EMS BAT 명령 1~12마다 끝 결과를 PMS 이벤트 로그(클래스 PmsUps, EMS로는 안 감)에 1번 남깁니다 (UPS '명령 기록'과 같은 꼴, BMS 드라이버 `M_CmdEnd`). `BatCmdSent` "BMS1 EMS BAT 명령 n(이름) BMS로 보냄 (레지스터 = 값)" = 쓰기 칸에 넣음. 그 뒤 Modbus 쓰기가 실패하면 코어 'BMS 쓰기 실패' 알람이 남깁니다. 1·2는 1단계를 넣을 때 남깁니다. `BatCmdNotSent` "BMS1 EMS BAT 명령 n(이름) 안 보냄: 이유". 이유: **BMS 드라이버 꺼짐 (i_bEnable)** / **제어 꺼짐 (UPS_CONTROL_ENABLED)** / **쓰기 허가 꺼짐**, **BMS 통신 불가**, **쓰기 칸이 계속 바쁨 (시간 초과)**, **모르는 명령 번호**, **랙 번호가 설치 랙 밖이거나 마지막 남은 랙 열기**, **새 명령이 와서 버림**. 결과 글은 드라이버 출력 `q_sCmdResult`에도 남습니다. 사고 대응(SQ-05)이 보낸 BMS 명령은 여기서 남기지 않고 대응 기록(RespCmd·RespDone·RespFail)이 남깁니다.
+- **명령 기록 (사용자 결정, v2.95):** EMS BAT 명령 1~12마다 끝 결과를 PMS 이벤트 로그(클래스 PmsUps, EMS로는 안 감)에 1번 남깁니다 (UPS '명령 기록'과 같은 꼴, BMS 드라이버 `M_CmdEnd`). `BatCmdSent` "BMS1 EMS BAT 명령 n(이름) BMS로 보냄 (레지스터 = 값)" = 쓰기 칸에 넣음 (UPS `CmdSent`는 UPS가 쓰기에 응답한 뒤라 시점이 다름). 1·2는 1단계를 넣을 때 BatCmdSent를 남기고, 그 뒤 실패·취소는 따로 기록하지 않습니다(Modbus 쓰기 실패는 코어 "BMS 쓰기 실패" 알람). 1~10과 11·12는 따로 기다려 서로를 "새 명령이 와서 버림"으로 밀지 않습니다. command/bat 13 이상은 명령 핸들러(`FB_EmsCommand`)가 버리고 개수만 셉니다(`q_nUnknownCount`, 기록 없음). 그 뒤 Modbus 쓰기가 실패하면 코어 'BMS 쓰기 실패' 알람이 남깁니다. 1·2는 1단계를 넣을 때 남깁니다. `BatCmdNotSent` "BMS1 EMS BAT 명령 n(이름) 안 보냄: 이유". 이유: **BMS 드라이버 꺼짐 (i_bEnable)** / **제어 꺼짐 (UPS_CONTROL_ENABLED)** / **쓰기 허가 꺼짐**, **BMS 통신 불가**, **쓰기 칸이 계속 바쁨 (시간 초과)**, **모르는 명령 번호**, **랙 번호가 설치 랙 밖이거나 마지막 남은 랙 열기**, **새 명령이 와서 버림**. 결과 글은 드라이버 출력 `q_sCmdResult`에도 남습니다. 사고 대응(SQ-05)이 보낸 BMS 명령은 여기서 남기지 않고 대응 기록(RespCmd·RespDone·RespFail)이 남깁니다.
 
 **시험 기준 (`FB_Test_EsolutionBmsCmd` 명령 기록)**
 - 쓰기 허가 없음 7 → BatCmdNotSent 1건 "쓰기 허가 꺼짐", 같은 번호는 다시 남기지 않음
@@ -411,7 +426,7 @@ command 레코드는 WR-CMD-01 버전 2 (DeviceIndex · CommandType · Value · 
 - 랙 9·랙 0·마지막 랙 열기 → BadRequest, 쓰기 없음
 - 드라이버 Disabled → 결과 Disabled로 끝, Busy → 계속 요청
 - command/bat 11, Value 5 → BMS 1 랙 5 닫기 / Value 2.5 → 랙 0(거절)
-- 기억한 표 0x00FB, 실제 상태 0x03FF에서 랙 5 열기 → 쓰기 0x00EF (설치 랙만, 랙 3 유지)
+- 기억한 표 0x00FB, 실제 상태 0x03FF에서 랙 5 열기 → 쓰기 0x00EF (실제 상태 바탕이라 랙 3은 닫힘 그대로, 설치 밖 랙 9·10 비트는 뺌)
 
 **시험 기준 (`FB_Test_BmsContactorCommand`)**
 - 5 → 40013 닫기, 6 → 40013 열기, 8 → 40014 열기, 9 → 40015 닫기
@@ -421,10 +436,10 @@ command 레코드는 WR-CMD-01 버전 2 (DeviceIndex · CommandType · Value · 
 - 1 → 40013 = 1 (FC06), 그 쓰기 응답이 정상이면 40014·40015 = [1, 1] (FC16 2칸). 2 → 40014·40015 = [0, 0] (FC16), 응답 정상이면 40013 = 0
 - 1단계 쓰기 응답이 오류 → 2단계 쓰기 없음. 닫기 2단계를 쓰기 전에 2(열기)가 오면 → 닫기 2단계 취소, 열기 순서 시작
 
-**BMS 시각 동기:** PMS 현지 시각(FB_LocalClock)을 BMS Holding 40005~40007에 **FC16 한 번**으로 씁니다. 값은 바이트마다 숫자 그대로 (40005 = 연도 끝 두 자리·월, 40006 = 일·시, 40007 = 분·초. 예: 2026-11-23 10:05:09 → 16#1A0B, 16#170A, 16#0509). BMS 통신이 정상이고 PMS 시각이 유효해지면 먼저 한 번, 그 뒤 1시간마다(`i_tTimeSync`, T#0S = 끔). 쓰기 관문(UPS_CONTROL_ENABLED, 쓰기 허가)을 따르고, 쓰지 못하면 다음 스캔에 다시.
-- 11 → BadRequest, 쓰기 없음. 같은 번호 다시 → 쓰기 없음
+**BMS 시각 동기:** PMS 현지 시각(FB_LocalClock)을 BMS Holding 40005~40007에 **FC16 한 번**으로 씁니다. 값은 바이트마다 숫자 그대로 (40005 = 연도 끝 두 자리·월, 40006 = 일·시, 40007 = 분·초. 예: 2026-11-23 10:05:09 → 16#1A0B, 16#170A, 16#0509). PLC 시작 뒤 처음 쓸 수 있을 때(BMS 데이터 유효·시각 유효·쓰기 관문) 한 번, 그 뒤 PLC 시작 기준 1시간마다(통신이 다시 붙었다고 바로 다시 쓰지 않음, 못 쓰면 다음 스캔에 다시 씀)(`i_tTimeSync`, T#0S = 끔). 쓰기 관문(UPS_CONTROL_ENABLED, 쓰기 허가)을 따르고, 쓰지 못하면 다음 스캔에 다시.
+- 11(Value 0) → BadRequest, 쓰기 없음. 같은 번호 다시 → 쓰기 없음
 - 드라이버 Busy → 계속 요청, Disabled → 결과 Disabled로 끝
-- command/bat 7 → astBatCtl 번호 7, 모르는 명령 아님 / 13 → 모르는 명령
+- command/bat 7 → astBatCtl 번호 7, 모르는 명령 아님 / 13 → 명령 핸들러가 버림(`q_nUnknownCount`), 기록 없음
 
 ### WR-GATE-01 장비 쓰기 관문 — 확정
 
@@ -434,11 +449,11 @@ PMS가 장비(UPS·BMS)에 쓰는 모든 것(EMS 명령, 설정 쓰기·복구, 
 |---|---|---|
 | `GVL_PARAM.UPS_CONTROL_ENABLED` | UPS·BMS 쓰기 전체 | 코드 상수 (다시 다운로드) |
 | `GVL_SITE.DEVICE_WRITE` | 장비 쓰기 전체 | 코드 상수 (다시 다운로드) |
-| 설정 정상 | 설정 점검(`FB_ConfigCheck`)·UPS 설정 점검 통과 | 자동 |
+| 설정 정상 | 설정 점검(`FB_ConfigCheck`)과 UPS 설정 점검(UPS 드라이버 주소·주기, `GVL_SITE.UPS_BMS`가 1~BMS_COUNT) 모두 통과. 하나라도 틀리면 UPS·BMS 쓰기가 모두 막힘 | 자동 |
 | 이중화 쓰기 권한 | 이중화를 쓰면 동작 중인 PLC만 (RED-02) | 자동 |
 | (사고 대응만) `GVL_PERSIST.g_bUpsSafetyRespEnable` | 사고·고장 대응 켜짐 (기본 켬) | 운영자 (온라인) |
 
-- 커밋 값은 `UPS_CONTROL_ENABLED`, `DEVICE_WRITE` 모두 FALSE입니다. 현장에 처음 붙일 때 끄고 시작해, 읽기를 확인한 뒤 켭니다. 시험 PLC 작업본에서만 TRUE로 둡니다.
+- 커밋 값은 `UPS_CONTROL_ENABLED`, `DEVICE_WRITE` 모두 TRUE입니다 (v2.109, 현장실사·시험 PLC에서 이 값으로 운전). 새 현장에 처음 붙일 때는 FALSE로 시작해 읽기를 확인한 뒤 켭니다.
 
 **시험 기준:** 관문 하나라도 FALSE → UPS·BMS 쓰기 없음, 읽기·보고는 그대로
 
@@ -452,7 +467,7 @@ PMS가 장비(UPS·BMS)에 쓰는 모든 것(EMS 명령, 설정 쓰기·복구, 
   - 시험 기준: BAT Mode 2(대기) 또는 3(주기적 방전)에서 H10 = 33 A를 받음 → 바로 H10 = 330 씀. 되읽는 중 BAT Mode가 바뀌어도 기다리지 않고 Accepted
 - **기울기전압 MQTT 형식 (사용자 지시):** `SlopeVoltagePerCell`만 `DINT_FIELD` (`ST_CommonConfig_DINT`: value DINT + is_available UDINT, 8 B)로 수신·실제값 echo한다. H64에 쓰기 전 S16 범위를 확인하고 정수 변환하며 소수는 받지 않는다. 다른 필드의 형식·순서와 UPS 설정 레코드 164 B는 그대로다. EMS도 이 필드만 부호 있는 32비트 정수로 맞춘다. 스위치 `GVL_MQTT.UPS_SLOPE_WIRE_REAL` = FALSE (DINT).
 
-**PMS 임의 운전 상한 없음 (사용자 지시):** H10·H50·H52·H53 전류, H7·H58·H59 전압, H51·H54~H56·H60·H61 시간·횟수, H62~H64 온도보상 설정은 U16/I16 표현 범위로만 상한 검사한다. 양수·전압 시작<종료 조건은 검사한다. UPS 자체 허용 범위와 보호 기능은 UPS가 판단하며 PMS 보호·비상정지 조건은 변경하지 않는다.
+**PMS 임의 운전 상한 없음 (사용자 지시):** H10·H50·H52·H53 전류, H7·H58·H59 전압, H51·H54~H56·H60·H61 시간·횟수, H62~H64 온도보상 설정은 U16/I16 표현 범위로만 상한 검사한다. 양수(H64 기울기는 부호 있는 값이라 I16 범위만)·전압 시작<종료 조건은 검사한다. UPS 자체 허용 범위와 보호 기능은 UPS가 판단하며 PMS 보호·비상정지 조건은 변경하지 않는다.
 
 | 항목 | 레지스터 | 단위 (스케일) |
 |---|---|---|
@@ -464,21 +479,22 @@ PMS가 장비(UPS·BMS)에 쓰는 모든 것(EMS 명령, 설정 쓰기·복구, 
 | TrickleChargeSetEndTime | H60 간헐충전 종료시간 | 분 |
 | TrickleChargeSetReStartDay | H61 | 일 |
 | PeriodicTrickleDischargeSetCurrent / Time | H50 / H51 | A (0.1) / 분 |
-| Pulse… Current / Time / Cycle | H52~H56 | A (0.1) / 초 / 회 |
+| PulseDischargeSetCurrent / PulseChargeSetCurrent | H52 / H53 | A (0.1) |
+| PulseDischargeSetTime / PulseChargeSetTime / PulseChargeDischargeSetCycle | H54 / H55 / H56 | 초 / 초 / 회 (레코드 순서는 충전 먼저, 레지스터는 방전 먼저) |
 | TempCompBaseVoltage25C / BatterySeriesCellCount / SlopeVoltagePerCell | H62 / H63 / H64 | V (**0.01**, 세방 확인) / 셀 / mV/℃ (부호 있음) |
-| TempCompAppliedChargeVoltage | H65 온도보상 적용 충전전압 | V (0.1). **받으면 한 번 씀**: 되읽기·복구·보관 안 함 (UPS가 다시 계산하는 값). echo는 UPS 값 |
+| TempCompAppliedChargeVoltage | H65 온도보상 적용 충전전압 | V (0.1). **받으면 한 번 씀**: 되읽기·복구·보관 안 함 (UPS가 다시 계산하는 값). 이번 설정의 마지막 칸이라 앞 칸이 실패해 멈추면 쓰지 않고 다시 시도하지도 않음 (EMS가 다시 보내야 함, 2026-12-16 사용자 확정). echo는 UPS 값 |
 
-- **레코드 순서:** DeviceId → FloatChargeSetVoltage → ChargeSetCurrentLimit → TrickleChargeSetParameter … (구글 시트 UPS_V1 순서). 두 칸 모두 REAL_FIELD(값 REAL + is_available UDINT, 8 B)이고 UPS 한 대 레코드는 164 B입니다.
-- **H62~H64 쓰기:** H62 = 값 × 100 (0.01 V), H63 = 셀 수 그대로, H64 = mV/℃ 부호 있는 정수. 임의 운전 상한은 없음 (사용자 지시). 표현 한도는 H62 0 초과 655.35 V, H63 1~65535, H64 -32768~32767. 유한 실수 확인 뒤 변환하며, 범위 밖이면 이번 UPS 설정 전체 거부. 쓰는 순서는 H7·H10 다음 H62 → H63 → H64.
+- **레코드 순서:** DeviceId → FloatChargeSetVoltage → ChargeSetCurrentLimit → TrickleChargeSetParameter … (구글 시트 UPS_V1 순서). SlopeVoltagePerCell은 DINT_FIELD, 기준·시간·횟수·셀 수 칸(H57·H51·H54~H56·H60·H61·H63)은 UDINT_FIELD, 나머지는 REAL_FIELD이고 모두 8 B(값 + is_available UDINT), UPS 한 대 레코드는 164 B입니다.
+- **H62~H64 쓰기:** H62 = 값 × 100 (0.01 V), H63 = 셀 수 그대로, H64 = mV/℃ 부호 있는 정수. 임의 운전 상한은 없음 (사용자 지시). 표현 한도는 H62 0 초과 655.35 V, H63 1~65535, H64 -32768~32767. 유한 실수 확인 뒤 변환하며, 범위 밖이면 이번 UPS 설정 전체 거부. 쓰는 순서는 아래 '간헐충전 쓰기 규칙'의 마지막 줄.
 - **H7·H10 쓰기:** 값 × 10. PMS 임의 운전 상한은 없음 (사용자 지시): 표현 가능한 범위는 H7 0 초과 6553.5 V, H10 0 초과 6553.5 A. 이는 장비의 허용 운전 범위가 아니다. 보호·쓰기 허가 조건과 보관·실제값 echo는 그대로 (운전 모드 조건 없음).
 
 **간헐충전 쓰기 규칙**
-- **H57은 1(전압)·2(SOC)만 씁니다 (사용자 결정).** EMS가 1·2를 보내면 그대로, 0이나 범위 밖 값이면 1, 안 보내면 UPS 지금 H57이 1·2면 그대로·아니면 1. 기준 1이면 H58·H59 = 시작·종료 전압 × 10, 기준 2면 시작·종료 SOC × SOC 단위(0 초과 100 이하). 시작·종료 중 하나만 와도 온 칸만 씀, 둘 다 오면 시작 < 종료.
+- **H57은 1(전압)·2(SOC)만 씁니다 (사용자 결정).** EMS가 1·2를 보내면 그대로, 0이나 범위 밖 값이면 1, 안 보내면 UPS 지금 H57이 1·2면 그대로·아니면 1. 기준 1이면 H58·H59 = 시작·종료 전압 × 10, 기준 2면 시작·종료 SOC(0 초과 100 이하 %) × SOC 단위. 시작·종료 중 하나만 와도 온 칸만 씀, 둘 다 오면 시작 < 종료.
 - UPS는 H58·H59 한 쌍을 시작·종료 값으로 씁니다. H57이 1이면 전압, 2이면 SOC입니다. EMS 칸은 4개(전압 2, SOC 2) 그대로 두고 PLC가 고릅니다.
 - 기준은 받은 TrickleChargeSetParameter를 씁니다. 이번에 없으면 UPS에서 읽은 H57, UPS를 아직 못 읽었으면 보관값(CF-UPS-02)의 H57을 씁니다. 그것도 없고 H58·H59도 쓰지 않으면 H57은 건드리지 않습니다.
 - 기준 1: StartVoltage·EndVoltage × 10 → H58·H59. 기준 2: StartSoc·EndSoc × SOC 단위(`GVL_PARAM.UPS_CFG_SOC_SCALE`, 기본 1) → H58·H59.
-- 시작 ≥ 종료 또는 0 이하인 설정은 거부한다. 시작 ≥ 종료는 **레지스터 단위로 바꾼 값(× 10, × SOC 단위)**으로 비교한다. 전압은 ×10 후 U16, H60·H61은 1~65535의 표현 범위만 검사한다. H57은 1·2만(0 없음), SOC는 0 초과 100 이하. 한 항목이라도 실패하면 이번 UPS 설정 전체를 거부한다.
-- 쓰는 순서는 H57 → H58 → H59 → H60 → H61입니다. 운전 모드와 상관없이 씁니다.
+- 시작 ≥ 종료 또는 0 이하인 설정은 거부한다. 시작 ≥ 종료는 **레지스터 단위로 바꾼 값(× 10, × SOC 단위)**으로 비교한다. 전압은 ×10 후 U16, H60·H61은 1~65535의 표현 범위만 검사한다. H57은 1·2만(0 없음), SOC는 0 초과 100 이하. 단위로 바꿔 반올림한 값이 0이 되는 칸(H64 빼고)도 거부하고, H65는 0 초과 6553.5 V만 받는다. H57은 검사하지 않고 1·2로 바꾼다. 한 항목이라도 실패하면 이번 UPS 설정 전체를 거부한다. 거부된 설정과 쓰기 허가가 없을 때 받은 설정은 보관값에 남기지 않고 버린다(나중에 허가가 나도 쓰지 않음).
+- 쓰는 순서는 칸 순서대로 하나씩(FC06, 되읽어 맞으면 다음 칸): H50 → H51 → … → H56 → H57 → H58 → H59 → H60 → H61 → H7 → H10 → H62 → H63 → H64 → H65(받았을 때). UPS 값과 이미 같은 칸은 건너뛰고, 한 칸이 실패하면 남은 칸은 쓰지 않고 다음 비교(1초) 때 다시 본다. 운전 모드와 상관없이 씁니다. UPS 드라이버 쓰기 칸에서 설정은 가장 늦은 차례다 (사고 대응 > EMS UPS 명령 > 온도보상 복구 > 설정).
 
 **시험 기준**
 - ChargeSetCurrentLimit = 10.0 수신 → H10 = 100. FloatChargeSetVoltage = 545.0 → H7 = 5450
@@ -509,24 +525,37 @@ PMS가 장비(UPS·BMS)에 쓰는 모든 것(EMS 명령, 설정 쓰기·복구, 
 
 **시험 기준:** BatWarrning 41, 셀 최고 온도 41.5 ℃ → BAT Warning10 b0 = 1
 
+**처리 흐름 (코드 위치, 2026-12-16):** UPS 설정은 아래 8단계로 처리합니다.
+
+| 단계 | 하는 일 | 코드 위치 | 요구 |
+|---|---|---|---|
+| 1. 받기 | EMS `config/ups`를 받아 둠 (적용은 안 함) | `FB_MqttSubscribe`·`F_MqttDistribute` → `GVL_MQTT.g_astUpsConfig` → `PRG_Mqtt` → `GVL_IF.g_stUpsConfigRx` | RD-MQTT-01 |
+| 2. 넘기기 | 받은 설정을 깨지지 않게 복사해 UPS 드라이버에 넘김 | `MAIN` 본문 (`g_nUpsConfigSeq` 확인) → 드라이버 입력 `i_stConfig` | CF-UPS-01 |
+| 3. 검사·적용 | 칸마다 범위 검사 → 레지스터 값으로 바꿈. 하나라도 틀리면 전체 거부 | `FB_SebangUps.A_Config` → `M_CfgLoad` | CF-UPS-01 |
+| 4. 보관 | EMS가 보낸 값을 보관 (정전 뒤에도 남음) | `GVL_PERSIST.g_astUpsDesired` (`A_Config`가 넣고 `MAIN.fbPersistSave`가 저장) | CF-UPS-02 |
+| 5. 비교·다시 쓰기 | 1초마다 UPS 값과 보관값을 비교해 다른 칸을 FC06으로 다시 씀 | `FB_SebangUps.A_Config`(1초 비교) → `A_WriteQueue`(FC06 쓰기) → `M_CfgEnd`(결과 기록) | CF-UPS-01, CF-UPS-03 |
+| 6. 온도보상 복구 | 온도보상이 꺼져 있으면 10초마다 H120 시작 명령 | `FB_SebangUps.A_TempCompRestore` | CF-UPS-03 |
+| 7. echo | UPS 실제 설정값을 `config/ups` echo로 보냄 | `FB_SebangUps.A_Config`(`q_stCfgActual`) → `PRG_Mqtt` → `FB_MqttMain`(`g_stUpsConfigEcho`) | CF-UPS-01 |
+| 8. 이중화 | 보관값을 상대 PLC와 맞춤 | `FB_RedSync`, `ST_RedSyncCfg` | RED-01 |
+
 ### CF-UPS-02 설정 보존 — 확정
 
 - EMS에서 받은 UPS 설정값과 기능 켜짐 상태(간헐충전, 온도보상)를 PMS 유지 변수(GVL_PERSIST)에 보관합니다.
-- 저장은 FB_PersistSave로 합니다. 바뀌면 1초 뒤 바로 저장하고, 60초마다 주기 저장합니다.
+- 저장은 FB_PersistSave로 합니다. UPS 보관값이 바뀌면 같은 스캔에 바로 저장을 요청하고(1초 기다림 없음), 60초마다 주기 저장합니다. 사고 대응 스위치·BMS 랙 선택표도 FB_PersistSave 비교 목록에 넣지 않고 MAIN이 바뀜을 보고 바로 저장을 요청합니다. 그래서 이 둘을 바꿔도 "운영 설정 바뀜" 기록은 남지 않습니다.
 - **전원 장애 저장 (사용자 결정):** 제어기(CX5130)의 내장 1초 UPS가 전원 장애를 알리면(`FB_S_UPS_CX51x0`, `eSUPS_CheckPowerStatus`, 라이브러리 `Tc2_SUPS`) 바로 저장합니다. HELIOS `FB_PmsStatus`와 같은 방식입니다. 1초 UPS가 버티는 동안 저장을 마칩니다. 윈도우 종료는 하지 않습니다(상태 확인 모드). 내장 UPS가 없는 제어기(로컬 런타임 등)에서는 신호가 안 들어올 뿐 동작은 같습니다.
 
 **시험 기준:** EMS 설정을 받으면 보관값에 남고, 같은 스캔에 바로 저장 요청이 나갑니다(H50 = 12.0 A → 120).
-- 제어기 전원을 끊음 → 전원 장애 감지 → 바로 저장 요청 (저장 횟수 +1). 다시 켜면 끊기 직전 값으로 시작 (예: 사고 대응 스위치를 바꾸고 60초 안에 전원을 끊어도 바뀐 값이 남음). 실제 CX5130에서만 확인 가능
+- 제어기 전원을 끊음 → 전원 장애 감지 → 바로 저장 요청 (저장 횟수 +1). 다시 켜면 끊기 직전 값으로 시작 (예: 마지막 주기 저장 30초 뒤 전원을 끊으면, 다시 켤 때 "PMS 시작" 메시지의 직전 동작 시각이 끊기 직전 시각). 실제 CX5130에서만 확인 가능
 
 **구현 범위:** 보관값은 17칸입니다: 칸 0~11 = H50~H61(주기적·펄스 방전, 간헐충전), 칸 12 = H7, 13 = H10, 14 = H62, 15 = H63, 16 = H64. 보관값 칸 수가 바뀐 프로그램을 PLC에 처음 올리면 예전 보관값이 지워질 수 있습니다 (EMS가 설정을 한 번 다시 보내면 됨).
 
 ### CF-UPS-03 설정 복구 — 확정
 
-- **보관값을 다시 씁니다 (사용자 결정 2026-12-16, v2.102. 예전 'UPS 값 받아들이기'를 바꿈).** PMS는 UPS 설정 레지스터를 **1초마다** 보관값(EMS가 마지막으로 보낸 설정, CF-UPS-02)과 비교해, 다른 칸이 있으면 **보관값을 UPS에 다시 씁니다.** UPS HMI·현장에서 바꾼 값, UPS가 재기동해 돌아간 기본값, PMS 재시작 뒤 달라진 값 모두 보관값으로 되돌립니다. 보관값은 EMS가 새 설정을 보낼 때만 바뀝니다. EMS가 한 번도 보내지 않은 칸은 쓰지 않습니다. 다시 쓴 결과는 echo(UPS 실제값)로 EMS에 보입니다.
-- **기록:** 다시 써서 맞추면 `CfgApplied` "복구: …"를 남깁니다. 쓰다가 실패하면(되읽기 불일치·시간 초과) 비교 때마다 계속 다시 쓰고, 실패는 CfgNotApplied로 처음 1번만 기록합니다.
-- **echo:** config/ups echo는 UPS 실제 설정값입니다. H7·H10 ÷10, H50·H52·H53 ÷10, H51·H54~H56·H60·H61·H63 그대로, H57 그대로, H58·H59는 H57 = 0·1이면 전압 칸(÷10, 0도 전압), 2이면 SOC 칸(÷SOC 단위), H62 ÷100, H64 부호 있는 정수, H65 ÷10. UPS 데이터가 무효(통신 끊김)면 모든 칸 is_available = 0. 이중화면 Active만 보냄.
+- **보관값을 다시 씁니다 (사용자 결정 2026-12-16, v2.102. 예전 'UPS 값 받아들이기'를 바꿈).** PMS는 UPS 설정 레지스터를 **1초마다** 보관값(EMS가 마지막으로 보낸 설정, CF-UPS-02)과 비교해, 다른 칸이 있으면 **보관값을 UPS에 다시 씁니다.** UPS HMI·현장에서 바꾼 값, UPS가 재기동해 돌아간 기본값, PMS 재시작 뒤 달라진 값 모두 보관값으로 되돌립니다. 보관값은 EMS가 새 설정을 보낼 때만 바뀝니다. EMS가 한 번도 보내지 않은 칸은 쓰지 않습니다. 예외: H57은 EMS가 보내지 않아도 설정을 받을 때마다 정한 값(1·2)을 보관값에 넣고 복구합니다 (2026-12-16 사용자 확정). 다시 쓴 결과는 echo(UPS 실제값)로 EMS에 보입니다.
+- **기록:** 다시 써서 맞추면 `CfgApplied` "복구: …"를 남깁니다. 쓰다가 실패하면(쓰기 실패, 한 칸 10초 `i_tCfgTimeout` 안에 못 보냄, 되읽기 불일치) 비교 때마다 계속 다시 쓰고, 실패는 CfgNotApplied로 처음 1번만 기록합니다.
+- **echo:** config/ups echo는 UPS 실제 설정값입니다. H7·H10 ÷10, H50·H52·H53 ÷10, H51·H54~H56·H60·H61·H63 그대로, H57 그대로, H58·H59는 H57이 2면 SOC 칸(÷SOC 단위), 그 밖(0·1 등)이면 전압 칸(÷10), H62 ÷100, H64 부호 있는 정수, H65 ÷10. UPS 데이터가 무효(통신 끊김)면 모든 칸 is_available = 0. 이중화면 Active만 보냄.
 - 켜져 있어야 하는 기능이 꺼져 있으면 시작 명령을 다시 보냅니다. 온도보상은 STATUS2 b2(Status b17)로 판단합니다. 간헐충전은 UPS 상태로 켜짐을 확인할 칸이 없어 복구하지 않고, 켜짐 보관값만 남깁니다.
-- **UPS 고장·e-stop 중에도 씁니다.** 쓰기 요청을 기다리는 중에 데이터가 무효(통신 끊김)가 되면 쓰지 않고, 실패로 세지 않고 돌아올 때까지 기다립니다. 온도보상 켜짐 자동 복구(시작 명령 다시 보내기)만 e-stop 중 쉽니다.
+- **UPS 고장·e-stop 중에도 씁니다.** 쓰기 요청을 기다리는 중에 데이터가 무효(통신 끊김)가 되면 쓰지 않고, 실패로 세지 않고 돌아올 때까지 기다립니다. 온도보상 켜짐 자동 복구(시작 명령 H120 다시 보내기)만 e-stop(I50 b0) 중 쉽니다. 이 복구는 UPS 데이터 유효·쓰기 허가일 때만 보내고, EMS UPS 명령을 기다리거나 보내는 중에도 쉬며, EMS 21·22가 오면 기다리던 복구는 버립니다.
 - 다시 쓰기 실패에 횟수 제한·알람은 없습니다 (사용자 결정). 온도보상 자동 복구도 횟수 제한 없이 10초마다 다시 보냅니다.
 
 **시험 기준**
@@ -580,8 +609,8 @@ PMS가 장비(UPS·BMS)에 쓰는 모든 것(EMS 명령, 설정 쓰기·복구, 
   | 이벤트 | 종류 | 문구 |
   |---|---|---|
   | CauseActive | 알람 (원인마다 발생·해소) | UPS n 사고·고장 k단계: 원인. 심각도 1~3 Warning, 4~5 Error, 6 Critical |
-  | StageChange | 메시지 | UPS n 사고·고장 단계 a → b |
-  | CommLost | 알람 | UPS n 통신장애 - 끊긴 동안 사고·고장 판정은 마지막 값 유지 (한 번이라도 통신이 됐던 UPS만). **BMS 통신 끊김은 여기서 남기지 않고 코어 보호 4번 칸(BmsComm, FB_EventLog)만 남김** |
+  | StageChange | 메시지 (Info) | UPS n 사고·고장 단계 a → b |
+  | CommLost | 알람 (Warning) | UPS n 통신장애 - 끊긴 동안 사고·고장 판정은 마지막 값 유지 (한 번이라도 통신이 됐던 UPS만). **BMS 통신 끊김은 여기서 남기지 않고 코어 보호 4번 칸(BmsComm, FB_EventLog)만 남김** |
   | RespCmd | 메시지 | UPS n 대응: 동작(명령) 명령 보냄. 그 동작을 처음 보낼 때 1번 (2초마다 다시 보내는 것은 남기지 않음) |
   | RespDone | 메시지 | UPS n 대응: 동작(명령) 완료 (보낸 횟수 n / 이미 그 상태였음) |
   | RespFail | 알람 (Error) | UPS n 대응 오류: 동작(명령) 10초 넘게 안 됨, 계속 보내는 중. 되면 해소 |
@@ -591,7 +620,7 @@ PMS가 장비(UPS·BMS)에 쓰는 모든 것(EMS 명령, 설정 쓰기·복구, 
   | CmdSent·CmdMode·CmdNotSent | 메시지 (Info·Info·Warning) | EMS UPS 명령마다 끝 결과 1번 (WR-UPS-01 '명령 기록'). UPS 드라이버가 남김 |
   | BatCmdSent·BatCmdNotSent | 메시지 (Info·Warning) | EMS BAT 명령마다 끝 결과 1번 (WR-BAT-01 '명령 기록'). BMS 드라이버가 남김 |
 
-  PMS가 켜진 뒤 15초 동안은 기록하지 않습니다 (통신이 붙기 전 값으로 기록하지 않기 위해).
+  PMS가 켜진 뒤 15초 동안은 이 표의 기록(FB_UpsSafetyLog: 원인·단계·UPS 통신장애·대응)을 하지 않습니다 (통신이 붙기 전 값으로 기록하지 않기 위해). 15초가 지나면 그때 걸려 있는 원인·통신장애·대응 오류를 알람으로 띄우고, 그동안의 단계 바뀜과 대응 명령·완료는 남기지 않습니다. UPS·BAT 명령과 UPS 설정 기록은 쉬지 않습니다.
 - **통신장애:** 단계와 별도 상태로 띄웁니다. UPS나 BMS 통신이 끊긴 동안에는 그 장비 조건으로 단계를 내리지 않습니다.
 - **맵에 없는 조건:** DC 전로 단락, Off-gas, 소화설비는 칸만 둡니다. 배터리 DC 전로 지락 1·2단계는 RCD 1·2단계입니다.
 - **DC Link 단락 (세방 회신):** 전용 비트가 없고 배터리 저전압, 배터리 과전류·과전류 정지, 출력 R·S·T 저전압·과전류·과전류 정지, 입력 휴즈 단선 정지 알람이 뜹니다. **따로 판정하지 않습니다 (사용자 결정).** 세방은 비트만 띄우고 PMS는 뜬 비트마다 정해진 단계·대응을 수행합니다 (1·3·4단계: BBC·정류부 정지, 인버터 바이패스 절체 뒤 정지, 충전 컨택터 열기). 알람이 매번 함께 뜨지 않으므로 조합이나 DC Link 전압으로 7쪽 표의 5단계를 만들지 않습니다.
@@ -601,7 +630,7 @@ PMS가 장비(UPS·BMS)에 쓰는 모든 것(EMS 명령, 설정 쓰기·복구, 
   |---|---|
   | 대표 단계 (0~6) | 걸린 단계 중 가장 높은 것 |
   | 단계 목록 (WORD) | bit n = n단계. 높은 순서로 모두 보여 줄 때 사용 |
-  | 원인 비트 (UDINT) | b0 SPD, b1 UPS 경고장, b2 BMS Minor, b3 BMS Major, b4 입력·정류부 중고장, b5 출력 중고장, b6 인버터 중고장, b7 지락(RCD) 1단계, b8 BBC 중고장, b9 지락(RCD) 2단계, b10 BMS Level 3, b11 화재, b12 ESD |
+  | 원인 비트 (UDINT) | b0 SPD, b1 UPS 경고장, b2 BMS Minor, b3 BMS Major, b4 입력·정류부 중고장, b5 출력 중고장, b6 인버터 중고장, b7 지락(RCD) 1단계, b8 BBC 중고장, b9 지락(RCD) 2단계, b10 BMS Level 3, b11 화재, b12 ESD. 대응 원인(`q_nRespCause`)은 같되 b4를 I44 b7 입력 상회전·I45 b9 Pre Magnet Fail을 뺀 I44·I45 중고장으로 다시 정하고, b13 MBS C/B Fail(I50 b7)을 더함 |
   | UPS·BAT 통신장애 (BOOL) | 단계와 별도 상태 |
 
 - **EMS 표시:** 단계는 **EMS가 `ups`·`bat` 비트로 직접 계산해 표시**합니다. 이 표(조건과 비트)가 EMS에 주는 판정표입니다. PMS 안 계산(`FB_UpsSafetyStage`)은 비교용으로만 남깁니다.
@@ -661,7 +690,7 @@ PMS가 장비(UPS·BMS)에 쓰는 모든 것(EMS 명령, 설정 쓰기·복구, 
 | 기동 안 됨 | I44 b7 입력 상회전, I45 b9 Pre Magnet Fail | **명령 없음** (이미 켜지지 않는 상태). 3단계 알람은 그대로 |
 | BBC 정지 | I46 중고장 (b4 빼고), I51 b11~13 (BMS Major, 지락(RCD) 1·2) | BBC 정지 (BMS Major는 위 표대로 BBC 정지 뒤 충전·방전 컨택터 열기도 함) |
 | 10분 후 정지 | I46 b4 배터리 과전류 | **바로** BBC 정지 (10분은 UPS가 기다린 뒤 비트를 띄움) |
-| 인버터 정지 To Bypass | I47 b11~13 출력 과전류 Trip, I48 인버터 중고장 전부, I50 b7 MBS C/B Fail | 바이패스 절체 → **확인되면** 인버터 정지 |
+| 인버터 정지 To Bypass | I47 b11~13 출력 과전류 Trip, I48 인버터 중고장 전부(b0~5·b15), I50 b7 MBS C/B Fail | 바이패스 절체 → **확인되면** 인버터 정지 |
 | (화재) 정류부·BBC 정지, 인버터 정지 To Bypass | I51 b14 화재 | 위 표 화재: 인버터·BBC·정류부 정지 + BMS 전부 열기 (바이패스 절체 안 함, 맵과 다름, 사용자 결정) |
 | 15분 후 인버터 정지 To Bypass | I47 b8~10 출력 과전류 R/S/T | **바로** 바이패스 절체 → 확인되면 인버터 정지 (15분은 UPS가 기다림) |
 | 정류부·BBC·인버터 정지, 출력 차단 | I50 b0 ESD | 위 표 ESD: BMS 비상정지(40012)만. UPS는 보내지 않음 (UPS가 스스로 처리). 출력 차단은 하드웨어 |
@@ -679,25 +708,28 @@ PMS가 장비(UPS·BMS)에 쓰는 모든 것(EMS 명령, 설정 쓰기·복구, 
 |---|---|---|
 | 충전 컨택터 열기 | BMS 40014 = 0 | 30026 b0 = 0 (컨택터 상태를 읽고 있을 때) |
 | BMS 컨택터 전부 열기 | BMS 40014·40015 = 0 (FC16) → 응답 정상 → 40013 = 0 (BAT 2와 같음) | 30026 = 0 그리고 30027 = 0 |
-| 바이패스 절체 | UPS H109 To Bypass | BypassStatus b0 (Load On Bypass) = 1 |
-| BBC 정지 | UPS H107 BBC OFF | BBCStatus b0 (BBC Mode) = 0 |
-| 정류부 정지 | UPS H103 정류부 OFF | RectStatus b0 (Rect Mode) = 0 |
-| 인버터 정지 (화재, To Bypass 뒤) | UPS H105 인버터 OFF | InverterStatus b0 (인버터 기동, I48 b6) = 0 |
+| 바이패스 절체 | UPS H109 To Bypass | I48 b12 Load On Bypass = 1 (보고 BypassStatus b0) |
+| BBC 정지 | UPS H107 BBC OFF | I46 b12 BBC Mode = 0 (보고 BBCStatus b0) |
+| 정류부 정지 | UPS H103 정류부 OFF | I45 b11 Rect Mode = 0 (보고 RectStatus b0) |
+| 인버터 정지 (화재, To Bypass 뒤) | UPS H105 인버터 OFF | I48 b6 인버터 기동 = 0 (보고 InverterStatus b0) |
 | BMS 비상정지 (ESD) | BMS 40012 Emergency Shutdown = 1 | System Lock (어느 랙이든 S+0 b8 또는 S+3 b13) = 1. **한 번은 꼭 보낸 뒤** 확인 (실장비 확인 필요) |
+
+UPS 동작은 UPS 통신 정상일 때, BMS 동작은 BMS 통신 정상(컨택터 상태를 읽을 때)일 때만 됨으로 봅니다. 확인은 장비 맵 비트로 합니다 (EMS 보고 칸은 보지 않음, 코어 R6).
 
 **확인·재시도**
 - 먼저 확인해서 이미 그 상태면 명령하지 않습니다 (UPS가 스스로 바이패스로 넘어간 경우 등).
   - **3초 확인:** 원인이 생길 때 (아직 명령을 보낸 적 없는데) 이미 그 상태면 **3초 계속 그대로**일 때 '됨'으로 둡니다. 그 사이 상태가 바뀌면(직전 켜기 명령이 늦게 반영됨 등) 바로 명령합니다. 이 3초 동안 명령은 보내지 않고, 뒤 UPS 동작도 막지 않습니다. 명령을 보낸 뒤 그 상태가 되면 기다리지 않고 바로 '됨'입니다.
   - **비상정지(ESD)는 예외:** 이미 그 상태여도 한 번은 보냅니다. 보낸 뒤 그 상태면 '됨'. (v2.99: ESD가 보내는 것은 BMS 40012뿐. UPS H126은 보내지 않음)
 - **계속 보내기 (데스틴 PCS 통신 방식):** 명령 → **2초**(응답 대기 1초 + 쉼 1초) 뒤에도 안 됐으면 다시 명령. **될 때까지 멈추지 않고** 보냅니다.
-  - **10초** 넘게 안 되면 그 동작에 오류를 띄웁니다(`q_wFailed`). 오류가 떠도 계속 보내고, 되면 오류는 꺼집니다. 오류를 EMS로 보내는 칸은 두지 않습니다 (PLC 안에서만, 사용자 결정). EMS가 단계와 상태 비트로 직접 판단해 띄웁니다. 예: 4단계인데 `BBCStatus` b0 = 1이 10초 넘게 계속 → 'BBC 정지 안 됨'. PMS는 그동안 계속 보냅니다.
+  - **10초**(그 동작을 처음 보내려 한 때부터 될 때까지, 드라이버가 받지 않았어도. 3초 먼저 확인 동안은 세지 않음) 넘게 안 되면 그 동작에 오류를 띄웁니다(`q_wFailed`). 오류가 떠도 계속 보내고, 되면 오류는 꺼집니다. 오류를 EMS로 보내는 칸은 두지 않습니다 (PLC 안에서만, 사용자 결정). EMS가 단계와 상태 비트로 직접 판단해 띄웁니다. 예: 4단계인데 `BBCStatus` b0 = 1이 10초 넘게 계속 → 'BBC 정지 안 됨'. PMS는 그동안 계속 보냅니다.
   - 드라이버가 못 받은 명령(바쁨·통신 끊김)은 2초를 기다리지 않고 다음 스캔(10 ms)에 다시 시도합니다. 보낸 횟수(`q_anTry`)는 드라이버가 받은 것만 셉니다.
   - 시간 값: `i_tResend` 2초, `i_tFail` 10초, `i_tConfirm` 3초 (FB 입력 기본값).
 - 된 동작은 원인이 사라졌다가 다시 생길 때까지 다시 하지 않습니다. 사람이 현장에서 다시 켠 것을 PMS가 되돌려 끄지 않기 위해서입니다.
 - **이중화 절체 때도 이 기억을 이어받습니다** (RED-01). 넘겨받은 PLC는 상대가 이미 한 동작을 '됨'으로 두고 다시 보내지 않습니다.
 - UPS 명령은 스캔마다 하나씩, 흐름도 순서대로 보냅니다: 바이패스 절체 → 인버터 정지(절체 확인 뒤) → BBC 정지 → 정류부 정지. **앞 동작이 되거나 오류(10초)가 뜨면** 다음 동작을 보냅니다. 오류가 뜬 앞 동작도 계속 보냅니다. BMS는 '전부 열기'가 필요하면 '충전 컨택터 열기'는 따로 하지 않습니다.
-- **쓰기 차례:** UPS·BMS 드라이버의 쓰기 칸은 하나입니다. MAIN은 UPS·BMS 드라이버 주기 바로 뒤에 사고 대응을 부르고, 그다음에 UPS 설정 쓰기(CF-UPS-01)·EMS UPS 명령·BMS 일반 명령(코어, 랙, 컨택터)을 부릅니다. 칸이 비면 사고 대응이 먼저 씁니다.
-- 스위치를 끄거나 쓰기 관문이 닫히면 진행 중인 동작을 모두 멈추고 처음 상태로 돌립니다.
+- BMS 동작(충전 열기·전부 열기·비상정지)은 UPS 순서를 기다리지 않고 원인이 생긴 스캔부터 보냅니다(BMS도 스캔마다 하나). 예외는 BMS Major의 충전·방전 열기(BBC 정지 뒤)뿐이고, 입력·정류부 중고장(b4)·BMS Level 3·화재가 같이 걸리면 그 원인의 충전 열기·전부 열기는 BBC 정지를 기다리지 않습니다.
+- **쓰기 차례:** 쓰기는 드라이버 안에서 고릅니다. UPS 드라이버는 대기 칸 4개 중 사고 대응 > EMS UPS 명령 > 온도보상 복구(H120) > 설정 순서로 하나를 골라 FC06으로 한 칸씩 씁니다. BMS 드라이버는 일괄 닫기·열기 2단계 > 사고 대응 > EMS BAT 1~10 > 11·12 > 시각 동기 순이고 코어 디스패처는 그 뒤입니다. 사고 대응은 MAIN이 드라이버 주기 뒤에 불러 요청을 넣고, 다음 스캔 드라이버 주기에서 나갑니다.
+- 스위치를 끄거나 쓰기 관문이 닫히면 진행 중인 동작을 모두 멈추고 처음 상태로 돌립니다. 단 지금 코드는 BMS Major 컨택터 열기 기억(`_bMajorDcArmed`)을 지우지 않아, 다시 켜면 BBC 정지 전에 충전·방전 컨택터 열기가 먼저 나갑니다 (2026-12-16 사용자 확정, 코드 그대로).
 - **ESD (사용자 결정, v2.99 개정):** UPS에는 아무 명령도 보내지 않습니다. 세방 회신(Q2): "UMS는 ESD를 제어하지 않고 상태만 모니터링, 바이패스 포함 출력 차단은 UPS 자체 ESD 동작 사양". PMS는 I50 b0로 ESD를 6단계로 보고 기록만 하고, BMS에만 비상정지(40012 = 1)를 보냅니다. 인버터·BBC·정류부를 하나씩 끄거나 컨택터를 여는 명령도 보내지 않습니다 (다른 원인이 요구해도). BMS 명령은 위 표의 확인 신호가 될 때까지 2초마다 다시 보내고, 10초 넘으면 오류를 띄웁니다. (BMS 비상정지는 세방 답변 범위 밖이라 유지, 사용자가 다시 정하면 바꿈)
 - **화재 (사용자 결정):** 바이패스 절체를 하지 않고(다른 원인이 요구해도), 인버터 → BBC → 정류부를 앞 동작을 기다리지 않고 연달아 보내고, BMS 컨택터를 전부 엽니다. 단계는 5 그대로.
 - **바이패스 이상:** UPS 경고 I49(바이패스 저·고전압, 저·고주파, 정전, 상회전 = Warning1 b16~25)가 하나라도 있고 아직 바이패스가 아니면, 바이패스 절체(H109)를 보내지 않습니다(맵: 'To Bypass 절체 안 됨'). 인버터 정지 To Bypass도 절체가 확인되지 않으니 하지 않습니다(부하 유지). 이 동안 이벤트 로그 알람 `BypassBlocked`를 띄웁니다. 바이패스가 정상으로 돌아오면 그때 절체 → 인버터 정지. 이미 바이패스로 운전 중이면 해당 없음.
@@ -707,13 +739,28 @@ PMS가 장비(UPS·BMS)에 쓰는 모든 것(EMS 명령, 설정 쓰기·복구, 
 
 **BMS 쓰기:** 대응은 BMS 드라이버도 바로 부릅니다 (충전 컨택터 열기 = 40014 = 0, 전부 열기 = 40014·40015 = 0 → 40013 = 0, 비상정지 = 40012 = 1). 드라이버가 못 받으면(바쁨·통신 끊김·쓰기 허가 없음) 다음 스캔에 다시 보내고 보낸 횟수에 넣지 않습니다. 받은 뒤에는 UPS 동작처럼 2초 기다려 안 됐으면 다시 보냅니다.
 
-**UPS 쓰기:** 대응은 UPS 드라이버를 바로 부릅니다. 드라이버 쓰기 칸은 하나라 대응·EMS 명령·설정 쓰기 중 먼저 들어온 것부터 보내고, 못 들어간 요청은 다음 스캔에 다시 시도합니다. 세기·대응 중 막음은 없습니다.
+**UPS 쓰기:** 대응은 UPS 드라이버를 바로 부릅니다. 드라이버 쓰기 칸은 하나라 사고 대응 > EMS UPS 명령 > 온도보상 복구 > 설정 순서로 하나를 골라 보내고, 못 들어간 요청은 다음 스캔에 다시 시도합니다. 세기·대응 중 막음은 없습니다.
 
 **대응 중 EMS 명령:** 대응 중에도 EMS BAT 닫기 명령을 거절하지 않고 보냅니다.
 
 **기록:** 동작마다 처음 보낸 명령, 완료, 10초 오류(알람)를 PMS 이벤트 로그에만 남깁니다 (SQ-01 기록 표 RespCmd·RespDone·RespFail). 2초마다 다시 보내는 것은 남기지 않습니다. 동작 이름에 명령을 함께 적습니다 (예: "BBC 정지(H107)", "충전 컨택터 열기(BMS 40014=0)"). EMS로는 보내지 않습니다.
 
 **ESS 공통 코어 보호 규칙 (사용자 결정):** `GVL_PERSIST.g_astRuleCfg` 1~5번(PCS 고장, PCS 통신 끊김, BMS 고장, BMS 통신 끊김, 접속점 계측 무효)은 **조치 없음, 알람만**입니다. 배터리를 UPS에서 떼는 일은 이 SQ-05만 합니다. PERSISTENT 값이라 이미 돌던 PLC에는 새 기본값이 들어가지 않으니, 온라인으로 1~5번 조치를 None으로 바꾸거나 보관값을 초기화해야 합니다.
+
+**보호 칸 구성 (v2.110, 코드 그대로):** 칸은 7개입니다(`GVL_PARAM.RULE_COUNT = 7`). STD 6번 칸 "PCS 보호 상태"(`FB_ProtPcsProt`)는 PCS가 없어 쓰지 않고, 6·7번은 현장 연기 감지입니다. **모든 칸이 알람만**(조치 None)이고, 장비 명령은 SQ-05 사고·고장 대응만 냅니다.
+
+| 칸 | 조건 모듈 (ID) | 범위 | 조치 | 비고 |
+|---|---|---|---|---|
+| 1 | `FB_ProtPcsFault` (901) | Pcs | None (알람만) | PCS 없음: 걸리지 않음 |
+| 2 | `FB_ProtPcsComm` (902) | Pcs | None | PCS 없음: 걸리지 않음 |
+| 3 | `FB_ProtBmsFault` (903) | Bms | None (배터리 조치도 None) | BMS 컨택터 열기는 SQ-05만 |
+| 4 | `FB_ProtBmsComm` (904) | Bms | None | BMS 통신 끊김 기록은 이 칸만 (RD-LOG-01) |
+| 5 | `FB_ProtPccInvalid` (905) | Pcc | None | 접속점 계측점 없음: 걸리지 않음 |
+| 6 | `FB_RuleBit` `g_fbSmoke1` (205) | Site | None, 대응 칸 비움 | TS-60 연기 접점 (DI 1, DV-18) |
+| 7 | `FB_RuleBit` `g_fbSmoke2` (206) | Site | None, 대응 칸 비움 | ASD-57 연기 알람 (DV-19) |
+
+- 연기 감지(6·7번)는 PMS 사고·고장 단계(SQ-01 표)에 넣지 않습니다. PMS는 알람과 fire_detector 토픽(RD-MQTT-01)만 내고, 연기를 몇 단계로 볼지는 EMS가 그 토픽으로 판단합니다. 화재 단계(5단계)는 UPS 맵 I51 b14만 봅니다.
+- 아날로그 센서 값 판정(`FB_RuleValue`: 온습도·IMD·지락 누설전류 등)은 등록하지 않았습니다. 등록하면 `RULE_COUNT`와 `GVL_PERSIST.g_astRuleCfg`(PERSISTENT) 크기가 바뀝니다.
 
 **하지 않는 것:** 복귀(다시 켜기)는 사람이 합니다. ESD 비상정지 해제(UPS, BMS 40031 초기화)도 사람이 합니다. 2단계(BMS Minor)·3단계(BMS Major 등)로 연 충전 컨택터도 원인이 풀린 뒤 사람이 닫습니다. 입력 정전 등(원인 b4)으로 연 충전 컨택터도 복전 뒤 사람이 닫습니다 (사용자 결정). ESD 때 바이패스 절체는 하지 않습니다. MCCB Trip은 명령이 없어(세방 3차 Q8) 하지 않습니다. UPS가 Trip한 결과만 MCCB_Status b6으로 봅니다. 바이패스까지 끊는 출력 완전 차단(6단계)은 통신 명령이 없어 ESD 하드웨어(사람) 몫입니다. BMS 비상정지(40012)는 ESD 때만 씁니다. **랙 고장(RACK Fault 비트) 때 그 랙만 떼는 것도 하지 않습니다**: 랙 분리는 BMS 자체 보호에 맡기고 PMS는 보고만 합니다 (사용자 결정. 사람이 떼려면 BAT 명령 12). Level 3은 3.1/3.2를 나누지 않습니다.
 
@@ -754,12 +801,12 @@ PMS가 장비(UPS·BMS)에 쓰는 모든 것(EMS 명령, 설정 쓰기·복구, 
 
 ## 4-2. 이중화
 
-PMS 제어기 2대(수집장치, 3차년도 구입)를 **프라이머리·세컨더리**로 씁니다. 평소에는 프라이머리가 동작하고(코어 상태 Active), 세컨더리는 대기합니다(Standby). 프라이머리가 죽으면 세컨더리가 넘겨받아 동작하고, 프라이머리가 돌아오면 다시 넘겨줍니다(코어 Handover). 아래 '동작 중인 쪽' = 지금 Active인 PLC입니다. 코어 이중화(`10_Core/90_Redundancy`, `PRG_Redundancy`)를 씁니다. **장비가 오기 전까지 `GVL_SITE.RED_SET.bUse = FALSE`** 그대로 둡니다.
+PMS 제어기 2대(수집장치, 3차년도 구입)를 **프라이머리·세컨더리**로 씁니다. 평소에는 프라이머리가 동작하고(코어 상태 Active), 세컨더리는 대기합니다(Standby). 프라이머리가 죽으면 세컨더리가 넘겨받아 동작하고, 프라이머리가 돌아오면 다시 넘겨줍니다(코어 Handover). 아래 '동작 중인 쪽' = 지금 Active인 PLC입니다. 코어 이중화(`10_Core/90_Redundancy`, `PRG_Redundancy`)를 씁니다. **이중화 장비가 연결되어 `GVL_SITE.RED_SET.bUse = TRUE`**이고, Net ID는 프라이머리 10.1.177.153.1.1, 세컨더리 5.49.245.140.1.1입니다 (사용자 확인 2026-12-16, v2.109). 역할은 PLC 자신의 AMS Net ID로 정하므로 P·S에 같은 프로그램을 올립니다.
 
 ### RED-01 설정 동기화 — 잠정
 
 - 동작 중인 쪽이 운영 설정을 매 스캔 EAP 변수 하나(`ST_RedSyncCfg`)로 보내고, 대기 중인 쪽은 상대가 동작 중이고 통신이 정상일 때 **다른 값만** 덮어씁니다 (코어 `FB_RedSync`).
-- **UPS 항목:** UPS 설정 보관값(`g_astUpsDesired`: EMS 설정 칸, 온도보상·간헐충전 켜짐)과 사고 대응 스위치(`g_bUpsSafetyRespEnable`). 형식 번호(`nProtoVer`, 지금 5)가 다르면(두 PLC 프로그램이 다르면) 받은 값을 낡은 것으로 보고 쓰지 않습니다.
+- **UPS 항목:** UPS 설정 보관값(`g_astUpsDesired`: EMS 설정 칸, 온도보상·간헐충전 켜짐)과 사고 대응 스위치(`g_bUpsSafetyRespEnable`). 형식 번호(`nProtoVer`, 지금 6. 다르면 받은 값·된 동작 기억을 쓰지 않고 5초 뒤 "동기화 값 못 받음" 알람, 프라이머리는 복귀하지 않음. 사이트 비상정지·정지 기억(STD P11 FR-08)은 PCS가 없어 동기화하지 않음)가 다르면(두 PLC 프로그램이 다르면) 받은 값을 낡은 것으로 보고 쓰지 않습니다.
 - 받은 값으로 설정을 바꾸면 바로 PERSISTENT 저장을 요청합니다 (CF-UPS-02와 같은 '바로 저장').
 - BMS 랙 선택표(`g_awBmsRackMask`)는 동기화하지 않습니다. 랙 명령은 BMS의 실제 랙 컨택터 상태(Input 30027)를 바탕으로 쓰기 때문입니다 (WR-BAT-01).
 - 모듈 설정 묶음(`g_stModuleSet`)은 코어 규칙대로 동기화하지 않습니다 (HMI가 두 PLC에 씀).
@@ -767,7 +814,7 @@ PMS 제어기 2대(수집장치, 3차년도 구입)를 **프라이머리·세컨
   - 이 PLC가 동작 중이 되는 순간(절체·복귀) 기억한 비트를 이어받습니다. 그 동작의 원인이 새로 읽은 값으로 다시 잡히면 '됨'으로 두고 명령을 보내지 않습니다. 인버터 정지(b5)를 이어받으면 바이패스 확인을 기다리지 않습니다. 충전·방전 컨택터 열기(b8)를 이어받으면 BBC 정지 확인을 기다리지 않습니다.
   - 이어받은 비트는 장비 쓰기가 허가되고 UPS를 읽기 시작한 뒤 3초 동안 원인이 안 잡히면 버립니다. 어떤 경우든 동작 중이 된 뒤 30초가 지나면 버립니다 (옛 기억이 나중에 새 고장을 막지 않게).
   - 판정 값(SQ-01)은 넘기지 않습니다.
-- **크기 고정:** 동기화 변수는 **512 B로 고정**하고 끝에 남는 자리(`abSpare`, 지금 20 B)를 둡니다. 칸이 늘어도 512 B 안이면 XAE EAP 변수를 다시 바꾸지 않습니다. XAE의 RedSyncCfg(Publisher·Subscriber)는 `ARRAY [0..511] OF BYTE`이고, 두 PLC에 같은 프로그램을 올립니다.
+- **크기 고정:** 동기화 변수는 **512 B로 고정**하고 끝에 남는 자리(`abSpare`, 지금 8 B. STD의 크기 점검 RED_SYNC_BYTES_MAX는 이 현장에 없으니 칸을 바꾸면 빌드 결과 tmc에서 512 B인지 사람이 확인)를 둡니다. 칸이 늘어도 512 B 안이면 XAE EAP 변수를 다시 바꾸지 않습니다. XAE의 RedSyncCfg(Publisher·Subscriber)는 `ARRAY [0..511] OF BYTE`이고, 두 PLC에 같은 프로그램을 올립니다.
 
 **시험 기준 (시험 PLC 2대 필요):** 프라이머리(동작 중) 보관값 H50 = 120, 세컨더리(대기) = 100 → 세컨더리 120으로 바뀌고 동기화 횟수 +1, 바로 저장 요청 / 같은 값 → 덮어쓰지 않음 / 프라이머리 스위치 FALSE → 세컨더리도 FALSE / 상대 형식 번호가 다름(옛 프로그램) → 받은 값 낡음, 덮어쓰지 않음
 
@@ -779,8 +826,9 @@ PMS 제어기 2대(수집장치, 3차년도 구입)를 **프라이머리·세컨
 ### RED-02 대기 중인 쪽 장비 읽기 — 확정 (사용자 결정)
 
 - **두 PLC 모두 장비를 읽습니다. 장비에 쓰는 것은 동작 중(Active)인 쪽만입니다.** PMS_STD 코어의 기본 방식입니다. 대기 중인 쪽도 늘 최신 값을 갖고 있어 절체 순간 통신 공백이 없습니다.
-- 대상: UPS, BMS, IMD, 온습도계 2종, 원격 I/O, 지락계전기, ASD-57 전부. 지금 RS-485(RTU) 장비는 실제로 쓰지 않습니다 (사용자 확인). RS-485 장비를 두 PLC가 같은 줄로 읽게 되면 마스터가 둘이 되므로 그때 다시 정합니다.
-- 쓰기 막기: UPS·BMS 드라이버의 쓰기 허가, UPS 설정·명령·사고 대응은 모두 `bWriteEnable`(설정 정상 AND `g_bRedWrite` AND `DEVICE_WRITE`)에 묶여 있습니다. `g_bRedWrite`는 Active가 된 뒤 쓰기 대기(1초)가 지나야 켜집니다.
+- 대상: UPS, BMS, IMD, 온습도계 2종, 원격 I/O, 지락계전기, ASD-57 전부. RS-485(RTU) 장비는 지금 ASD-57 연기감지기·지락계전기(EL6022)를 읽습니다(`i_bEnable` TRUE, v2.111 코드 그대로). 두 PLC가 같은 RS-485 줄을 읽으면 마스터가 둘이 되므로, 줄을 PLC마다 따로 둘지 Active만 읽게 할지 정해야 합니다 (O-29).
+- 쓰기 막기: UPS·BMS 드라이버의 쓰기 허가, UPS 설정·명령·사고 대응은 모두 쓰기 허가(PMS 설정 점검 정상 AND `g_bRedWrite` AND `DEVICE_WRITE` AND UPS 설정 점검 정상, UPS·BMS 쓰기는 `UPS_CONTROL_ENABLED`도)에 묶여 있습니다. `g_bRedWrite`는 Active가 된 뒤 쓰기 대기(1초)가 지나야 켜집니다.
+- 대기 PLC도 EMS 명령·설정을 받으므로, 쓰지 않고 CmdNotSent·BatCmdNotSent·CfgNotApplied(이유 "대기 PLC")로 남깁니다. 설정값은 동기화로 맞춥니다 (이 기록을 줄일지는 RED-04).
 - **대기 중에도 사고·고장 판정(SQ-01)을 합니다.** 표시·기록만 하고 명령은 쓰기 막기로 나가지 않습니다. 넘겨받으면 이미 읽던 값으로 바로 대응하고, 상대가 이미 한 동작은 RED-01 기억으로 다시 보내지 않습니다.
 - **대기 중에도 장비 통신장애 알람**(PmsUps CommLost, 보호 규칙 4 'BMS 통신 끊김')을 띄웁니다. 자기 접속이 끊긴 것이기 때문입니다.
 - 장비는 같은 포트에 Modbus TCP 접속 2개를 동시에 받습니다 (사용자 확인 2026-12-16, v2.101: UPS·BMS 모두 다중 접속 가능, 옛 O-20). 시뮬레이터도 받습니다.
@@ -793,7 +841,7 @@ PMS 제어기 2대(수집장치, 3차년도 구입)를 **프라이머리·세컨
 - **접점은 신호 두 개(살아 있음, Active)만 나릅니다. 설정 값은 접점으로 보낼 수 없고 네트워크(EAP, RED-01)로 보냅니다.**
 - 두 길이 모두 끊기면 대기 중인 쪽(평소 세컨더리)이 동작합니다. 둘 다 동작 중으로 보이면 세컨더리가 물러납니다 (프라이머리 우선). 장비가 오면 XAE에서 EtherCAT 단자를 스캔하고 링크합니다.
 
-- **역할 못 정함 알람:** 이중화를 쓰는데(`RED_SET.bUse`) 역할이 10초 넘게 Reading이면 설정 점검(`FB_ConfigCheck`, PlcTask)이 설정 오류 "RED_SET: 10초 넘게 역할을 못 정함"을 띄우고 이벤트 로그에 남깁니다. Reading 동안에는 MQTT가 접속하지 않고(ClientId의 -P/-S를 못 정함) 장비에 쓰지도 않으므로, 원인(Net ID 읽기 `PRG_Redundancy.fbGetNetId` 오류, RedundancyTask 정지)을 바로 알 수 있게 합니다. RedundancyTask가 멈춰도 알람이 나오도록 PlcTask에서 봅니다.
+- **역할 못 정함 알람:** 이중화를 쓰는데(`RED_SET.bUse`) 역할이 10초 넘게 Reading이면 설정 점검(`FB_ConfigCheck`, PlcTask)이 설정 오류 메시지 "설정 오류: RED_SET: 10초 넘게 역할을 못 정함 (Net ID 읽기·RedundancyTask)"와 알람 "설정 오류로 장비 제어 중지 (1건)"을 띄우고 이벤트 로그에 남깁니다. Reading 동안에는 MQTT가 접속하지 않고(ClientId의 -P/-S를 못 정함) 장비에 쓰지도 않으므로, 원인(Net ID 읽기 `PRG_Redundancy.fbGetNetId` 오류, RedundancyTask 정지)을 바로 알 수 있게 합니다. RedundancyTask가 멈춰도 알람이 나오도록 PlcTask에서 봅니다.
 
 **시험 기준:** bUse = TRUE, 역할 Reading 9초 → 알람 없음 / 10초 넘음 → 설정 오류 1건 / 역할이 Primary가 되면 바로 없어짐 / bUse = FALSE → 알람 없음
 
@@ -824,12 +872,12 @@ PMS 제어기 2대(수집장치, 3차년도 구입)를 **프라이머리·세컨
 | DV-10 | 온습도계 | Modbus RTU (EL6022) | 배터리실 온습도 → CF-PRT-01 습도 항목의 측정원 | 장비 맵 |
 | DV-11 | IMD (절연 감시) | Modbus TCP | 절연·지락 → SQ-01 지락 조건 보강 | 장비 맵 |
 | DV-12 | Off-gas 감지기 | 미정 | SQ-01 4단계 Off-gas 조건 | 장비 맵 |
-| DV-13 | 화재감지기 | 접점 | SQ-01 5단계 화재 조건 | 입력 점 |
-| DV-14 | 연기감지기 | RS-485 | SQ-01 5단계 조건 | 장비 맵 |
+| DV-13 | 화재감지기 | 접점 | 화재 접점 (단계에 넣을지는 붙일 때 SQ-01을 고쳐 정함) | 입력 점 |
+| DV-14 | 연기감지기 | RS-485 | 연기 알람 (보호 칸 알람만, 단계 아님. EMS가 fire_detector로 판단, SQ-05 '보호 칸 구성') | 장비 맵 |
 | DV-15 | Minor·Major·ESD 접점 | 접점 입력 | BMS Minor·Major·ESD를 PMS가 직접 받음 (지금은 UPS STATUS2로만 읽음) | 입력 점 |
 | DV-16 | 공조기 (공조·냉방) | 미정 | 운전 상태·설정 온도·실내 온도·고장 읽기. 배터리실 온도 관리 상태 확인 | 장비 맵 |
 
-**선행 구현:** 맵이 없어 Helios에서 쓰던 기종으로 읽기 드라이버를 먼저 넣었다. 모두 보조 장비(`I_AuxDevice`, `GVL_SITE.g_aipAux`)이고 `i_bEnable` FALSE(통신 안 함)다. 실제 기종이 정해지면 드라이버를 바꾸거나 주소만 고친다.
+**선행 구현:** 맵이 없어 Helios에서 쓰던 기종으로 읽기 드라이버를 먼저 넣었다. 모두 보조 장비(`I_AuxDevice`, `GVL_SITE.g_aipAux`)다. 지금 켬(`i_bEnable` TRUE): IE-SX·지락검출계전기·ASD-57 (벡호프 DI는 단자라 항상). 끔: 오토닉스 THD(기종 미정), LS IMD1000(게이트웨이 IP 모름), ACURA3700(IP 모름). 실제 기종이 정해지면 드라이버를 바꾸거나 주소만 고친다.
 
 | ID | 드라이버 | Helios 기반 | 점 | 남은 것 |
 |---|---|---|---|---|
@@ -839,10 +887,10 @@ PMS 제어기 2대(수집장치, 3차년도 구입)를 **프라이머리·세컨
 | DV-13·14 | `FB_RootechAcuraIo` (루텍 ACURA3700 원격 I/O) | `FB_ACURA3700` | DI 1..8 접점, AI 1..6 | IP, 감지기 결선(Helios는 DI로 화재(열)·연기·가스). 연기감지기가 RS-485 장비면 별도 드라이버 |
 | DV-12 | 없음 | 없음 (Helios에도 Off-gas 장비 드라이버 없음, 가스는 접점만) | | 장비 맵 |
 | DV-17 | `FB_WoonyoungGfr` (운영 WYGF-D08/12/16NC 지락검출계전기, RTU EL6022) | 없음 (신규, 맵 `프로토콜 맵 v3\지락검출 계전기.pdf`) | AI n 회로 n 누설전류 A, DI n 회로 n 지락, DI 17 시험 모드. **AC 회로만** (ZCT 방식, 배터리 DC 전로 지락은 IMD) | 감시할 AC 회로·회로 수. **현장 시험:** 통신·IR 0 상태(278, 시험 모드 b8)는 확인, Circuit Test 때 IR 1 지락 비트는 0 (실제 누설 시험 또는 제조사 확인 필요). 보고 `보고\2026-11-10_v2.6.md` |
-| DV-18 | 드라이버 없음: `FB_AuxIo` `g_fbIo1` (벡호프 EL1xxx DI) + `FB_RuleBit` `g_fbSmoke1` | 매뉴얼 `프로토콜 맵 v3\TS-60_매뉴얼.pdf` (가스디엔에이 TS-60, 통신 없음, 릴레이 A접점 2개) | DI 1 = 연기 접점 (흰 NO·초록 COM, 경보 때 닫힘). 결선: 빨강 +24V, 검정 GND, 노랑·파랑 온도 접점(안 씀). 보호 칸 6: 조치 None = **알람만** (사고·고장 단계는 EMS) | XAE에서 `g_fbIo1._abDi[1]`을 DI 단자 채널에 링크. 연기 시험(시험 스프레이)으로 DI·알람 확인. 온도 경보 설정 DIP (매뉴얼 출하값 50℃/65℃ 서로 다름) |
-| DV-19 | `FB_GasdnaAsd57` (가스디엔에이 ASD-57, RTU EL6022) | 없음 (신규, 맵 `프로토콜 맵 v3\ASD-5x(모드 버스 프로토콜)_ver1.1(22_0922).pdf`, 결선 `ASD-57_매뉴얼.pdf`) | FC3 HR 0~8. AI 1 연기1 %, 2 연기2, 3 온도 ℃. DI 1 연기 알람, 2 온도 알람 (HR 3: 1 연기, 2 온도). 설정(알람값·딜레이·국번)은 읽기만. 결선: 빨강 +24V, 검정 0V, 초록 FG, 흰 TX+, 파랑 TX-, 주황·갈색·노랑 릴레이(안 씀) | EL6022 채널 9600·8N1·half duplex (지락계전기 19200과 다른 채널). PC 프로그램으로 HR 읽힘 확인 (온도 25.2 ℃, 연기 시험 때 HR 3 = 1). PLC에서도 HR 0~8 읽힘 확인. 보고 `보고\2026-11-10_v2.8.md` |
+| DV-18 | 드라이버 없음: `FB_AuxIo` `g_fbIo1` (벡호프 EL1xxx DI) + `FB_RuleBit` `g_fbSmoke1` | 매뉴얼 `프로토콜 맵 v3\TS-60_매뉴얼.pdf` (가스디엔에이 TS-60, 통신 없음, 릴레이 A접점 2개) | DI 1 = 연기 접점 (흰 NO·초록 COM, 경보 때 닫힘). 결선: 빨강 +24V, 검정 GND, 노랑·파랑 온도 접점(안 씀). 보호 칸 6: 조치 None = **알람만** (PMS 사고·고장 단계에 넣지 않음, EMS가 fire_detector로 판단, SQ-05 '보호 칸 구성') | XAE에서 `g_fbIo1._abDi[1]`을 DI 단자 채널에 링크. 연기 시험(시험 스프레이)으로 DI·알람 확인. 온도 경보 설정 DIP (매뉴얼 출하값 50℃/65℃ 서로 다름) |
+| DV-19 | `FB_GasdnaAsd57` (가스디엔에이 ASD-57, RTU EL6022) | 없음 (신규, 맵 `프로토콜 맵 v3\ASD-5x(모드 버스 프로토콜)_ver1.1(22_0922).pdf`, 결선 `ASD-57_매뉴얼.pdf`) | FC3 HR 0~8. AI 1 연기1 %, 2 연기2, 3 온도 ℃. DI 1 연기 알람, 2 온도 알람 (HR 3: 1 연기, 2 온도). 설정(알람값·딜레이·국번)은 읽기만. 연기 알람은 보호 칸 7(`g_fbSmoke2`, 알람만). 결선: 빨강 +24V, 검정 0V, 초록 FG, 흰 TX+, 파랑 TX-, 주황·갈색·노랑 릴레이(안 씀) | EL6022 채널 9600·8N1·half duplex (지락계전기 19200과 다른 채널). PC 프로그램으로 HR 읽힘 확인 (온도 25.2 ℃, 연기 시험 때 HR 3 = 1). PLC에서도 HR 0~8 읽힘 확인. 보고 `보고\2026-11-10_v2.8.md` |
 
-- 보호 판정(`FB_RuleBit`·`FB_RuleValue` 등록)은 아직 하지 않았다. 등록 예는 `GVL_SITE` "보조 장비·규칙 예" 주석에 있다. 등록하면 `RULE_COUNT`와 `GVL_PERSIST.g_astRuleCfg`(PERSISTENT) 크기가 바뀐다.
+- 보호 판정은 연기 감지 2개(`FB_RuleBit`, 보호 칸 6·7, 알람만)만 등록했고, 아날로그 판정(`FB_RuleValue`)은 아직 하지 않았다. 등록 예는 `GVL_SITE` "보조 장비·규칙 예" 주석에 있다. 등록하면 `RULE_COUNT`와 `GVL_PERSIST.g_astRuleCfg`(PERSISTENT) 크기가 바뀐다.
 - EMS 보고(MQTT)는 인터페이스를 정한 뒤 한다. IMD는 넣었음 (RD-IMD-01).
 
 **최대 범위 (지금은 하지 않음):** 보호동작 미수행 시 PMS 백업 제어(UPS·BMS 명령), 연동 설비(공조·냉방·소화) **제어**(공조기는 읽기만 DV-16), AI 이상탐지 결과를 단계 판정 입력으로 받기, 열화상 카메라(AI 서버 쪽).
@@ -875,7 +923,7 @@ PMS 제어기 2대(수집장치, 3차년도 구입)를 **프라이머리·세컨
 
 ## 6. 범위 밖
 
-- **PCS·계량기·운전 모드 (사용자 결정):** 이 현장에는 PCS가 들어가지 않습니다. ESS 공통 코어의 PCS(Plaspo)·계량기는 등록하지 않아 통신하지 않고, 운전 모드 5개(정출력·스케줄·피크컷·통합·스탠다드 스케줄)도 등록하지 않아 HMI에서 골라도 거절됩니다(BadSlot). 코드(FB와 설정)는 지우지 않고 남겨 둡니다.
+- **PCS·계량기·운전 모드 (사용자 결정):** 이 현장에는 PCS가 들어가지 않습니다. ESS 공통 코어의 PCS(Plaspo)·계량기는 등록하지 않아 통신하지 않고, 제어 모드 칸 7개(`GVL_PARAM.CTRL_MODE_COUNT`)에 아무것도 등록하지 않아 HMI에서 골라도 거절됩니다(BadSlot). 코드(FB와 설정)는 지우지 않고 남겨 둡니다.
 - 실제 장비 통신 타이밍과 연결 확인 (현장 확인)
 - EMS 화면과 백엔드
 
@@ -897,3 +945,8 @@ PMS 제어기 2대(수집장치, 3차년도 구입)를 **프라이머리·세컨
 | O-16 | 배터리 eventMap 확인 → **일부 정함**: 사용자 v1 파일에서 System Alarm = 경고, Module Status·Error Code·Self Test 다시 넣음. 이솔루션 최종 확인은 남음 | RD-BAT-01·02 | 이솔루션 (Q3 Lock 2 b10~15·Q4 Fire b15 답변 받음) |
 | O-21 | PMS 센서 사고(화재·감전·수해/침수)에서 **H126 원격 비상정지**를 보낼 조건: 어떤 센서(접점·I/O), 단계, 다른 대응(BMS 컨택터 열기 등)과 순서, 복귀 방법. ESD(b12)는 정함: BMS 40012만, H126은 안 보냄 (SQ-05, 세방 회신 Q2) | SQ-01, SQ-05 | 센서 목록·판단 기준 (사용자) |
 | O-22 | **BMS Level 3 = System Lock인지** (어느 랙이든 S+0 b8 또는 S+3 b13). 지금은 System Lock을 Level 3로 판정함. **걸리는 점:** ESD 때 PMS가 BMS에 40012(비상정지)를 보내면 System Lock이 켜지는데, BMS는 40031 초기화 전까지 Lock이 남음. Level 3가 System Lock이면 ESD가 풀린 뒤에도 Level 3 원인이 남아 SQ-05 Level 3 동작(바이패스 절체 → 인버터 정지, BBC·정류부 정지, BMS 컨택터 전부 열기)이 나감. 답이 오기 전에는 판정·대응을 바꾸지 않음 (2026-12-16 사용자 확인) | SQ-01, SQ-05 | 세방전기 |
+| O-23 | **BMS 쓰기 순서:** 지금은 EMS 일괄 닫기·열기 2단계 > 사고 대응 > 1~10 > 11·12 (WR-BAT-01). 사고 대응이 컨택터를 열려는 순간 EMS 일괄 닫기 2단계(40014·40015 = 1)가 먼저 나갈 수 있음. 사고 대응을 2단계보다 앞에 둘지. 답이 오기 전에는 지금 순서 유지 (2026-12-16 PRD 검토) | WR-BAT-01, SQ-05 | 사용자 |
+| O-24 | **입력 정전 때 대응:** 입력 정전(I44 b6)은 원인 b4(입력·정류부 중고장)라 3단계 알림과 함께 정류부 정지(H103) + 충전 컨택터 열기(40014 = 0)도 나감. 복전 뒤 컨택터는 사람이 닫음(SQ-05 복귀는 사람). 정전 때 알림·기록만 할지, 지금처럼 대응할지. UPS auto boot가 PMS가 끈 정류부를 다시 켜는지도 확인 필요. 답이 오기 전에는 지금 동작 유지 (2026-12-16 PRD 검토) | SQ-02, SQ-05 | 사용자, 세방전기 |
+| O-25 | **보고 운전 모드(101·102)와 이중화:** OperationMode는 쓰기 허가가 있어야 바뀌고 동기화 항목(RED-01)이 아님. 대기 PLC는 받지 못하므로 절체하면 새 동작 PLC는 시작 기본값 1(자동)로 보고함. 동기화에 넣을지(형식 번호가 바뀜). 답이 오기 전에는 지금 동작 유지 (2026-12-16 PRD 검토) | WR-UPS-01, RED-01 | 사용자 |
+| O-29 | **RS-485 장비와 이중화:** ASD-57·지락계전기(RTU, EL6022)를 두 PLC가 모두 읽음. 같은 줄이면 마스터가 둘. 현장 결선(PLC마다 따로인지)과 방법(따로 배선 / Active만 읽기)을 정해야 함 (2026-12-16 PRD 검토) | RED-02, DV-17, DV-19 | 사용자 |
+| O-32 | **화재감지기·온습도 보고 빠짐:** 코어 11-26 합치기(f1ac14a)에서 MAIN의 fire_detector·temperature_sensor 매핑이 빠져, fire_detector Status 늘 1, temperature_sensor 빈 값. 합치기 전 코드로 되살릴지 (2026-12-16 PRD 검토) | RD-FIRE-01, RD-TMP-01 | 사용자 |
