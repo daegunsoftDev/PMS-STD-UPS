@@ -52,7 +52,7 @@ details.code ul{margin-top:6px}
 <body>
 <main id="top">
 <h1>LiB-UPS PMS 기능 목록</h1>
-<p class="sub">대건소프트 · 2026-12-16 · 명세 v2.117 기준 · 제어기 Beckhoff (이중화 2대)</p>
+<p class="sub">대건소프트 · 2026-12-17 · 명세 v2.118 기준 · 제어기 Beckhoff (이중화 2대)</p>
 
 <div class="box">
 PMS는 UPS·배터리(BMS)·안전 센서를 읽어 1초마다 EMS로 보내고, EMS의 명령과 설정을 UPS·BMS에 전달하며, 사고·고장 단계를 판정해 UPS·BMS에 직접 대응 명령을 보냅니다. <b>사고·고장 대응은 PMS 몫</b>이라 PMS가 판단하고, <b>EMS를 통한 제어는 사용자 몫</b>이라 PMS는 UPS 상태를 따지지 않고 그대로 보냅니다. 둘이 겹치면 대응이 먼저 나갑니다 (BMS는 EMS 일괄 닫기·열기의 두 번째 단계만 대응보다 먼저 나감, 순서 미결 O-23).
@@ -320,7 +320,7 @@ PMS는 UPS·배터리(BMS)·안전 센서를 읽어 1초마다 EMS로 보내고,
 
 <!-- ===================== 4 ===================== -->
 <h2 id="s4">4. 사고·고장 7단계 시퀀스</h2>
-<p>동작시퀀스의 단계 표를 따릅니다. EMS 화면의 단계는 EMS가 받은 비트로 계산하고, PMS는 같은 표로 장비 상태를 직접 판정해 <b>UPS·BMS에 대응 명령</b>을 보냅니다. 대응 동작 전체는 운영자가 켜고 끌 수 있습니다 (기본: 켜짐).</p>
+<p>동작시퀀스의 단계 표를 따릅니다. EMS 화면의 단계는 EMS가 받은 비트로 계산하고, PMS는 같은 표로 장비 상태를 직접 판정해 <b>UPS·BMS에 대응 명령</b>을 보냅니다. 판정은 <b>UPS 맵 알람만</b> 봅니다. BMS 상태(System Lock 등)는 판정에 쓰지 않습니다 (v2.118). 대응 동작 전체는 운영자가 켜고 끌 수 있습니다 (기본: 켜짐).</p>
 <h3>4-1. 단계 판정</h3>
 <div class="wrap"><table>
 <tr><th>단계</th><th>구분</th><th>조건 (맵)</th><th>EMS 칸·비트</th></tr>
@@ -329,7 +329,7 @@ PMS는 UPS·배터리(BMS)·안전 센서를 읽어 1초마다 EMS로 보내고,
 <tr class="w"><td class="c">2</td><td>Warning</td><td>BMS Minor (I51 b10)</td><td>Warning1 b29</td></tr>
 <tr class="w"><td class="c">3</td><td>Warning</td><td>BMS Major (I51 b11), 입력·정류부 (I44·I45), 출력 (I47), 인버터 (I48) 중고장, RCD 1단계 (I51 b12)</td><td>Fault2 b15, Fault1 b0~b21, Fault2 b0~b12, Fault2 b16</td></tr>
 <tr class="f"><td class="c">4</td><td>Fault</td><td>배터리 컨버터(BBC) 중고장 (I46), RCD 2단계 (I51 b13)</td><td>Fault1 b22~b29, Fault2 b17</td></tr>
-<tr class="f"><td class="c">5</td><td>Fault</td><td>BMS Level 3 (어느 랙이든 System Lock. System Lock = Level 3이 맞는지 세방 답변 대기, 미결 O-22), 화재 (I51 b14)</td><td>BAT Status b9, Fault2 b18</td></tr>
+<tr class="f"><td class="c">5</td><td>Fault</td><td>BMS Level 3 (UPS 맵에 비트가 추가되면 그 비트로 판정, 그때까지는 판정하지 않음. BMS System Lock은 보지 않음, v2.118, 미결 O-22), 화재 (I51 b14)</td><td>BMS Level 3: UPS 맵 비트 추가 뒤 정함 (BAT Status b9 Emergency는 보고만), Fault2 b18</td></tr>
 <tr class="f"><td class="c">6</td><td>Fault</td><td>ESD (I50 b0)</td><td>Fault2 b13</td></tr>
 </table></div>
 <ul>
@@ -348,7 +348,7 @@ PMS는 UPS·배터리(BMS)·안전 센서를 읽어 1초마다 EMS로 보내고,
 <tr><td>출력·인버터 중고장</td><td class="c">3</td><td>바이패스 절체 (H109) → 확인되면 인버터 정지 (H105)</td></tr>
 <tr><td>MBS C/B Fail</td><td class="c">—</td><td>단계 없음, 대응만: 바이패스 절체 → 확인되면 인버터 정지</td></tr>
 <tr><td>BBC 중고장</td><td class="c">4</td><td>BBC 정지 (H107)</td></tr>
-<tr><td>BMS Level 3</td><td class="c">5</td><td>바이패스 절체 → 확인되면 인버터 정지, BBC·정류부 정지, BMS 컨택터 전부 열기</td></tr>
+<tr><td>BMS Level 3 (UPS 맵 비트 추가 뒤, 지금은 원인이 생기지 않음)</td><td class="c">5</td><td>바이패스 절체 → 확인되면 인버터 정지, BBC·정류부 정지, BMS 컨택터 전부 열기</td></tr>
 <tr><td>화재</td><td class="c">5</td><td>인버터·BBC·정류부 정지를 연달아, BMS 컨택터 전부 열기. 바이패스 절체 안 함</td></tr>
 <tr><td>ESD</td><td class="c">6</td><td>BMS 비상정지(40012 = 1) 하나만. UPS에는 보내지 않음 (UPS가 스스로 ESD 처리, 세방 회신, v2.99). 다른 원인의 동작은 하지 않음</td></tr>
 <tr><td>바이패스 이상</td><td class="c">—</td><td>바이패스 절체를 보내지 않고 인버터 유지 (알람). 바이패스가 정상이 되면 절체</td></tr>
@@ -391,7 +391,7 @@ PMS는 UPS·배터리(BMS)·안전 센서를 읽어 1초마다 EMS로 보내고,
 <p>PMS의 보호는 아래 다섯 가지입니다. <b>장비를 직접 조작하는 보호는 4장의 사고·고장 대응 하나뿐</b>이고, 나머지는 알람·보고만 하거나 장비가 스스로 합니다.</p>
 <div class="wrap"><table>
 <tr><th>구분</th><th>무엇을 보고</th><th>PMS가 하는 것</th></tr>
-<tr><td><b>① 사고·고장 대응</b> (4장)</td><td>UPS 알람 비트, BMS Level 3</td><td>UPS·BMS에 차단·정지 명령 (운영자가 켜고 끔, 기본 켜짐)</td></tr>
+<tr><td><b>① 사고·고장 대응</b> (4장)</td><td>UPS 알람 비트 (BMS Level 3은 UPS 맵 비트 추가 뒤)</td><td>UPS·BMS에 차단·정지 명령 (운영자가 켜고 끔, 기본 켜짐)</td></tr>
 <tr><td><b>② 보호 규칙 표</b> (5-1)</td><td>BMS 고장·통신, 연기 감지 등 7칸</td><td>알람만 (장비 조작 없음)</td></tr>
 <tr><td><b>③ config/protection</b> (5-2)</td><td>EMS가 보낸 온도·습도 기준</td><td>받아서 되돌려 주기만 (판정에 쓰지 않음)</td></tr>
 <tr><td><b>④ 센서</b> (5-3)</td><td>절연·지락·온습도·연기</td><td>읽어서 보고·알람 (조치 없음)</td></tr>
@@ -447,7 +447,7 @@ PMS는 UPS·배터리(BMS)·안전 센서를 읽어 1초마다 EMS로 보내고,
 <tr><th>지금 배터리 상태로 충·방전을 막는 것</th><th>누가 판단</th><th>PMS 동작</th></tr>
 <tr><td>BMS Minor (충전 정지·방전 가능)</td><td>BMS</td><td>충전 컨택터 열기 (4-2, 2단계)</td></tr>
 <tr><td>BMS Major</td><td>BMS</td><td>BBC 정지 뒤 충전·방전 컨택터 열기 (3단계)</td></tr>
-<tr><td>BMS Level 3 (System Lock)</td><td>BMS</td><td>바이패스 절체 후 인버터·BBC·정류부 정지, BMS 컨택터 전부 열기 (5단계)</td></tr>
+<tr><td>BMS Level 3 (System Lock)</td><td>BMS</td><td>PMS는 System Lock으로 판정하지 않음 (BMS가 스스로 차단, v2.118). UPS 맵에 Level 3 비트가 추가되면 5단계 대응: 바이패스 절체 후 인버터·BBC·정류부 정지, BMS 컨택터 전부 열기</td></tr>
 <tr><td>배터리 종지전압 정지, 배터리 과전류</td><td>UPS (BBC 중고장 비트)</td><td>BBC 정지 (4단계)</td></tr>
 </table></div>
 
@@ -477,7 +477,7 @@ PMS는 UPS·배터리(BMS)·안전 센서를 읽어 1초마다 EMS로 보내고,
 <div class="wrap"><table>
 <tr><th>끊긴 것</th><th>판정</th><th>알람</th><th>PMS 동작</th></tr>
 <tr><td>UPS</td><td>10초 동안 4요청이 모두 성공한 회차가 없음</td><td>UPS 통신장애 (한 번이라도 통신이 됐던 UPS만)</td><td>단계는 마지막 값 유지. EMS UPS 명령은 보내지 않음 (로그 <code>CmdNotSent</code> "UPS 통신 불가"). 설정 쓰기는 다시 연결될 때까지 기다림. <code>config/ups</code> echo는 값은 마지막으로 읽은 값 그대로, 모든 칸 is_available = 0 (끊김 표시). <code>ups</code> 보고는 Status 통신에러 비트 + 나머지 칸 마지막 값</td></tr>
-<tr><td>BMS</td><td>10초 동안 3요청이 모두 성공한 회차가 없음, 또는 하트비트(30001)가 10초 동안 안 바뀜</td><td>BMS 통신 끊김 (보호 규칙 4번 칸 하나만)</td><td>Level 3 판정은 마지막 값 유지. 대응의 BMS 명령은 다음 스캔에 다시 시도. <code>bat</code>·<code>rack</code>·<code>module</code> 보고는 Status 통신에러 비트 + 나머지 칸 마지막 값</td></tr>
+<tr><td>BMS</td><td>10초 동안 3요청이 모두 성공한 회차가 없음, 또는 하트비트(30001)가 10초 동안 안 바뀜</td><td>BMS 통신 끊김 (보호 규칙 4번 칸 하나만)</td><td>BMS 상태는 사고·고장 판정에 쓰지 않아 단계에는 영향 없음 (v2.118). 대응의 BMS 명령은 다음 스캔에 다시 시도. <code>bat</code>·<code>rack</code>·<code>module</code> 보고는 Status 통신에러 비트 + 나머지 칸 마지막 값</td></tr>
 <tr><td>MQTT 브로커</td><td>고른 브로커 접속이 30초 넘게 끊김</td><td>브로커 끊김</td><td>알람만. 운전 모드는 바꾸지 않음. 다시 접속하면 해소</td></tr>
 <tr><td>이중화 상대 PLC</td><td>네트워크·접점 두 길 모두 끊김</td><td>상대 PLC 끊김</td><td>대기 쪽이 넘겨받음 (8-1). 한 길만 끊기면 알람만</td></tr>
 </table></div>

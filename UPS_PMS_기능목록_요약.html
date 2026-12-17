@@ -47,7 +47,7 @@ pre.flow{background:var(--chip);border-radius:6px;padding:10px 12px;font-family:
 <body>
 <main id="top">
 <h1>LiB-UPS PMS 기능 목록 (요약)</h1>
-<p class="sub">대건소프트 · 2026-12-17 · 명세 v2.117 기준 · 제어기 Beckhoff (이중화 2대) · 상세 내용은 「UPS_PMS_기능목록.html」</p>
+<p class="sub">대건소프트 · 2026-12-17 · 명세 v2.118 기준 · 제어기 Beckhoff (이중화 2대) · 상세 내용은 「UPS_PMS_기능목록.html」</p>
 
 <div class="box">
 PMS는 UPS·배터리(BMS)·안전 센서를 읽어 1초마다 EMS로 보내고, EMS의 명령과 설정을 UPS·BMS에 전달하며, 사고·고장이 나면 UPS·BMS에 직접 대응 명령을 보냅니다.
@@ -193,7 +193,7 @@ PMS는 UPS·배터리(BMS)·안전 센서를 읽어 1초마다 EMS로 보내고,
 <!-- ===================== 4 ===================== -->
 <h2 id="s4">4. 사고·고장 7단계 시퀀스</h2>
 <div class="wrap"><table>
-<tr><th>단계</th><th>원인</th><th>PMS 대응 동작</th></tr>
+<tr><th>단계</th><th>원인 (UPS 맵 알람만 봄)</th><th>PMS 대응 동작</th></tr>
 <tr><td class="c">0 정상</td><td>원인 없음</td><td>—</td></tr>
 <tr class="w"><td class="c">1 Warning</td><td>서지보호기(AC·DC), UPS 경고장</td><td>알림만</td></tr>
 <tr class="w"><td class="c">2 Warning</td><td>BMS 경미(Minor)</td><td>충전 컨택터 열기</td></tr>
@@ -202,7 +202,7 @@ PMS는 UPS·배터리(BMS)·안전 센서를 읽어 1초마다 EMS로 보내고,
 <tr class="w"><td class="c">3 Warning</td><td>입력·정류부 중고장</td><td>정류부 정지 + 충전 컨택터 열기 (기동 전 고장인 상회전·Pre Magnet 이상은 명령 없음)</td></tr>
 <tr class="w"><td class="c">3 Warning</td><td>출력·인버터 중고장</td><td>바이패스 절체 → 확인되면 인버터 정지</td></tr>
 <tr class="f"><td class="c">4 Fault</td><td>BBC 중고장, 누전 2단계</td><td>BBC 정지</td></tr>
-<tr class="f"><td class="c">5 Fault</td><td>BMS Level 3 (랙 잠김)</td><td>바이패스 절체 → 인버터 정지, BBC·정류부 정지, BMS 컨택터 전부 열기</td></tr>
+<tr class="f"><td class="c">5 Fault</td><td>BMS Level 3 (UPS 맵에 비트가 추가되면. 지금은 판정 안 함, 랙 잠김은 보지 않음)</td><td>바이패스 절체 → 인버터 정지, BBC·정류부 정지, BMS 컨택터 전부 열기</td></tr>
 <tr class="f"><td class="c">5 Fault</td><td>화재</td><td>인버터·BBC·정류부를 연달아 정지, BMS 컨택터 전부 열기 (바이패스 절체 안 함)</td></tr>
 <tr class="f"><td class="c">6 Fault</td><td>비상정지(ESD)</td><td>BMS 비상정지만 (UPS는 스스로 처리)</td></tr>
 <tr><td class="c">단계 없음</td><td>바이패스 차단기 이상</td><td>바이패스 절체 → 확인되면 인버터 정지</td></tr>
