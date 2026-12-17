@@ -225,9 +225,8 @@ FOR i := 1 TO GVL_PARAM.BMS_COUNT DO
 	IF GVL_SITE.g_aipBms[i] <> 0 THEN GVL_SITE.g_aipBms[i].M_Cycle(); END_IF
 END_FOR
 // EMS UPS 명령·설정, EMS BAT 명령은 각 드라이버 M_Cycle 안에서 이미 처리함. 사고 대응은 드라이버를 바로 부르고, 쓰기 칸이 차 있으면 다음 스캔에 다시
-// 명세 SQ-01 사고·고장 단계 판정: 이번 스캔에 읽은 장비 상태로 (보고 레코드는 보지 않음, R6). UPS 1 ↔ BMS 1
-fbUpsSafety[1](i_stUps:=astUpsState[1], i_bUpsValid:=astUpsState[1].bValid,
-	i_bBmsLevel3:=GVL_SITE.g_fbBms1.q_stState.bSystemLock, i_bBatValid:=GVL_SITE.g_fbBms1.q_stState.bValid,
+// 명세 SQ-01 사고·고장 단계 판정: 이번 스캔에 읽은 UPS 장비 상태로 (보고 레코드는 보지 않음, R6). UPS 1 ↔ BMS 1
+fbUpsSafety[1](i_stUps:=astUpsState[1], i_bUpsValid:=astUpsState[1].bValid,	// 명세 v2.118: UPS 맵만 봄 (BMS System Lock으로 판정하지 않음)
 	i_bClear:=FALSE);	// 명세 RED-02: 대기 중에도 장비를 읽으므로 판정함
 // 명세 SQ-05 사고·고장 대응 동작 (C안). 원인은 위 단계 판정
 rtRedActive(CLK:=GVL_SITE.RED_SET.bUse AND GVL_IF.g_bRedActive);	// 명세 RED-01

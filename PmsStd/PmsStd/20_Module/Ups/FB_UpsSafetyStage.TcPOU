@@ -3,7 +3,8 @@
   <POU Name="FB_UpsSafetyStage" Id="{5bd31c92-5c17-41dd-a2a8-87310af043e4}" SpecialFunc="None">
     <Declaration><![CDATA[(* LiB-UPS 사고·고장 단계 판정 (④보호 표시 / 장치: UPS·BAT).
    동작시퀀스 7쪽(이솔루션) 단계표를 따른다. 명세 SQ-01, SQ-05, RED-02
-   입력은 장비 상태: UPS는 ST_UpsState의 판정용 값(드라이버가 맵 알람 칸에서 뽑음), BMS는 Level 3. 보고 레코드는 보지 않는다 (R6)
+   입력은 UPS 장비 상태만: ST_UpsState의 판정용 값(드라이버가 맵 알람 칸에서 뽑음). 보고 레코드는 보지 않는다 (R6)
+   BMS 상태(System Lock 등)는 판정에 쓰지 않는다 (명세 v2.118, PRD P18). b10 BMS Level 3은 UPS 맵에 비트가 추가되면 그 비트로 넣고, 그때까지 늘 0
    출력: 단계 q_nStage·원인 q_nActiveCause (기록 FB_UpsSafetyLog용), 대응 원인 q_nRespCause (FB_UpsSafetyResponse용, 세방 맵 Alarm Flag 비트별)
          - b4: '기동 안 됨' 2비트(Fault1 b7 입력 상회전, b18 Pre Magnet Fail)는 넣지 않음
          - b5: 출력 중고장 (출력 과전류 R/S/T 포함, 바로)
@@ -18,8 +19,6 @@ FUNCTION_BLOCK FB_UpsSafetyStage
 VAR_INPUT
 	i_stUps			: ST_UpsState;		// UPS 장비 상태 (드라이버가 맵 알람 칸에서 뽑은 판정용 값. 보고 레코드는 보지 않음, R6)
 	i_bUpsValid		: BOOL;				// UPS 데이터 유효 (통신 정상)
-	i_bBmsLevel3	: BOOL;				// 짝 BMS Level 3 (어느 랙이든 System Lock, BMS 드라이버 상태)
-	i_bBatValid		: BOOL;				// BAT 데이터 유효 (통신 정상)
 	i_bClear		: BOOL;				// 원인을 비움 (이중화 대기 중, 명세 RED-02). 통신 끊김 때 마지막 값 유지보다 우선
 END_VAR
 VAR_OUTPUT
@@ -28,12 +27,10 @@ VAR_OUTPUT
 	q_nCause		: UDINT;			// 원인 비트 (아래 CAUSE_* 표). q_nActiveCause와 같음 (Fault도 붙잡지 않음)
 	q_nActiveCause	: UDINT;			// 지금 실제로 걸린 원인만
 	q_bUpsCommFault	: BOOL;				// UPS 통신장애 (단계와 별도 상태). 끊긴 동안 UPS 원인은 마지막 값을 유지
-	q_bBatCommFault	: BOOL;				// BAT 통신장애 (단계와 별도 상태). 끊긴 동안 BAT 원인은 마지막 값을 유지
 	q_nRespCause	: UDINT;			// 대응(FB_UpsSafetyResponse)용 원인. 비트 배치는 q_nActiveCause와 같고 b13 MBS C/B Fail 추가 (SQ-05)
 END_VAR
 VAR
 	_nUpsCause		: UDINT;			// UPS에서 나온 원인 (통신이 끊기면 마지막 값 유지)
-	_nBatCause		: UDINT;			// BAT에서 나온 원인 (통신이 끊기면 마지막 값 유지)
 	_nUpsResp		: UDINT;			// UPS에서 나온 대응 원인 (통신이 끊기면 마지막 값 유지)
 	_i				: INT;
 END_VAR
@@ -50,7 +47,7 @@ VAR CONSTANT
 		3,	// b7  배터리 DC 전로 지락(RCD) 1단계 (I51 b12, 명세 세방 회신)
 		4,	// b8  배터리 컨버터(BBC) 중고장 (I46)
 		4,	// b9  배터리 DC 전로 지락(RCD) 2단계 (I51 b13, 명세 세방 회신)
-		5,	// b10 BMS Level 3 (BAT Status b9 System Lock)
+		5,	// b10 BMS Level 3 (UPS 맵 비트 추가 뒤 넣음, 그때까지 늘 0. 명세 v2.118: BMS System Lock은 보지 않음)
 		5,	// b11 화재 (I51 b14)
 		6];	// b12 ESD (I50 b0)
 	RESP_MBS		: UDINT := 16#00002000;	// 대응 원인 b13 MBS C/B Fail
@@ -107,23 +104,13 @@ IF i_bUpsValid THEN
 	END_IF
 END_IF
 
-// 2) BAT 원인
-q_bBatCommFault := NOT i_bBatValid;
-IF i_bBatValid THEN
-	_nBatCause := 0;
-	IF i_bBmsLevel3 THEN	// BMS Level 3 (System Lock)
-		_nBatCause := _nBatCause OR 16#0400;
-	END_IF
-END_IF
-
 // 이중화 대기 중: 원인을 비움 (명세 RED-02)
 IF i_bClear THEN
 	_nUpsCause := 0;
-	_nBatCause := 0;
 	_nUpsResp := 0;
 END_IF
-q_nActiveCause := _nUpsCause OR _nBatCause;
-q_nRespCause := _nUpsResp OR _nBatCause;
+q_nActiveCause := _nUpsCause;
+q_nRespCause := _nUpsResp;
 
 // 3) Warning·Fault 모두 원인이 풀리면 바로 내림 (. 확인은 EMS가 함). 통신이 끊긴 장비 원인은 위에서 마지막 값 유지
 q_nCause := q_nActiveCause;
