@@ -5,7 +5,6 @@
 VAR_INPUT
 	i_tWritePeriod	: TIME;
 	i_bWriteEnable	: BOOL := TRUE;	// FALSE = 쓰기 불가 (설정 오류·대기 PLC·DEVICE_WRITE 꺼짐): 장비에 아무것도 쓰지 않음
-	i_tBmsRetry		: TIME := T#5S;	// BMS 상태 명령을 드라이버가 못 받으면(바쁨·통신 끊김) 이 시간 동안 스캔마다 다시 (UPS 명세 WR-BAT-01, 2026-11-27)
 END_VAR
 VAR_IN_OUT
 	iq_aipPcs		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF I_Pcs;
@@ -30,8 +29,6 @@ END_VAR
 VAR
 	_anSentPcs		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF UDINT;	// 보낸 명령 번호
 	_anSentBms		: ARRAY[1..GVL_PARAM.BMS_COUNT] OF UDINT;
-	_abBmsRetry		: ARRAY[1..GVL_PARAM.BMS_COUNT] OF BOOL;	// 드라이버가 아직 받지 않은 BMS 명령이 있음
-	_atonBmsRetry	: ARRAY[1..GVL_PARAM.BMS_COUNT] OF TON;
 	_tonWrite		: TON;
 	_bStarted		: BOOL;
 	_aeLastMode		: ARRAY[1..GVL_PARAM.PCS_COUNT] OF E_OpMode;
@@ -113,24 +110,12 @@ FOR u := 1 TO GVL_PARAM.PCS_COUNT DO
 	_abLastReady[u]	:= iq_abOutputReady[u];
 END_FOR
 
-// BMS 상태 명령: 새 명령일 때 보냄. 드라이버가 못 받으면(반환 FALSE) i_tBmsRetry 동안 스캔마다 다시 (2026-11-27 UPS 현장 수정:
-// 받았는지 보지 않아 바쁠 때 온 개방 명령이 사라지고, FB_BmsSeq가 실패로 표시해 뒤 개방 요청까지 막힘). 막힌 동안의 명령은 전처럼 버림
 FOR m := 1 TO GVL_PARAM.BMS_COUNT DO
 	IF iq_aipBms[m] <> 0 AND iq_astBmsCmd[m].nSeq <> _anSentBms[m] THEN
-		_abBmsRetry[m] := iq_astBmsCmd[m].eCmd <> E_BatCmd.None AND i_bWriteEnable;
-		_atonBmsRetry[m](IN := FALSE);
-		_anSentBms[m] := iq_astBmsCmd[m].nSeq;
-	END_IF
-	IF _abBmsRetry[m] THEN
-		IF iq_aipBms[m] = 0 OR NOT i_bWriteEnable THEN
-			_abBmsRetry[m] := FALSE;
-		ELSIF iq_aipBms[m].M_SetStateCmd(i_stCmd := iq_astBmsCmd[m]) THEN
-			_abBmsRetry[m] := FALSE;
-		ELSE
-			_atonBmsRetry[m](IN := TRUE, PT := i_tBmsRetry);
-			IF _atonBmsRetry[m].Q THEN _abBmsRetry[m] := FALSE; END_IF
+		IF iq_astBmsCmd[m].eCmd <> E_BatCmd.None AND i_bWriteEnable THEN
+			iq_aipBms[m].M_SetStateCmd(i_stCmd := iq_astBmsCmd[m]);
 		END_IF
-		IF NOT _abBmsRetry[m] THEN _atonBmsRetry[m](IN := FALSE); END_IF
+		_anSentBms[m] := iq_astBmsCmd[m].nSeq;
 	END_IF
 END_FOR]]></ST>
     </Implementation>
