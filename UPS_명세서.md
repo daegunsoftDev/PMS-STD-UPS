@@ -9,7 +9,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 판 | **v2.124** |
+| 판 | **v2.125** |
 | 대상 코드 | `C:\gil\UPS\code\UPS-P\PmsStd.sln` (이 폴더만 고침. 이중화 P·S 두 제어기에 같은 프로그램을 올림) |
 | 작성 | 에너지기술부 길범석 |
 | 인터페이스 기준 | **모든 인터페이스(MQTT 레코드·명령·설정)와 이벤트 맵(UPS·BAT eventMap)은 구글 드라이브 대건 인터페이스 폴더를 본다** (사용자 지시 2026-12-16, v2.107): https://drive.google.com/drive/folders/157yO4H6_uDlge99rGfKBFkTAQA8aBiaa?usp=drive_link . 로컬 `인터페이스\*.xlsx`는 내보내기본(시험 도구가 읽음)이고, 다르면 구글 드라이브가 맞다. |
@@ -54,7 +54,7 @@
 | UPS 설정 표현 한도 | 임의 운전 상한 없음 (사용자 지시). U16/I16에 들어가는 값만 허용 | 0.1 A·V: 6553.5 / H62 0.01 V: 655.35 / 분·초·횟수·일·셀 수: 65535 / H64: -32768~32767 | `GVL_PARAM.UPS_CFG_*`, `FB_SebangUps` |
 | 사고 대응 | 대응 켜짐 / 다시 보내기 / 오류 판정 / 이미 그 상태 확인 | 켬 / 2 s / 10 s / 3 s (과전류 지연 없음, UPS가 기다림) | `GVL_PERSIST`, `FB_UpsSafetyResponse`, `FB_UpsSafetyStage` |
 | 저장·기록 | PERSISTENT 주기 저장 / 켜진 뒤 기록 안 하는 시간 | 60 s / 15 s | `GVL_SITE.LOG_SET`, `FB_UpsSafetyLog` |
-| MQTT | 발행 주기 / 브로커 끊김 알람 | 1 s / 30 s (Local) | `FB_MqttPublish`, `GVL_PERSIST.g_stBrokerWatch` |
+| MQTT | 발행 주기 / 브로커 끊김 알람 | 1 s (PLC 시계 매초 0.5 s 뒤, 시계 없으면 989 ms) / 30 s (Local) | `FB_MqttPublish`, `GVL_PERSIST.g_stBrokerWatch` |
 | BMS 시각 동기 | 주기 | 1시간 | `FB_EsolutionBms.i_tTimeSync` |
 | 이중화 | 사용·Net ID / EAP·접점 끊김 / 절체 지연 / 복귀 안정 / 넘겨받기 제한 / 쓰기 대기 / 시작 유예 | 켬 (현장 P·S Net ID) / 0.5 s·0.5 s / 0.5 s / 10 s / 3 s / 1 s / 3 s | `GVL_SITE.RED_SET` |
 | 장비 쓰기 관문 | `DEVICE_WRITE`, `UPS_CONTROL_ENABLED` | 커밋 값 켬 (WR-GATE-01) | `GVL_SITE`, `GVL_PARAM` |
@@ -308,13 +308,16 @@ S = 랙 상태 영역 시작(랙 1 = I90, 랙마다 +9), D = 랙 상세 영역 �
 - **형식:** 바이너리 (장치 헤더 40 B + 레코드, config는 헤더 64 B). JSON 아님.
 - **config/bat 레코드 (v2.96, 구글 시트 101.Config Project BAT_CONFIG):** DeviceId UDINT, SocMin·SocMax `REAL_FIELD`(값 REAL + is_available UDINT, COMMON_VALUE_TYPE). BMS 한 대 20 B (이전 REAL만 12 B였던 것을 회사 STD 형식으로 되돌림). is_available 0이면 하한 0 %·상한 100 %로 봄. echo는 적용값, is_available 1. PCS가 없는 현장이라 값은 검사·보관·echo만 합니다. **지금 코드:** 받은 값은 SOC 한계 `GVL_PERSIST.g_stModuleSet.stSocLimit`(PERSISTENT)에 들어가 재시작해도 남고, 한 번도 받지 않았으면 기본 5·95 %입니다(`ST_SocLimitSet`). 메모리에만 둘지(재시작하면 0)는 미결 O-33 (2026-12-16 기능목록 대조).
 - **발행 주기:** 모든 장치 토픽 **1초** (대기·충방전 구분 없음).
+  - **보내는 때 (v2.125, 2026-12-22):** 타이머로 1초를 세지 않고 **PLC 현지 시각(`FB_LocalSystemTime`) 기준으로 매초 0.5초가 지난 뒤 첫 스캔에 한 번** 보냅니다 (`FB_MqttPublish`, `FB_MqttMain`이 시각을 넘김). 0.5초는 받는 쪽 초 경계에서 가장 먼 때입니다. PLC 시각을 얻지 못하면 TON 989 ms로 대신 보냅니다.
+  - **바꾼 이유:** 회사 표준 코드는 TON 1초를 발행 다음 스캔에 다시 켜서 실제 간격이 1.01초(10 ms 태스크)라 1시간에 약 36개가 빠졌습니다. TON 989 ms로 줄여도 시험 제어기 태스크 타이머가 0.23 % 느려 1시간에 약 8개가 빠졌습니다.
+  - EMS가 받은 시각이 아니라 메시지 TimeStamp로 초를 세면 네트워크가 잠깐 멈춰 여러 개가 한꺼번에 들어와도 빠지지 않습니다 (12-22 측정에서 TCP가 10.5초 멈춘 뒤 10개가 한꺼번에 들어온 일이 있었음, QoS 0).
 - **보내는 토픽:** `ups`, `bat`, `rack`, `module`, `imd`, `fire_detector`, `temperature_sensor`, config echo. `pms` 토픽은 EMS가 쓰지 않습니다. 코어 발행 표의 `pms`·`pv_meter`·`ess_meter`·`airconditioner` 토픽도 값 0인 레코드로 1초마다 나갑니다 (EMS가 쓰지 않음, 대수 상수가 1).
 - **통신 끊김 공통:** 장비 응답이 10초 없으면 그 토픽 Status b0를 켜고 나머지 칸은 마지막 값을 보냅니다 (fire_detector는 Status = 1만). 한 번도 못 읽었으면 Status = 1이고 번호·개수·location 칸만 채우고 나머지는 0입니다 (ups OperationMode도 0).
 - **브로커:** Cloud·Local·Azure 세 칸 중 쓰는 것만 (`GVL_SITE.MQTT_SET`, 지금 Local). 고른 브로커 접속이 30초 넘게 끊기면 이벤트 로그 알람 '브로커 끊김' (`GVL_PERSIST.g_stBrokerWatch`). **알람만** 띄우고 운전 모드는 바꾸지 않습니다. 접속 = 구독·발행 클라이언트가 둘 다 붙어 있음.
 - **이중화 (RED-02):** 동작 중인 PLC만 발행하고, 두 PLC 모두 구독합니다. 접속 이름(ClientId)에 -P / -S를 붙여 서로 끊지 않습니다.
 - `pms_log`에는 PMS 코어 이벤트(RD-LOG-01)가 갑니다. 사고·고장 기록(PmsUps 클래스)은 보내지 않습니다 (SQ-01).
 
-**시험 기준:** 사이트 5 → `dgspms/ups/5/ups` 1초마다 / `dgsems/ups/5/command/ups` DeviceIndex 1 → UPS 1 명령, 0 → 버림
+**시험 기준:** 사이트 5 → `dgspms/ups/5/ups` 1초마다 / `dgsems/ups/5/command/ups` DeviceIndex 1 → UPS 1 명령, 0 → 버림 / 1시간 EMS 초 단위 기록에서 토픽마다 누락 **5개 이하** (2026-12-22 시험 PLC: ups 3,600 / 3,600, 누락 0)
 
 ### RD-LOG-01 PMS 이벤트 로그 — 확정
 
