@@ -13,6 +13,8 @@ VAR_INPUT
 	i_bPublish		: BOOL := TRUE;	// FALSE = 접속은 유지하고 발행만 안 함 (이중화: Active만 발행)
 	i_astDeviceTable	: ARRAY[1..GVL_MQTT.DEVICE_TOPIC_COUNT] OF ST_MqttPubEntry;	// 장치 토픽 표 (FB_MqttMain.A_InitPublishTable)
 	i_astConfigTable	: ARRAY[1..GVL_MQTT.CONFIG_TOPIC_COUNT] OF ST_MqttPubEntry;	// config echo 토픽 표
+	i_bTimeValid		: BOOL;			// i_stTime이 유효함 (FB_LocalSystemTime.bValid). FALSE면 _tonPeriod로 발행
+	i_stTime			: TIMESTRUCT;	// PLC 현지 시각 (FB_LocalSystemTime.systemTime, 보고 TimeStamp와 같은 시계)
 END_VAR
 VAR_OUTPUT
 	q_bConnected		: BOOL;		// 발행 접속이 브로커에 붙어 있음 (FB_IotMqttClient.bConnected). 브로커 끊김 감시용 (명세 RD-MQTT-01)
@@ -33,7 +35,9 @@ VAR
 	_bSetParameter		: BOOL := TRUE;
 	_bConnect			: BOOL := TRUE;
 	_bPublished			: BOOL;
-	_tonPeriod			: TON := (PT := T#1S);		// 발행 주기
+	_tonPeriod			: TON := (PT := T#989MS);	// 현지 시각을 못 얻을 때의 발행 주기 1 s (MqttTask 10 ms 기준): 발행한 스캔에 끄고 다음 스캔에 다시 켜므로 한 주기(10 ms)를 빼고, 1 ms 여유를 더 뺌. 태스크 주기를 바꾸면 다시 맞춤
+	_wLastSec			: WORD := 16#FFFF;	// 마지막으로 발행한 현지 시각의 초 (처음엔 없는 값)
+	_bDue				: BOOL;				// 이번 스캔에 발행함
 END_VAR]]></Declaration>
     <Implementation>
       <ST><![CDATA[IF _bSetParameter THEN
@@ -71,9 +75,18 @@ END_IF
 _fbClient.Execute(_bConnect);
 q_bConnected := _fbClient.bConnected;
 
+(* 발행 시점: 현지 시각으로 매초 0.5 s가 지난 뒤 첫 스캔에 한 번.
+   태스크 주기를 세는 타이머는 제어기 실시간 타이머 오차(시험 제어기 측정 0.23 %)만큼 밀려 받는 쪽 1초 칸이 빔. 현지 시각은 Windows 시각에 맞춰지므로 1초에 정확히 1번.
+   0.5 s에 보내는 것은 받는 쪽이 받은 시각의 초로 셀 때 도착이 초 경계에 걸려 누락·겹침이 생기지 않게 하려는 것 *)
 IF _fbClient.bConnected AND i_bPublish THEN
-	_tonPeriod(IN := TRUE);
-	IF _tonPeriod.Q THEN
+	IF i_bTimeValid THEN
+		_bDue := i_stTime.wMilliseconds >= 500 AND i_stTime.wSecond <> _wLastSec;
+	ELSE
+		_tonPeriod(IN := TRUE);
+		_bDue := _tonPeriod.Q;
+	END_IF
+	IF _bDue THEN
+		_wLastSec := i_stTime.wSecond;
 		_tonPeriod(IN := FALSE);
 		FOR _i := 1 TO GVL_MQTT.DEVICE_TOPIC_COUNT DO
 			IF i_astDeviceTable[_i].nDeviceCount > 0 THEN

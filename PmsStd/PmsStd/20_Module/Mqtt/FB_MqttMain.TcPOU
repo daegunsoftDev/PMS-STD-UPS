@@ -79,15 +79,15 @@ fbLogger.M_Cycle(i_nUtcOffset := nUtcOffset, i_bTimeValid := bUtcOffsetValid);
 tonStartDelay(IN := TRUE);
 IF tonStartDelay.Q AND i_bReady THEN
 	IF i_stSet.stCloud.bUse THEN
-		fbCloudPub(i_sConnLabel := 'Cloud', i_nSiteId := i_stSet.nSiteId, i_sHost := i_stSet.stCloud.sHost, i_nPort := i_stSet.stCloud.nPort, i_sUserName := i_stSet.sUserName, i_sUserPassword := i_stSet.sUserPassword, i_astDeviceTable := astPubDeviceTable, i_sInstance := i_sInstance, i_bPublish := i_bPublish, i_astConfigTable := astPubConfigTable);
+		fbCloudPub(i_sConnLabel := 'Cloud', i_nSiteId := i_stSet.nSiteId, i_sHost := i_stSet.stCloud.sHost, i_nPort := i_stSet.stCloud.nPort, i_sUserName := i_stSet.sUserName, i_sUserPassword := i_stSet.sUserPassword, i_astDeviceTable := astPubDeviceTable, i_sInstance := i_sInstance, i_bPublish := i_bPublish, i_astConfigTable := astPubConfigTable, i_bTimeValid := fbLocalTime.bValid, i_stTime := fbLocalTime.systemTime);
 		fbCloudSub(i_nSiteId := i_stSet.nSiteId, i_sHost := i_stSet.stCloud.sHost, i_nPort := i_stSet.stCloud.nPort, i_sUserName := i_stSet.sUserName, i_sUserPassword := i_stSet.sUserPassword, i_astCommandTable := astSubCommandTable, i_sInstance := i_sInstance, i_astConfigTable := astSubConfigTable);
 	END_IF
 	IF i_stSet.stLocal.bUse THEN
-		fbLocalPub(i_sConnLabel := 'local', i_nSiteId := i_stSet.nSiteId, i_sHost := i_stSet.stLocal.sHost, i_nPort := i_stSet.stLocal.nPort, i_sUserName := i_stSet.sUserName, i_sUserPassword := i_stSet.sUserPassword, i_astDeviceTable := astPubDeviceTable, i_sInstance := i_sInstance, i_bPublish := i_bPublish, i_astConfigTable := astPubConfigTable);
+		fbLocalPub(i_sConnLabel := 'local', i_nSiteId := i_stSet.nSiteId, i_sHost := i_stSet.stLocal.sHost, i_nPort := i_stSet.stLocal.nPort, i_sUserName := i_stSet.sUserName, i_sUserPassword := i_stSet.sUserPassword, i_astDeviceTable := astPubDeviceTable, i_sInstance := i_sInstance, i_bPublish := i_bPublish, i_astConfigTable := astPubConfigTable, i_bTimeValid := fbLocalTime.bValid, i_stTime := fbLocalTime.systemTime);
 		fbLocalSub(i_nSiteId := i_stSet.nSiteId, i_sHost := i_stSet.stLocal.sHost, i_nPort := i_stSet.stLocal.nPort, i_sUserName := i_stSet.sUserName, i_sUserPassword := i_stSet.sUserPassword, i_astCommandTable := astSubCommandTable, i_sInstance := i_sInstance, i_astConfigTable := astSubConfigTable);
 	END_IF
 	IF i_stSet.stAzure.bUse THEN
-		fbAzurePub(i_sConnLabel := 'Azure', i_nSiteId := i_stSet.nSiteId, i_sHost := i_stSet.stAzure.sHost, i_nPort := i_stSet.stAzure.nPort, i_sUserName := i_stSet.sUserName, i_sUserPassword := i_stSet.sUserPassword, i_astDeviceTable := astPubDeviceTable, i_sInstance := i_sInstance, i_bPublish := i_bPublish, i_astConfigTable := astPubConfigTable);
+		fbAzurePub(i_sConnLabel := 'Azure', i_nSiteId := i_stSet.nSiteId, i_sHost := i_stSet.stAzure.sHost, i_nPort := i_stSet.stAzure.nPort, i_sUserName := i_stSet.sUserName, i_sUserPassword := i_stSet.sUserPassword, i_astDeviceTable := astPubDeviceTable, i_sInstance := i_sInstance, i_bPublish := i_bPublish, i_astConfigTable := astPubConfigTable, i_bTimeValid := fbLocalTime.bValid, i_stTime := fbLocalTime.systemTime);
 		fbAzureSub(i_nSiteId := i_stSet.nSiteId, i_sHost := i_stSet.stAzure.sHost, i_nPort := i_stSet.stAzure.nPort, i_sUserName := i_stSet.sUserName, i_sUserPassword := i_stSet.sUserPassword, i_astCommandTable := astSubCommandTable, i_sInstance := i_sInstance, i_astConfigTable := astSubConfigTable);
 	END_IF
 
